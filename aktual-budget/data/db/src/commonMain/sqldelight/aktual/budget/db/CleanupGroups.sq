@@ -8,3 +8,17 @@ CREATE TABLE IF NOT EXISTS cleanup_groups(
 );
 
 getById: SELECT * FROM cleanup_groups WHERE id = ?;
+
+getAll: SELECT * FROM cleanup_groups;
+
+-- packages/loot-core/src/server/budget/cleanup-groups.ts tombstoneOrphanCleanupGroups()
+tombstoneOrphans:
+UPDATE cleanup_groups
+  SET tombstone = 1
+  WHERE tombstone = 0 AND id NOT IN (
+    SELECT json_extract(template.value, '$.groupId')
+      FROM categories c, json_each(c.cleanup_def) template
+      WHERE c.tombstone = 0
+        AND c.cleanup_def IS NOT NULL
+        AND json_extract(template.value, '$.groupId') IS NOT NULL
+  );

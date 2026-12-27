@@ -11,6 +11,7 @@ import aktual.budget.model.CategoryGroupId
 import aktual.budget.model.CategoryId
 import aktual.budget.model.CleanupGroupId
 import aktual.budget.model.CleanupTemplate
+import aktual.budget.model.CleanupTemplateJson
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionOp
 import aktual.budget.model.CustomReportId
@@ -110,7 +111,8 @@ private inline fun <reified T : Any> jsonSerializable(serializer: KSerializer<T>
 
 private val conditions = jsonSerializable(ListSerializer(Condition.serializer()))
 private val selectedCategories = jsonSerializable(ListSerializer(SelectedCategory.serializer()))
-private val cleanupDef = jsonSerializable(ListSerializer(CleanupTemplate.serializer()))
+private val cleanupDef: ColumnAdapter<List<CleanupTemplate>, String> =
+  stringAdapter(CleanupTemplateJson::decode, CleanupTemplateJson::encode)
 private val goalDef: ColumnAdapter<List<Template>, String> =
   stringAdapter(TemplateJson::decode, TemplateJson::encode)
 
