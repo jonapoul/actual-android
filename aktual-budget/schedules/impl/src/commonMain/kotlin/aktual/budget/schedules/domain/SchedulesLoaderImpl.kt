@@ -162,14 +162,14 @@ class SchedulesLoaderImpl(
 internal fun List<GetAllActive>.minFromDate(today: LocalDate): LocalDate =
   mapNotNull { it.next_date }.minOrNull()?.minus(value = MAX_EARLY_DAYS, unit = DAY) ?: today
 
-// Mirrors getStatus() in packages/loot-core/src/shared/schedules.ts
+// Mirrors getStatus() in packages/loot-core/src/shared/schedules.ts, except for paidStartDate()
 internal fun GetAllActive.status(
   nextDate: LocalDate,
   today: LocalDate,
   latestTxDates: Map<ScheduleId, LocalDate>,
   globalLength: UpcomingLength?,
 ): ScheduleStatus {
-  val hasTransaction = latestTxDates[id]?.let { it >= matchStartDate(nextDate) } == true
+  val hasTransaction = latestTxDates[id]?.let { it >= paidStartDate(nextDate) } == true
   val upcomingLength = custom_upcoming_length ?: globalLength ?: DefaultUpcomingLength
   val upcomingDays = upcomingLength.upcomingDays(today)
   return when {
@@ -182,28 +182,33 @@ internal fun GetAllActive.status(
   }
 }
 
-// How early a transaction can be and still pay a schedule's next date
+// How early a linked transaction can be and still pay a schedule's next date
 private const val MAX_EARLY_DAYS = 14
 
-// Upstream allows this many whichever occurrence is nearer
-private const val UPSTREAM_EARLY_DAYS = 2
-
-// The earliest transaction date that pays the next date. Differs from upstream's
-// getScheduleOccurrenceMatchStartDate() in packages/loot-core/src/shared/schedules.ts, which only
-// looks back 2 days, and not at all for fixed dates. A transaction linked to the schedule earlier
-// than that still pays it here, if it's nearer to the next date than to the previous occurrence, so
-// a late payment for that one doesn't also pay this one. Schedules that post their own transactions
-// match from the next date, since they still post on it
-internal fun GetAllActive.matchStartDate(nextDate: LocalDate): LocalDate {
-  if (posts_transaction == true) return nextDate
-  val earliest = nextDate.minus(value = MAX_EARLY_DAYS, unit = DAY)
+// The earliest linked transaction that pays the next date. Unlike upstream, one from before
+// matchStartDate() still pays it if it's nearer to the next date than to the previous occurrence,
+// so a late payment for that one doesn't also pay this one. Schedules that post their own
+// transactions still post on the next date, so an early one doesn't pay it
+private fun GetAllActive.paidStartDate(nextDate: LocalDate): LocalDate {
+  val matchStart = matchStartDate(nextDate)
+  if (posts_transaction == true) return matchStart
   // Far enough back to find any occurrence that's nearer to a date in the window than nextDate is
   val searchStart = nextDate.minus(value = 2 * MAX_EARLY_DAYS, unit = DAY)
-  val previous =
-    recurConfig()?.occurrencesBetween(searchStart, nextDate)?.maxOrNull() ?: return earliest
-  val gap = previous.daysUntil(nextDate)
-  val earlyDays = maxOf((gap - 1) / 2, minOf(UPSTREAM_EARLY_DAYS, gap - 1))
-  return nextDate.minus(value = earlyDays, unit = DAY)
+  val previous = recurConfig()?.occurrencesBetween(searchStart, nextDate)?.maxOrNull()
+  val earlyDays = previous?.let { (it.daysUntil(nextDate) - 1) / 2 } ?: MAX_EARLY_DAYS
+  return minOf(matchStart, nextDate.minus(value = earlyDays, unit = DAY))
+}
+
+// packages/loot-core/src/shared/schedules.ts getScheduleOccurrenceMatchStartDate(). Fixed dates and
+// schedules that post their own transactions match from the next date. Others look back 2 days for
+// early payments, but only to the day after the previous occurrence, so a transaction for that one
+// doesn't also pay this one
+internal fun GetAllActive.matchStartDate(nextDate: LocalDate): LocalDate {
+  val dateCondOp = _conditions?.firstOrNull { it.field == Date }?.operator
+  if (dateCondOp == Is || posts_transaction == true) return nextDate
+  val lookbackStart = nextDate.minus(value = 2, unit = DAY)
+  val previous = recurConfig()?.occurrencesBetween(lookbackStart, nextDate)?.maxOrNull()
+  return previous?.plus(value = 1, unit = DAY)?.let { maxOf(it, lookbackStart) } ?: lookbackStart
 }
 
 private fun GetAllActive.recurConfig(): RecurConfig? {
