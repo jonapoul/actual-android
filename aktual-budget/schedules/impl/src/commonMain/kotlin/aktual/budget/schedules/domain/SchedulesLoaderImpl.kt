@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.serialization.json.Json
@@ -79,7 +80,7 @@ class SchedulesLoaderImpl(
     val row = scheduleDao[id] ?: return null
     val payeeNames = payeeDao.getAllActive().associate { it.id to it.name }
     val accountNames = accountDao.nameMap()
-    val fromDate = row.next_date?.minus(value = 2, unit = DAY) ?: today
+    val fromDate = row.next_date?.minus(value = MAX_EARLY_DAYS, unit = DAY) ?: today
     val latestTxDates = scheduleDao.latestTransactionDates(fromDate)
     val globalLength = preferencesDao[UpcomingScheduledTransactionLength].toUpcomingLength()
     return toSchedule(row, today, payeeNames, accountNames, latestTxDates, globalLength)
@@ -159,16 +160,16 @@ class SchedulesLoaderImpl(
 
 // Fetch transactions for all schedules in one query using the earliest possible fromDate
 internal fun List<GetAllActive>.minFromDate(today: LocalDate): LocalDate =
-  mapNotNull { it.next_date }.minOrNull()?.minus(value = 2, unit = DAY) ?: today
+  mapNotNull { it.next_date }.minOrNull()?.minus(value = MAX_EARLY_DAYS, unit = DAY) ?: today
 
-// Mirrors getStatus() in packages/loot-core/src/shared/schedules.ts
+// Mirrors getStatus() in packages/loot-core/src/shared/schedules.ts, except for paidStartDate()
 internal fun GetAllActive.status(
   nextDate: LocalDate,
   today: LocalDate,
   latestTxDates: Map<ScheduleId, LocalDate>,
   globalLength: UpcomingLength?,
 ): ScheduleStatus {
-  val hasTransaction = latestTxDates[id]?.let { it >= matchStartDate(nextDate) } == true
+  val hasTransaction = latestTxDates[id]?.let { it >= paidStartDate(nextDate) } == true
   val upcomingLength = custom_upcoming_length ?: globalLength ?: DefaultUpcomingLength
   val upcomingDays = upcomingLength.upcomingDays(today)
   return when {
@@ -179,6 +180,23 @@ internal fun GetAllActive.status(
     nextDate < today -> Missed
     else -> Scheduled
   }
+}
+
+// How early a linked transaction can be and still pay a schedule's next date
+private const val MAX_EARLY_DAYS = 14
+
+// The earliest linked transaction that pays the next date. Unlike upstream, one from before
+// matchStartDate() still pays it if it's nearer to the next date than to the previous occurrence,
+// so a late payment for that one doesn't also pay this one. Schedules that post their own
+// transactions still post on the next date, so an early one doesn't pay it
+private fun GetAllActive.paidStartDate(nextDate: LocalDate): LocalDate {
+  val matchStart = matchStartDate(nextDate)
+  if (posts_transaction == true) return matchStart
+  // Far enough back to find any occurrence that's nearer to a date in the window than nextDate is
+  val searchStart = nextDate.minus(value = 2 * MAX_EARLY_DAYS, unit = DAY)
+  val previous = recurConfig()?.occurrencesBetween(searchStart, nextDate)?.maxOrNull()
+  val earlyDays = previous?.let { (it.daysUntil(nextDate) - 1) / 2 } ?: MAX_EARLY_DAYS
+  return minOf(matchStart, nextDate.minus(value = earlyDays, unit = DAY))
 }
 
 // packages/loot-core/src/shared/schedules.ts getScheduleOccurrenceMatchStartDate(). Fixed dates and

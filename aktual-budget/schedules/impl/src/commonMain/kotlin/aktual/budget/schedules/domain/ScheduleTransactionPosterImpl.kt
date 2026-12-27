@@ -55,7 +55,7 @@ class ScheduleTransactionPosterImpl(
 
   // Posting always pays the current occurrence. A due or missed one shows as paid by itself if the
   // transaction is dated late enough to match it, and ScheduleAdvancer moves it on later. Otherwise
-  // it has to move on here, or it shows as due again and could be posted twice
+  // it has to move on here, or other clients show it as due again and could post it twice
   private suspend fun GetAllActive.moveOn(postedDate: LocalDate, today: LocalDate): MoveOn {
     val nextDate = next_date
     val scheduleDate = parseDate()
