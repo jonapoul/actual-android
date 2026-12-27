@@ -2,6 +2,8 @@ package aktual.budget.budgeting.vm
 
 import aktual.budget.budgeting.domain.BudgetMonthCalculatorImpl
 import aktual.budget.budgeting.domain.CategoryError
+import aktual.budget.budgeting.domain.CleanupOutcome
+import aktual.budget.budgeting.domain.CleanupWarning
 import aktual.budget.budgeting.domain.PastTarget
 import aktual.budget.budgeting.domain.TemplateOutcome
 import aktual.budget.budgeting.domain.UndoToken
@@ -54,6 +56,7 @@ class BudgetViewModelTest {
   private val prefs = TestBudgetLocalPreferences(DbMetadata())
   private val writer = RecordingBudgetWriter()
   private val templates = FakeTemplateRunner()
+  private val cleanup = FakeCleanupRunner()
 
   private val BudgetState.Loaded.shown: MonthBudget
     get() = checkNotNull(this[month]) { "$month hasn't loaded" }
@@ -610,6 +613,37 @@ class BudgetViewModelTest {
     }
   }
 
+  @Test
+  fun `Cleanups can be undone and report their warnings`() = runBudgetTest { viewModel, _ ->
+    val token = UndoToken(emptyList())
+    val warning = CleanupWarning.NothingLeftOver("Food")
+    cleanup.outcome = CleanupOutcome(count = 2, token = token, warnings = listOf(warning))
+
+    viewModel.events.test {
+      viewModel.cleanUp(APRIL)
+      assertThat(awaitItem()).isEqualTo(BudgetEvent.CleanupApplied(count = 2, token = token))
+
+      viewModel.undo(token)
+      testScheduler.advanceUntilIdle()
+    }
+    viewModel.report.test {
+      assertThat(awaitItem()).isEqualTo(TemplateReport.CleanupWarnings(persistentListOf(warning)))
+    }
+    assertThat(cleanup.months).containsExactly(APRIL)
+    assertThat(writer.calls.last()).containsExactly("undo", token)
+  }
+
+  @Test
+  fun `Cleanups that only have warnings aren't announced`() = runBudgetTest { viewModel, _ ->
+    cleanup.outcome = CleanupOutcome(count = 0, token = null, warnings = listOf(NothingToBudget))
+
+    viewModel.events.test {
+      viewModel.cleanUp(APRIL)
+      testScheduler.advanceUntilIdle()
+      expectNoEvents()
+    }
+  }
+
   private suspend fun ReceiveTurbine<BudgetState>.awaitLoaded(): BudgetState.Loaded {
     var state = awaitItem()
     while (state !is Loaded) state = awaitItem()
@@ -649,6 +683,7 @@ class BudgetViewModelTest {
         ),
       writer = writer,
       templates = templates,
+      cleanup = cleanup,
       transactionDao = TransactionDao(this),
       localPreferences = prefs,
       calendar = calendar,

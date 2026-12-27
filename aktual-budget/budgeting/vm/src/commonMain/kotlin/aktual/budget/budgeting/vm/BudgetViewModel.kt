@@ -5,6 +5,8 @@ import aktual.budget.budgeting.domain.BudgetMonthCalculator
 import aktual.budget.budgeting.domain.BudgetWriter
 import aktual.budget.budgeting.domain.CategoryGroupMonth
 import aktual.budget.budgeting.domain.CategoryMonth
+import aktual.budget.budgeting.domain.CleanupOutcome
+import aktual.budget.budgeting.domain.CleanupRunner
 import aktual.budget.budgeting.domain.TemplateOutcome
 import aktual.budget.budgeting.domain.TemplateRunner
 import aktual.budget.budgeting.domain.UndoToken
@@ -79,6 +81,7 @@ internal constructor(
   private val calculator: BudgetMonthCalculator,
   private val writer: BudgetWriter,
   private val templates: TemplateRunner,
+  private val cleanup: CleanupRunner,
   private val transactionDao: TransactionDao,
   private val localPreferences: BudgetLocalPreferences,
   private val calendar: Calendar,
@@ -207,6 +210,14 @@ internal constructor(
   fun applyGroupTemplates(month: YearMonth, group: CategoryGroupId) =
     runTemplates("apply group templates") { applyGroup(month, group) }
 
+  fun cleanUp(month: YearMonth) {
+    viewModelScope.launch {
+      runSuspendCatching { cleanup.run(month) }
+        .onSuccess(::show)
+        .onFailure { e -> log.e(TAG, e) { "Failed to clean up" } }
+    }
+  }
+
   fun dismissReport() = mutableReport.update { null }
 
   // Does nothing once a later change has been made
@@ -296,6 +307,18 @@ internal constructor(
           mutableReport.update { TemplateReport.PastTargets(outcome.pastTargets.toImmutableList()) }
         }
       }
+    }
+  }
+
+  // Warnings explain why nothing changed, so that isn't announced as well
+  private fun show(outcome: CleanupOutcome) {
+    val [count, token, warnings] = outcome
+    if (token != null) lastUndo = token
+    if (count > 0 || warnings.isEmpty()) {
+      mutableEvents.tryEmit(BudgetEvent.CleanupApplied(count, token))
+    }
+    if (warnings.isNotEmpty()) {
+      mutableReport.update { TemplateReport.CleanupWarnings(warnings.toImmutableList()) }
     }
   }
 

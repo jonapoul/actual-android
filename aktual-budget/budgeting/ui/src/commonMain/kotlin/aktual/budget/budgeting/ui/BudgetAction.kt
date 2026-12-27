@@ -1,5 +1,6 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.model.BudgetType
 import aktual.budget.model.CategoryGroupId
 import aktual.budget.model.CategoryId
 import androidx.compose.runtime.Immutable
@@ -116,8 +117,22 @@ internal enum class MonthAction {
   Average12,
   CheckTemplates,
   ApplyTemplates,
-  OverwriteTemplates;
+  OverwriteTemplates,
+  Cleanup;
 
-  val isTemplates: Boolean
-    get() = this == CheckTemplates || this == ApplyTemplates || this == OverwriteTemplates
+  // Upstream only offers cleanup in envelope budgets
+  fun isAvailable(type: BudgetType, templates: Boolean): Boolean =
+    when (this) {
+      CopyLastMonth,
+      SetZero,
+      Average3,
+      Average6,
+      Average12 -> true
+
+      CheckTemplates,
+      ApplyTemplates,
+      OverwriteTemplates -> templates
+
+      Cleanup -> templates && type == Envelope
+    }
 }

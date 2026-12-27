@@ -2,6 +2,7 @@ package aktual.budget.budgeting.ui
 
 import aktual.budget.budgeting.domain.UndoToken
 import aktual.budget.budgeting.vm.BudgetEvent
+import aktual.budget.budgeting.vm.BudgetEvent.CleanupApplied
 import aktual.budget.budgeting.vm.BudgetEvent.TemplatesApplied
 import aktual.budget.budgeting.vm.BudgetEvent.TemplatesPassed
 import aktual.budget.budgeting.vm.BudgetEvent.Updated
@@ -21,6 +22,7 @@ import aktual.core.icons.material.DragIndicator
 import aktual.core.icons.material.MaterialIcons
 import aktual.core.l10n.Res
 import aktual.core.l10n.Strings
+import aktual.core.l10n.budgeting_cleanup_applied
 import aktual.core.l10n.budgeting_templates_applied
 import aktual.core.l10n.budgeting_templates_passed
 import aktual.core.l10n.budgeting_templates_up_to_date
@@ -113,6 +115,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.monthsUntil
 import kotlinx.datetime.plus
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 
@@ -240,6 +243,7 @@ private fun BudgetViewModel.apply(action: ApplyMonthAction) {
     CheckTemplates -> checkTemplates(month)
     ApplyTemplates -> applyTemplates(month, overwrite = false)
     OverwriteTemplates -> applyTemplates(month, overwrite = true)
+    Cleanup -> cleanUp(month)
   }
 }
 
@@ -647,7 +651,8 @@ private fun BudgetMenu(
 
       // Expanded widths have a menu on each month's summary instead
       if (withMonthActions) {
-        monthActions(state.month, state.templatesEnabled, onAction).fastForEach { item ->
+        monthActions(state.month, state.type, state.templatesEnabled, onAction).fastForEach { item
+          ->
           AktualDropdownMenuItem(
             text = item.label,
             onClick = {
@@ -674,23 +679,37 @@ internal suspend fun SnackbarHostState.showUpdated(onUndo: () -> Unit) {
 private suspend fun SnackbarHostState.show(event: BudgetEvent, viewModel: BudgetViewModel) {
   when (event) {
     is Updated -> showUpdated(onUndo = { viewModel.undo(event.token) })
-    is TemplatesApplied -> showTemplatesApplied(event, onUndo = viewModel::undo)
+    is TemplatesApplied ->
+      showApplied(
+        Res.plurals.budgeting_templates_applied,
+        event.count,
+        event.token,
+        onUndo = viewModel::undo,
+      )
+    is CleanupApplied ->
+      showApplied(
+        Res.plurals.budgeting_cleanup_applied,
+        event.count,
+        event.token,
+        onUndo = viewModel::undo,
+      )
     TemplatesPassed -> showNoticeSnackbar(getString(Res.string.budgeting_templates_passed))
   }
 }
 
 // Undo is only offered when something changed
-private suspend fun SnackbarHostState.showTemplatesApplied(
-  event: TemplatesApplied,
+private suspend fun SnackbarHostState.showApplied(
+  applied: PluralStringResource,
+  count: Int,
+  token: UndoToken?,
   onUndo: (UndoToken) -> Unit,
 ) {
   val message =
-    if (event.count == 0) {
+    if (count == 0) {
       getString(Res.string.budgeting_templates_up_to_date)
     } else {
-      getPluralString(Res.plurals.budgeting_templates_applied, event.count, event.count)
+      getPluralString(applied, count, count)
     }
-  val token = event.token
   val result =
     showNoticeSnackbar(
       message = message,
