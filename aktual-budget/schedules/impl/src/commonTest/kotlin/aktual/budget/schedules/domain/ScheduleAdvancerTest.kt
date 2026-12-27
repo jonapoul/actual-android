@@ -80,6 +80,17 @@ class ScheduleAdvancerTest {
   }
 
   @Test
+  fun `Recurring schedule paid eight days early moves on once its date has passed`() =
+    runDatabaseTest { scope ->
+      insertSchedule(id = "a", nextDate = MARCH_15, date = MONTHLY_FROM_FEB_15)
+      insertTransaction(schedule = "a", date = LocalDate(2026, 3, 7))
+
+      advancer(scope).onSyncCompleted(Succeeded)
+
+      assertThat(nextDateChanges()).containsExactly(MessageValue.Number(20260415))
+    }
+
+  @Test
   fun `Paid one-off schedule in the past is completed`() = runDatabaseTest { scope ->
     insertSchedule(id = "a", nextDate = MARCH_15)
     insertTransaction(schedule = "a", date = MARCH_15)

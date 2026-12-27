@@ -108,7 +108,7 @@ class SchedulesLoaderTest {
 
   @Test
   fun `Daily schedule isn't paid by the previous day's transaction`() = runDatabaseTest { scope ->
-    insertApprox(id = "a", name = "Coffee", date = DAILY_FROM_MARCH_1)
+    insertDueToday(id = "a", name = "Coffee", date = DAILY_FROM_MARCH_1)
     insertTransaction(schedule = "a", date = TODAY.minus(1, DAY))
 
     assertThat(loader(scope).load())
@@ -118,7 +118,7 @@ class SchedulesLoaderTest {
 
   @Test
   fun `Daily schedule is paid by a transaction on its date`() = runDatabaseTest { scope ->
-    insertApprox(id = "a", name = "Coffee", date = DAILY_FROM_MARCH_1)
+    insertDueToday(id = "a", name = "Coffee", date = DAILY_FROM_MARCH_1)
     insertTransaction(schedule = "a", date = TODAY)
 
     assertThat(loader(scope).load())
@@ -129,7 +129,7 @@ class SchedulesLoaderTest {
   @Test
   fun `Monthly schedule is paid by a transaction up to two days early`() =
     runDatabaseTest { scope ->
-      insertApprox(id = "a", name = "Rent", date = MONTHLY_FROM_MARCH_1)
+      insertDueToday(id = "a", name = "Rent", date = MONTHLY_FROM_MARCH_1)
       insertTransaction(schedule = "a", date = TODAY.minus(2, DAY))
 
       assertThat(loader(scope).load())
@@ -138,9 +138,88 @@ class SchedulesLoaderTest {
     }
 
   @Test
+  fun `Monthly schedule is paid by a transaction eight days early`() = runDatabaseTest { scope ->
+    insertDueToday(id = "a", name = "Rent", date = MONTHLY_FROM_MARCH_1)
+    insertTransaction(schedule = "a", date = TODAY.minus(8, DAY))
+
+    assertThat(loader(scope).load())
+      .namesAndStatuses()
+      .containsExactly("Rent" to ScheduleStatus.Paid)
+    assertThat(loader(scope).load(ScheduleId("a"))?.status).isEqualTo(Paid)
+  }
+
+  @Test
+  fun `Fixed date schedule is paid by a transaction eight days early`() = runDatabaseTest { scope ->
+    insertDueToday(id = "a", name = "Rent", date = MONTHLY_FROM_MARCH_1, dateOp = "is")
+    insertTransaction(schedule = "a", date = TODAY.minus(8, DAY))
+
+    assertThat(loader(scope).load())
+      .namesAndStatuses()
+      .containsExactly("Rent" to ScheduleStatus.Paid)
+    assertThat(loader(scope).load(ScheduleId("a"))?.status).isEqualTo(Paid)
+  }
+
+  @Test
+  fun `One-off schedule is paid by a transaction eight days early`() = runDatabaseTest { scope ->
+    insertDueToday(id = "a", name = "Rent", date = ONCE_TODAY)
+    insertTransaction(schedule = "a", date = TODAY.minus(8, DAY))
+
+    assertThat(loader(scope).load())
+      .namesAndStatuses()
+      .containsExactly("Rent" to ScheduleStatus.Paid)
+    assertThat(loader(scope).load(ScheduleId("a"))?.status).isEqualTo(Paid)
+  }
+
+  @Test
+  fun `Monthly schedule isn't paid by a late transaction for the previous month`() =
+    runDatabaseTest { scope ->
+      insertDueToday(id = "a", name = "Rent", date = MONTHLY_FROM_MARCH_1)
+      insertTransaction(schedule = "a", date = TODAY.minus(20, DAY))
+
+      assertThat(loader(scope).load())
+        .namesAndStatuses()
+        .containsExactly("Rent" to ScheduleStatus.Due)
+      assertThat(loader(scope).load(ScheduleId("a"))?.status).isEqualTo(Due)
+    }
+
+  @Test
+  fun `Weekly schedule is paid by a transaction three days early`() = runDatabaseTest { scope ->
+    insertDueToday(id = "a", name = "Rent", date = WEEKLY_FROM_MARCH_4)
+    insertTransaction(schedule = "a", date = TODAY.minus(3, DAY))
+
+    assertThat(loader(scope).load())
+      .namesAndStatuses()
+      .containsExactly("Rent" to ScheduleStatus.Paid)
+    assertThat(loader(scope).load(ScheduleId("a"))?.status).isEqualTo(Paid)
+  }
+
+  @Test
+  fun `Weekly schedule isn't paid by a transaction nearer to the previous week`() =
+    runDatabaseTest { scope ->
+      insertDueToday(id = "a", name = "Rent", date = WEEKLY_FROM_MARCH_4)
+      insertTransaction(schedule = "a", date = TODAY.minus(4, DAY))
+
+      assertThat(loader(scope).load())
+        .namesAndStatuses()
+        .containsExactly("Rent" to ScheduleStatus.Due)
+      assertThat(loader(scope).load(ScheduleId("a"))?.status).isEqualTo(Due)
+    }
+
+  @Test
+  fun `Upcoming leaves out a schedule that was paid early`() = runDatabaseTest { scope ->
+    insert(id = "a", name = "Paid", nextDate = LocalDate(2026, 4, 5))
+    insert(id = "b", name = "Unpaid", nextDate = LocalDate(2026, 4, 5))
+    insertTransaction(schedule = "a", date = LocalDate(2026, 3, 28))
+
+    assertThat(loader(scope).load().upcoming(TODAY, DefaultUpcomingLength))
+      .namesAndStatuses()
+      .containsExactly("Unpaid" to ScheduleStatus.Upcoming)
+  }
+
+  @Test
   fun `Schedule that posts transactions isn't paid by an early transaction`() =
     runDatabaseTest { scope ->
-      insertApprox(id = "a", name = "Rent", date = MONTHLY_FROM_MARCH_1, postsTransaction = true)
+      insertDueToday(id = "a", name = "Rent", date = MONTHLY_FROM_MARCH_1, postsTransaction = true)
       insertTransaction(schedule = "a", date = TODAY.minus(1, DAY))
 
       assertThat(loader(scope).load())
@@ -190,11 +269,12 @@ class SchedulesLoaderTest {
       completed = completed,
     )
 
-  private suspend fun BudgetDatabase.insertApprox(
+  private suspend fun BudgetDatabase.insertDueToday(
     id: String,
     name: String,
     date: String,
     postsTransaction: Boolean = false,
+    dateOp: String = "isapprox",
   ) =
     insertSchedule(
       id = id,
@@ -203,7 +283,7 @@ class SchedulesLoaderTest {
       account = "Account",
       nextDate = TODAY,
       date = date,
-      dateOp = "isapprox",
+      dateOp = dateOp,
       postsTransaction = postsTransaction,
     )
 
@@ -228,6 +308,9 @@ class SchedulesLoaderTest {
     val TODAY = LocalDate(2026, 4, 1)
     const val DAILY_FROM_MARCH_1 =
       """{"start": "2026-03-01", "frequency": "daily", "interval": 1, "endMode": "never"}"""
+    const val ONCE_TODAY = "\"2026-04-01\""
+    const val WEEKLY_FROM_MARCH_4 =
+      """{"start": "2026-03-04", "frequency": "weekly", "interval": 1, "endMode": "never"}"""
     const val MONTHLY_FROM_MARCH_1 =
       """{"start": "2026-03-01", "frequency": "monthly", "interval": 1, "endMode": "never"}"""
   }
