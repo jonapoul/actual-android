@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.yearMonth
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -119,7 +120,7 @@ internal constructor(
     sources
       .mapNotNull { source ->
         val templates = source.templates()
-        if (!source.isAutomation && templates != source.goal_def.orEmpty()) {
+        if (!source.template_settings.isAutomation && templates != source.goal_def.orEmpty()) {
           val json = templates.takeIf { it.isNotEmpty() }?.let(TemplateJson::encode)
           changes += localChange(CATEGORIES, source.id.value, "goal_def", json)
         }
@@ -179,10 +180,15 @@ internal constructor(
 
 // Automations keep their stored templates, others are read from the note. An empty list is none
 private fun TemplateSources.templates(): List<Template> =
-  if (isAutomation) goal_def.orEmpty() else note?.let(::parseTemplateNote)?.templates.orEmpty()
+  if (template_settings.isAutomation) {
+    goal_def.orEmpty()
+  } else {
+    note?.let(::parseTemplateNote)?.templates.orEmpty()
+  }
 
-private val TemplateSources.isAutomation: Boolean
-  get() = template_settings?.get("source")?.jsonPrimitive?.contentOrNull == "ui"
+// Reads a category's template_settings
+internal val JsonObject?.isAutomation: Boolean
+  get() = this?.get("source")?.jsonPrimitive?.contentOrNull == "ui"
 
 // Only targets have a month that can pass
 private fun Computed.pastTargets(month: BudgetMonth): List<PastTarget> {

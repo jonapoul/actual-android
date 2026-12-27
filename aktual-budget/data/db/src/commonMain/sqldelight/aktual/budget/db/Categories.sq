@@ -73,3 +73,11 @@ SELECT c.id, c.goal_def, c.template_settings, n.note
   FROM categories c
   LEFT JOIN notes n ON n.id = c.id
   WHERE c.tombstone = 0;
+
+-- Where each live category's cleanup templates come from, for
+-- packages/loot-core/src/server/budget/cleanup-template-notes.ts getCategoriesWithCleanupNotes()
+cleanupSources:
+SELECT c.id, c.cleanup_def, c.template_settings, n.note
+  FROM categories c
+  LEFT JOIN notes n ON n.id = c.id
+  WHERE c.tombstone = 0;

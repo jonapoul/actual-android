@@ -10,6 +10,7 @@ object DatabaseTables {
   const val CATEGORIES = "categories"
   const val CATEGORY_GROUPS = "category_groups"
   const val CATEGORY_MAPPING = "category_mapping"
+  const val CLEANUP_GROUPS = "cleanup_groups"
   const val CUSTOM_REPORTS = "custom_reports"
   const val DASHBOARD = "dashboard"
   const val DASHBOARD_PAGES = "dashboard_pages"
