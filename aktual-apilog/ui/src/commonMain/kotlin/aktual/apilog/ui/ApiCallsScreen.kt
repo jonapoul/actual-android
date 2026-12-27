@@ -45,6 +45,7 @@ import aktual.core.ui.ExportTargetRow
 import aktual.core.ui.FabClearance
 import aktual.core.ui.HideKeyboardOnScroll
 import aktual.core.ui.LimitedWidthBox
+import aktual.core.ui.LocalBottomSpacing
 import aktual.core.ui.NavBackIconButton
 import aktual.core.ui.NoticeBanner
 import aktual.core.ui.OnAction
@@ -57,6 +58,7 @@ import aktual.core.ui.SearchMessage
 import aktual.core.ui.SheetPage
 import aktual.core.ui.VerticalSpacer
 import aktual.core.ui.WavyBackground
+import aktual.core.ui.bottomNavBarPadding
 import aktual.core.ui.hazedTopBar
 import aktual.core.ui.hazedTopBarContent
 import aktual.core.ui.hazedTopBarContentPadding
@@ -67,7 +69,9 @@ import aktual.core.ui.rememberHazedTopBarState
 import aktual.core.ui.rememberHighlighted
 import aktual.core.ui.scrollbar
 import aktual.core.ui.tabular
+import aktual.core.ui.verticalScrollWithBar
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -319,18 +323,19 @@ private fun ApiCallsExportSheet(
 @Composable
 private fun EmptyApiCalls(isRecording: Boolean, onAction: OnAction<ApiCallsAction>) =
   Column(
-    modifier = Modifier.fillMaxSize().padding(Dimens.Large),
-    verticalArrangement = spacedBy(Dimens.Large, CenterVertically),
+    modifier =
+      Modifier.fillMaxSize()
+        .padding(bottom = LocalBottomSpacing.current + bottomNavBarPadding())
+        // Also stops SearchMessage filling the height, which would push the button to the bottom
+        .verticalScrollWithBar()
+        .padding(Dimens.Large),
+    verticalArrangement = Arrangement.Center,
     horizontalAlignment = CenterHorizontally,
   ) {
     if (isRecording) {
       SearchMessage(text = Strings.apiCallsEmpty, icon = AktualIcons.CheckCircle1)
     } else {
-      SearchMessage(
-        modifier = Modifier.weight(1f, fill = false),
-        text = Strings.apiCallsEmptyOff,
-        icon = AktualIcons.InformationOutline,
-      )
+      SearchMessage(text = Strings.apiCallsEmptyOff, icon = AktualIcons.InformationOutline)
       AktualButton(text = Strings.apiCallsOpenSettings, onClick = { onAction(OpenSettings) })
     }
   }
