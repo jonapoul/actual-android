@@ -4,6 +4,7 @@ import aktual.api.model.banksync.BankSyncTransaction
 import aktual.budget.db.Transactions
 import aktual.budget.db.dao.DatabaseTables.ACCOUNTS
 import aktual.budget.db.dao.DatabaseTables.TRANSACTIONS
+import aktual.budget.model.AccountId
 import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
 import aktual.budget.model.Condition
@@ -12,6 +13,7 @@ import aktual.budget.model.MessageValue
 import aktual.budget.model.Operator
 import aktual.budget.model.PayeeId
 import aktual.budget.model.RuleAction
+import aktual.budget.model.ScheduleId
 import aktual.budget.model.SyncedPrefKey.PerAccount.CustomSyncMappings
 import aktual.budget.model.SyncedPrefKey.PerAccount.SyncImportNotes
 import aktual.budget.model.SyncedPrefKey.PerAccount.SyncImportPending
@@ -428,6 +430,88 @@ internal class BankSyncImporterTest {
   }
 
   @Test
+  fun `Both sides of a transfer are linked to the schedule`() = runBankSyncTest {
+    prepareScheduledTransfer()
+
+    val first = import(bankTx("-50.00", payeeName = "To savings", transactionId = "t1"))
+    val second =
+      import(
+        bankTx("50.00", date = "2026-10-01", payeeName = "From current", transactionId = "t2"),
+        source = GoCardless,
+        account = SAVINGS,
+      )
+
+    // The second sync matches the side that the first one added
+    assertThat(second.added).isEmpty()
+    assertScheduledTransfer(from = first.added.single(), to = second.updated.single())
+  }
+
+  @Test
+  fun `Both sides are linked when the account without the schedule syncs first`() =
+    runBankSyncTest {
+      prepareScheduledTransfer()
+
+      val first =
+        import(
+          bankTx("50.00", date = "2026-10-01", payeeName = "From current", transactionId = "t2"),
+          account = SAVINGS,
+        )
+      val second =
+        import(
+          bankTx("-50.00", payeeName = "To savings", transactionId = "t1"),
+          source = GoCardless,
+        )
+
+      assertThat(second.added).isEmpty()
+      assertScheduledTransfer(from = second.updated.single(), to = first.added.single())
+    }
+
+  // A schedule for a transfer out of ACCOUNT, and rules giving both sides their transfer payees
+  private suspend fun BankSyncTestScope.prepareScheduledTransfer() {
+    insertAccount(SAVINGS)
+    val [toAccount, toSavings] =
+      writer.write {
+        listOf(
+          insertPayee(name = "", transferAccount = ACCOUNT),
+          insertPayee(name = "", transferAccount = SAVINGS),
+        )
+      }
+    insertRule(
+      "to-savings",
+      conditions = listOf(cond(ImportedPayee, Is, "to savings")),
+      actions = listOf(set(Payee, toSavings.value)),
+    )
+    insertRule(
+      "from-current",
+      conditions = listOf(cond(ImportedPayee, Is, "from current")),
+      actions = listOf(set(Payee, toAccount.value)),
+    )
+    insertRule(
+      "schedule-rule",
+      conditions = listOf(cond(Account, Is, ACCOUNT.value), cond(Payee, Is, toSavings.value)),
+      actions = listOf(RuleAction(value = JsonPrimitive(SCHEDULE.value), op = LinkSchedule)),
+    )
+  }
+
+  private suspend fun BankSyncTestScope.assertScheduledTransfer(
+    from: TransactionId,
+    to: TransactionId,
+  ) {
+    assertThat(liveIds(ACCOUNT)).containsExactly(from)
+    assertThat(liveIds(SAVINGS)).containsExactly(to)
+    assertThat(row(from)).all {
+      prop(Transactions::schedule).isEqualTo(SCHEDULE)
+      prop(Transactions::transferred_id).isEqualTo(to)
+      prop(Transactions::financial_id).isEqualTo("t1")
+    }
+    assertThat(row(to)).all {
+      prop(Transactions::schedule).isEqualTo(SCHEDULE)
+      prop(Transactions::transferred_id).isEqualTo(from)
+      prop(Transactions::financial_id).isEqualTo("t2")
+    }
+  }
+
+  @Test
   fun `Invalid amounts fail`() = runBankSyncTest {
     assertFailure { import(bankTx("abc", transactionId = "t1")) }
       .isInstanceOf<IllegalArgumentException>()
@@ -484,6 +568,8 @@ internal class BankSyncImporterTest {
   private companion object {
     val DATE = LocalDate(2026, 9, 30)
     val GROCERIES = CategoryId("groceries")
+    val SAVINGS = AccountId("savings")
+    val SCHEDULE = ScheduleId("schedule")
     val PARENT = TransactionId("parent")
     val CHILD_1 = TransactionId("child-1")
     val CHILD_2 = TransactionId("child-2")

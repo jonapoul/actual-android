@@ -8,12 +8,15 @@ import aktual.budget.db.dao.CategoryDao
 import aktual.budget.db.dao.DatabaseTables.ACCOUNTS
 import aktual.budget.db.dao.DatabaseTables.TRANSACTIONS
 import aktual.budget.db.dao.PayeeDao
+import aktual.budget.db.dao.RuleContextDao
+import aktual.budget.db.dao.RulesDao
 import aktual.budget.db.dao.TransactionDao
 import aktual.budget.db.withoutResult
 import aktual.budget.model.AccountId
 import aktual.budget.model.LocalChange
 import aktual.budget.model.MessageValue
 import aktual.budget.model.localChange
+import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.transactions.domain.TransactionWriterImpl
 import aktual.budget.utils.BudgetSync
 import aktual.test.TestBudgetSync
@@ -233,6 +236,12 @@ class CreateAccountViewModelTest {
           payeeDao = PayeeDao(this),
           transactionDao = TransactionDao(this),
           categoryLearner = {},
+          rulesLoader =
+            TransactionRulesLoaderImpl(
+              rulesDao = RulesDao(this),
+              contextDao = RuleContextDao(this),
+              uuidGenerator = { "id-${nextId++}" },
+            ),
           uuidGenerator = { "id-${nextId++}" },
           clock = Clock.System,
         ),

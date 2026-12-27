@@ -6,6 +6,8 @@ import aktual.budget.db.buildDatabase
 import aktual.budget.db.dao.AccountDao
 import aktual.budget.db.dao.CategoryDao
 import aktual.budget.db.dao.PayeeDao
+import aktual.budget.db.dao.RuleContextDao
+import aktual.budget.db.dao.RulesDao
 import aktual.budget.db.dao.SyncDao
 import aktual.budget.db.dao.TransactionDao
 import aktual.budget.model.AccountId
@@ -15,6 +17,7 @@ import aktual.budget.model.LocalChange
 import aktual.budget.model.MessageValue
 import aktual.budget.model.Timestamp
 import aktual.budget.model.TransactionId
+import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.utils.BudgetSync
 import aktual.test.TestClock
 import aktual.test.inMemoryDriverFactory
@@ -56,6 +59,12 @@ internal class WriterTestScope(
       payeeDao = payeeDao,
       transactionDao = transactionDao,
       categoryLearner = { ids -> learnCalls += ids.toSet() },
+      rulesLoader =
+        TransactionRulesLoaderImpl(
+          rulesDao = RulesDao(database),
+          contextDao = RuleContextDao(database),
+          uuidGenerator = { "id-${nextId++}" },
+        ),
       uuidGenerator = { "id-${nextId++}" },
       clock = TestClock(NOW),
     )

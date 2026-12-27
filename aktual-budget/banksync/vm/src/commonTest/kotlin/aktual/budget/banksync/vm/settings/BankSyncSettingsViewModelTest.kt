@@ -16,6 +16,8 @@ import aktual.budget.db.dao.BankSyncDao
 import aktual.budget.db.dao.CategoryDao
 import aktual.budget.db.dao.PayeeDao
 import aktual.budget.db.dao.PreferencesDao
+import aktual.budget.db.dao.RuleContextDao
+import aktual.budget.db.dao.RulesDao
 import aktual.budget.db.dao.SyncDao
 import aktual.budget.db.dao.TransactionDao
 import aktual.budget.model.AccountId
@@ -25,6 +27,7 @@ import aktual.budget.model.SyncedPrefKey.PerAccount.CustomSyncMappings
 import aktual.budget.model.SyncedPrefKey.PerAccount.SyncImportNotes
 import aktual.budget.model.SyncedPrefKey.PerAccount.SyncImportTransactions
 import aktual.budget.model.SyncedPrefKey.PerAccount.SyncUpdateDates
+import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.transactions.domain.TransactionWriterImpl
 import aktual.budget.utils.BudgetSync
 import aktual.di.BudgetCoroutineScope
@@ -282,6 +285,12 @@ class BankSyncSettingsViewModelTest {
               payeeDao = PayeeDao(database),
               transactionDao = TransactionDao(database),
               categoryLearner = {},
+              rulesLoader =
+                TransactionRulesLoaderImpl(
+                  rulesDao = RulesDao(database),
+                  contextDao = RuleContextDao(database),
+                  uuidGenerator = { Uuid.random().toString() },
+                ),
               uuidGenerator = { Uuid.random().toString() },
               clock = Clock.System,
             ),

@@ -11,7 +11,8 @@ import kotlin.jvm.JvmInline
  * in accounts/sync.ts make inside batchMessages(). Everything goes through BudgetSync, which also
  * applies the changes to the local database.
  *
- * Rules aren't run, and transfers and category learning only when asked for.
+ * Rules are only run on the new other side of a transfer. Transfers and category learning are only
+ * run when asked for.
  */
 interface TransactionWriter {
   /**
@@ -21,7 +22,7 @@ interface TransactionWriter {
    *
    * [runTransfers] is batchUpdateTransactions()'s flag of that name: once the changes are written,
    * the other side of every transfer among them is added, updated or removed to match, in a second
-   * invoke() call. Bank sync leaves it off, as upstream's does.
+   * invoke() call.
    *
    * [syncTransferDates] also moves the other side of each transfer to its new date, as upstream's
    * sync-transfer-date pref does when a date is edited. If that side is a part of a split, the

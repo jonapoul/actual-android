@@ -554,6 +554,12 @@ class ScheduleAdvancerTest {
               payeeDao = PayeeDao(this),
               transactionDao = TransactionDao(this),
               categoryLearner = {},
+              rulesLoader =
+                TransactionRulesLoaderImpl(
+                  rulesDao = RulesDao(this),
+                  contextDao = RuleContextDao(this),
+                  uuidGenerator = uuidGenerator,
+                ),
               uuidGenerator = uuidGenerator,
               clock = TestClock(Instant.fromEpochMilliseconds(0)),
             ),

@@ -9,6 +9,7 @@ import aktual.budget.model.LocalChange
 import aktual.budget.model.TransactionId
 import aktual.budget.model.localChange
 import aktual.budget.rules.domain.CategoryLearner
+import aktual.budget.rules.domain.TransactionRulesLoader
 import aktual.budget.utils.BudgetSync
 import aktual.core.utils.UuidGenerator
 import aktual.di.BudgetScope
@@ -30,6 +31,7 @@ class TransactionWriterImpl(
   private val payeeDao: PayeeDao,
   private val transactionDao: TransactionDao,
   private val categoryLearner: CategoryLearner,
+  private val rulesLoader: TransactionRulesLoader,
   private val uuidGenerator: UuidGenerator,
   private val clock: Clock,
 ) : TransactionWriter {
@@ -85,7 +87,8 @@ class TransactionWriterImpl(
     syncDates: Boolean = false,
   ): TransactionBatchImpl {
     val transfers = newBatch()
-    Transfers(transfers, accountDao, payeeDao, transactionDao, syncDates).run(batch.touched())
+    Transfers(transfers, accountDao, payeeDao, transactionDao, rulesLoader, syncDates)
+      .run(batch.touched())
     return transfers
   }
 

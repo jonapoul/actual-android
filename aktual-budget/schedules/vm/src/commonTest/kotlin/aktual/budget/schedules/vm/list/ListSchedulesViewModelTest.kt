@@ -640,6 +640,12 @@ class ListSchedulesViewModelTest {
             payeeDao = PayeeDao(this),
             transactionDao = TransactionDao(this),
             categoryLearner = {},
+            rulesLoader =
+              TransactionRulesLoaderImpl(
+                rulesDao = RulesDao(this),
+                contextDao = RuleContextDao(this),
+                uuidGenerator = uuidGenerator,
+              ),
             uuidGenerator = uuidGenerator,
             clock = TestClock(NOW),
           ),

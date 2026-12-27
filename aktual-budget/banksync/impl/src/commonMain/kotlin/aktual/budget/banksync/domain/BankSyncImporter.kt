@@ -54,7 +54,8 @@ data class BankSyncImportResult(val added: List<TransactionId>, val updated: Lis
  * reconcileTransactions() in packages/loot-core/src/server/accounts/sync.ts, for bank sync only.
  * Each download is normalized, run through the rules, then matched against existing transactions,
  * first by imported_id and then by amount within a week. Matches fill in what they're missing and
- * the rest are added, all in one [TransactionWriter.write] batch.
+ * the rest are added, all in one [TransactionWriter.write] batch. The other side of each transfer
+ * is then added or updated, so syncing that account matches it instead of importing it separately.
  *
  * Two differences from upstream: a matched transaction only gets messages for the fields that
  * changed, and payees are only created if something ends up using them.
@@ -84,28 +85,29 @@ internal constructor(
   ): BankSyncImportResult {
     val settings = settingsLoader.load(account)
     val options = Options(account, settings, strictIdChecking = source == null)
-    val result = writer.write {
-      if (initialSync) {
-        val balance =
-          customStartingBalance ?: startingBalance(source, download, settings.importPending)
-        val date =
-          customStartingDate
-            ?: download.transactions.lastOrNull()?.date?.let(LocalDate::parse)
-            ?: calendar.today()
-        // Upstream inserts this before matching, so it could match a downloaded transaction. Here
-        // it's only saved with the rest of the batch
-        val startingBalance = insertStartingBalance(account, balance, date)
-        val reconciled = reconcile(download.transactions, options, setAccount = false)
-        reconciled.copy(added = listOf(startingBalance) + reconciled.added)
-      } else {
-        val transactions = if (settings.importTransactions) download.transactions else emptyList()
-        val reconciled = reconcile(transactions, options, setAccount = true)
-        download.currentBalance?.let { balance ->
-          updateAccount(AccountUpdate(account, balanceCurrent = Patch.To(balance)))
+    val result =
+      writer.write(runTransfers = true) {
+        if (initialSync) {
+          val balance =
+            customStartingBalance ?: startingBalance(source, download, settings.importPending)
+          val date =
+            customStartingDate
+              ?: download.transactions.lastOrNull()?.date?.let(LocalDate::parse)
+              ?: calendar.today()
+          // Upstream inserts this before matching, so it could match a downloaded transaction. Here
+          // it's only saved with the rest of the batch
+          val startingBalance = insertStartingBalance(account, balance, date)
+          val reconciled = reconcile(download.transactions, options, setAccount = false)
+          reconciled.copy(added = listOf(startingBalance) + reconciled.added)
+        } else {
+          val transactions = if (settings.importTransactions) download.transactions else emptyList()
+          val reconciled = reconcile(transactions, options, setAccount = true)
+          download.currentBalance?.let { balance ->
+            updateAccount(AccountUpdate(account, balanceCurrent = Patch.To(balance)))
+          }
+          reconciled
         }
-        reconciled
       }
-    }
     log.i { "Bank sync added ${result.added.size}, updated ${result.updated.size} in $account" }
     return result
   }

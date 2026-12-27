@@ -26,6 +26,8 @@ import aktual.budget.db.dao.AccountDao
 import aktual.budget.db.dao.BankSyncDao
 import aktual.budget.db.dao.CategoryDao
 import aktual.budget.db.dao.PayeeDao
+import aktual.budget.db.dao.RuleContextDao
+import aktual.budget.db.dao.RulesDao
 import aktual.budget.db.dao.SyncDao
 import aktual.budget.db.dao.TransactionDao
 import aktual.budget.model.AccountId
@@ -34,6 +36,7 @@ import aktual.budget.model.Amount
 import aktual.budget.model.BankId
 import aktual.budget.model.BudgetId
 import aktual.budget.model.LocalChange
+import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.transactions.domain.TransactionWriterImpl
 import aktual.budget.utils.BudgetSync
 import aktual.core.model.BudgetServer
@@ -473,6 +476,12 @@ class LinkBankAccountViewModelTest {
               payeeDao = PayeeDao(database),
               transactionDao = TransactionDao(database),
               categoryLearner = {},
+              rulesLoader =
+                TransactionRulesLoaderImpl(
+                  rulesDao = RulesDao(database),
+                  contextDao = RuleContextDao(database),
+                  uuidGenerator = { Uuid.random().toString() },
+                ),
               uuidGenerator = { Uuid.random().toString() },
               clock = Clock.System,
             ),
