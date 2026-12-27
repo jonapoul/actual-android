@@ -1,5 +1,6 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.budgeting.vm.BudgetState
 import aktual.budget.model.CategoryId
 import aktual.test.setPreviewContent
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -136,6 +137,13 @@ class BudgetColumnsTest {
   }
 
   @Test
+  fun `Cleanup is only offered for envelope budgets with templates`() {
+    assertCleanupOffered(true, previewColumns(count = 2).copy(templatesEnabled = true))
+    assertCleanupOffered(false, previewColumns(count = 2))
+    assertCleanupOffered(false, previewColumns(count = 2, Tracking).copy(templatesEnabled = true))
+  }
+
+  @Test
   fun `Confirming a month action applies it`() = runComposeUiTest {
     // given
     setPreviewContent {
@@ -166,10 +174,20 @@ class BudgetColumnsTest {
 
   private fun ComposeUiTest.table(): SemanticsNodeInteraction = onNodeWithTag(BudgetTags.Columns)
 
-  private fun runColumnsTest(test: ComposeUiTest.() -> Unit) = runComposeUiTest {
+  private fun assertCleanupOffered(offered: Boolean, state: BudgetState.Loaded) =
+    runColumnsTest(state) {
+      onNodeWithContentDescription("Options for October 2026").performClick()
+      val item = onNodeWithText("End of month cleanup")
+      if (offered) item.assertExists() else item.assertDoesNotExist()
+    }
+
+  private fun runColumnsTest(
+    state: BudgetState.Loaded = previewColumns(count = 2),
+    test: ComposeUiTest.() -> Unit,
+  ) = runComposeUiTest {
     setPreviewContent {
       BudgetColumns(
-        state = previewColumns(count = 2),
+        state = state,
         listState = rememberLazyListState(),
         onAction = { actions += it },
       )

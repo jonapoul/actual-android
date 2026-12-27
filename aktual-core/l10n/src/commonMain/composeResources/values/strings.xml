@@ -848,6 +848,13 @@
 
   <string name="budgeting_template_overwrite">Overwrite with template</string>
   <string name="budgeting_template_overwrite_group">Overwrite with templates</string>
+  <string name="budgeting_cleanup">End of month cleanup</string>
+  <string name="budgeting_cleanup_confirm">This moves leftover money in %1$s, following the #cleanup lines in your category notes. It also covers every overspent category from To Budget, unless its overspending rolls over.</string>
+  <string name="budgeting_cleanup_warnings">Some of the cleanup was skipped</string>
+  <string name="budgeting_cleanup_warnings_message">Check these and run it again if you need to.</string>
+  <string name="budgeting_cleanup_warning_overspent">Overspent, so there is nothing left over to move</string>
+  <string name="budgeting_cleanup_warning_group">No category takes money from this group</string>
+  <string name="budgeting_cleanup_warning_to_budget">No money available to share out</string>
   <string name="budgeting_templates_check">Check templates</string>
   <string name="budgeting_templates_apply">Apply budget templates</string>
   <string name="budgeting_templates_overwrite">Overwrite with budget templates</string>

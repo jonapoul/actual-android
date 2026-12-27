@@ -1,6 +1,7 @@
 package aktual.budget.budgeting.ui
 
 import aktual.budget.budgeting.domain.CategoryError
+import aktual.budget.budgeting.domain.CleanupWarning
 import aktual.budget.budgeting.domain.PastTarget
 import aktual.budget.budgeting.domain.TemplateError
 import aktual.budget.budgeting.vm.TemplateReport
@@ -56,12 +57,30 @@ private fun TemplateReportPage(report: TemplateReport) =
           )
         }
       }
+
+    is CleanupWarnings ->
+      SheetPage(
+        title = Strings.budgetingCleanupWarnings,
+        subtitle = Strings.budgetingCleanupWarningsMessage,
+      ) {
+        report.warnings.fastForEach { CleanupWarningItem(it) }
+      }
   }
 
 @Composable
-private fun ReportItem(category: String, text: String) =
+private fun CleanupWarningItem(warning: CleanupWarning) =
+  when (warning) {
+    is Unreadable ->
+      ReportItem(warning.category, Strings.budgetingTemplateErrorUnreadable(warning.line))
+    is NothingLeftOver -> ReportItem(warning.category, Strings.budgetingCleanupWarningOverspent)
+    is GroupWithoutSinks -> ReportItem(warning.group, Strings.budgetingCleanupWarningGroup)
+    NothingToBudget -> ReportItem(Strings.commonToBudget, Strings.budgetingCleanupWarningToBudget)
+  }
+
+@Composable
+private fun ReportItem(title: String, text: String) =
   Column(verticalArrangement = Arrangement.spacedBy(Dimens.Small)) {
-    Text(text = category, style = typography.bodyLarge, fontWeight = Medium)
+    Text(text = title, style = typography.bodyLarge, fontWeight = Medium)
     Text(text = text, style = typography.bodyMedium, color = colors.textTertiary)
   }
 
@@ -98,8 +117,22 @@ private val PREVIEW_PAST_TARGETS =
     ),
   )
 
+private val PREVIEW_CLEANUP_WARNINGS =
+  TemplateReport.CleanupWarnings(
+    persistentListOf(
+      CleanupWarning.Unreadable("Food", "#cleanup sink two"),
+      CleanupWarning.NothingLeftOver("Rent"),
+      CleanupWarning.GroupWithoutSinks("Fun money"),
+      NothingToBudget,
+    ),
+  )
+
 private class TemplateReportProvider :
-  ColorParamsProvider<TemplateReport>(PREVIEW_ERRORS, PREVIEW_PAST_TARGETS)
+  ColorParamsProvider<TemplateReport>(
+    PREVIEW_ERRORS,
+    PREVIEW_PAST_TARGETS,
+    PREVIEW_CLEANUP_WARNINGS,
+  )
 
 @Preview
 @Composable

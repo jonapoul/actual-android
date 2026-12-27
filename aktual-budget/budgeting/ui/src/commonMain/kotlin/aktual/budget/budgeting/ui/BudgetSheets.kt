@@ -159,11 +159,12 @@ internal fun BudgetSheets(
 @Composable
 internal fun monthActions(
   month: YearMonth,
+  type: BudgetType,
   templates: Boolean,
   onAction: OnAction<BudgetAction>,
 ): ImmutableList<MenuItem> =
   MonthAction.entries
-    .filter { templates || !it.isTemplates }
+    .filter { it.isAvailable(type, templates) }
     .map { action ->
       MenuItem(
         label = action.label(),
@@ -189,6 +190,7 @@ private fun MonthAction.label(): String =
     CheckTemplates -> Strings.budgetingTemplatesCheck
     ApplyTemplates -> Strings.budgetingTemplatesApply
     OverwriteTemplates -> Strings.budgetingTemplatesOverwrite
+    Cleanup -> Strings.budgetingCleanup
   }
 
 @Composable
@@ -218,6 +220,7 @@ private fun ConfirmMonthDialog(
         when (action) {
           ApplyTemplates -> Strings.budgetingTemplatesApplyConfirm(name)
           OverwriteTemplates -> Strings.budgetingTemplatesOverwriteConfirm(name)
+          Cleanup -> Strings.budgetingCleanupConfirm(name)
           CopyLastMonth,
           SetZero,
           Average3,

@@ -375,6 +375,7 @@ private fun Summaries(
           onAction = onAction,
           column = column,
           isCurrent = column.month == state.current,
+          type = state.type,
           templates = state.templatesEnabled,
         )
       }
@@ -386,6 +387,7 @@ private fun Summaries(
 private fun SummaryCard(
   column: MonthColumn,
   isCurrent: Boolean,
+  type: BudgetType,
   templates: Boolean,
   onClick: () -> Unit,
   onAction: OnAction<BudgetAction>,
@@ -419,7 +421,7 @@ private fun SummaryCard(
           textAlign = End,
         )
       }
-      MonthMenu(month = column.month, templates = templates, onAction = onAction)
+      MonthMenu(column.month, type, templates, onAction)
     }
 
     val summary = column.budget?.summary ?: return@Column
@@ -462,9 +464,14 @@ private fun SummaryCard(
 }
 
 @Composable
-private fun MonthMenu(month: YearMonth, templates: Boolean, onAction: OnAction<BudgetAction>) {
+private fun MonthMenu(
+  month: YearMonth,
+  type: BudgetType,
+  templates: Boolean,
+  onAction: OnAction<BudgetAction>,
+) {
   var expanded by remember { mutableStateOf(false) }
-  val actions = monthActions(month, templates, onAction)
+  val actions = monthActions(month, type, templates, onAction)
   Box {
     AktualIconButton(
       imageVector = AktualIcons.DotsHorizontalTriple,
