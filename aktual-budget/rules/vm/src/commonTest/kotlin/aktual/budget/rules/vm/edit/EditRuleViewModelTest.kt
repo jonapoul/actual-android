@@ -625,6 +625,12 @@ class EditRuleViewModelTest {
               payeeDao = PayeeDao(this),
               transactionDao = TransactionDao(this),
               categoryLearner = {},
+              rulesLoader =
+                TransactionRulesLoaderImpl(
+                  rulesDao = RulesDao(this),
+                  contextDao = RuleContextDao(this),
+                  uuidGenerator = { "id-${nextId++}" },
+                ),
               uuidGenerator = { "id-${nextId++}" },
               clock = Clock.System,
             ),

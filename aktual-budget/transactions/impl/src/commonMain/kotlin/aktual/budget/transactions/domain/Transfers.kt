@@ -7,6 +7,9 @@ import aktual.budget.db.dao.TransactionDao
 import aktual.budget.model.AccountId
 import aktual.budget.model.PayeeId
 import aktual.budget.model.TransactionId
+import aktual.budget.rules.domain.LoadedRules
+import aktual.budget.rules.domain.RuleTransaction
+import aktual.budget.rules.domain.TransactionRulesLoader
 import aktual.log
 import kotlinx.datetime.LocalDate
 
@@ -16,18 +19,20 @@ import kotlinx.datetime.LocalDate
  * changes are in the database, and collects its own in [batch]. Nothing it writes is read back, so
  * every transaction is seen as the first batch left it.
  *
- * Unlike upstream, values that already match aren't written again, and rules aren't run on a new
- * counterpart.
+ * Unlike upstream, values that already match aren't written again.
  */
 internal class Transfers(
   private val batch: TransactionBatch,
   private val accountDao: AccountDao,
   private val payeeDao: PayeeDao,
   private val transactionDao: TransactionDao,
+  private val rulesLoader: TransactionRulesLoader,
   // Whether the other side follows a changed date, see TransactionWriter.write
   private val syncDates: Boolean = false,
 ) {
   private val movedSplits = mutableSetOf<TransactionId>()
+  // Only loaded if there's a new counterpart to run them on
+  private var rules: LoadedRules? = null
 
   suspend fun run(touched: TouchedTransactions) {
     for (id in touched.added) transactionDao.row(id)?.let { onInsert(it) }
@@ -70,18 +75,39 @@ internal class Transfers(
     }
 
     val counterpart =
-      NewTransaction(
+      RuleTransaction(
         account = to,
         date = date,
         amount = -(t.amount ?: Zero),
         payee = payee,
         notes = t.notes?.ifEmpty { null },
-        transferId = t.id,
         schedule = t.schedule,
         cleared = false,
       )
-    val id = batch.insert(counterpart)
-    batch.update(TransactionUpdate(id = t.id, transferId = Patch.To(id)))
+    // Only these fields are taken from the rules, since the rest have to match this side
+    val ruled = loadRules().run(counterpart)
+    // The schedule can be for either account, so both sides get whichever one was found
+    val schedule = ruled.schedule ?: t.schedule
+    val id =
+      batch.insert(
+        NewTransaction(
+          account = counterpart.account,
+          date = counterpart.date,
+          amount = counterpart.amount,
+          payee = counterpart.payee,
+          notes = ruled.notes,
+          transferId = t.id,
+          schedule = schedule,
+          cleared = ruled.cleared,
+        ),
+      )
+    batch.update(
+      TransactionUpdate(
+        id = t.id,
+        transferId = Patch.To(id),
+        schedule = changed(schedule, t.schedule),
+      ),
+    )
     clearCategory(t, to, linked = null)
   }
 
@@ -146,6 +172,8 @@ internal class Transfers(
       batch.update(TransactionUpdate(id = linked, category = Patch.To(null)))
     }
   }
+
+  private suspend fun loadRules(): LoadedRules = rules ?: rulesLoader.load().also { rules = it }
 
   private fun <T> changed(value: T, stored: T): Patch<T> =
     if (value == stored) Keep else Patch.To(value)

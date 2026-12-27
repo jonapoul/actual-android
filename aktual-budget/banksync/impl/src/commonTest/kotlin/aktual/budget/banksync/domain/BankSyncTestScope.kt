@@ -98,6 +98,12 @@ internal class BankSyncTestScope(
       payeeDao = payeeDao,
       transactionDao = transactionDao,
       categoryLearner = {},
+      rulesLoader =
+        TransactionRulesLoaderImpl(
+          rulesDao = RulesDao(database),
+          contextDao = RuleContextDao(database),
+          uuidGenerator = ::uuid,
+        ),
       uuidGenerator = ::uuid,
       clock = clock,
     )
@@ -174,9 +180,10 @@ internal class BankSyncTestScope(
     vararg transactions: JsonObject,
     source: AccountSyncSource? = null,
     initialSync: Boolean = false,
+    account: AccountId = ACCOUNT,
   ) =
     importer.import(
-      ACCOUNT,
+      account,
       source,
       BankSyncDownload(transactions.map(::BankSyncTransaction)),
       initialSync,

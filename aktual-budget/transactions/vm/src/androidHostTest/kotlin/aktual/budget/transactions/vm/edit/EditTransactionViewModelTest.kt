@@ -2304,6 +2304,12 @@ class EditTransactionViewModelTest {
               payeeDao = payeeDao,
               transactionDao = transactionDao,
               categoryLearner = learner,
+              rulesLoader =
+                TransactionRulesLoaderImpl(
+                  rulesDao = RulesDao(this),
+                  contextDao = RuleContextDao(this),
+                  uuidGenerator = { savedUuid },
+                ),
               uuidGenerator = { savedUuid },
               clock = Clock.System,
             ),

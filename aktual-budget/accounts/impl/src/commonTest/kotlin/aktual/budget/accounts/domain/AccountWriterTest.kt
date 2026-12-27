@@ -10,6 +10,8 @@ import aktual.budget.db.dao.CategoryDao
 import aktual.budget.db.dao.DatabaseTables.ACCOUNTS
 import aktual.budget.db.dao.NotesDao
 import aktual.budget.db.dao.PayeeDao
+import aktual.budget.db.dao.RuleContextDao
+import aktual.budget.db.dao.RulesDao
 import aktual.budget.db.dao.SyncDao
 import aktual.budget.db.dao.TransactionDao
 import aktual.budget.model.AccountId
@@ -19,6 +21,7 @@ import aktual.budget.model.BudgetId
 import aktual.budget.model.LocalChange
 import aktual.budget.model.SORT_INCREMENT
 import aktual.budget.model.localChange
+import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.transactions.domain.NewTransaction
 import aktual.budget.transactions.domain.Patch.To
 import aktual.budget.transactions.domain.TransactionWriterImpl
@@ -385,6 +388,12 @@ internal class AccountWriterTest {
         payeeDao = PayeeDao(database),
         transactionDao = TransactionDao(database),
         categoryLearner = {},
+        rulesLoader =
+          TransactionRulesLoaderImpl(
+            rulesDao = RulesDao(database),
+            contextDao = RuleContextDao(database),
+            uuidGenerator = ::uuid,
+          ),
         uuidGenerator = ::uuid,
         clock = Clock.System,
       )
