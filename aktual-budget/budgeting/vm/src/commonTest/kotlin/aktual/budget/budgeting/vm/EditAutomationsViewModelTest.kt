@@ -148,17 +148,29 @@ class EditAutomationsViewModelTest {
   }
 
   @Test
+  fun `Percentages can name a category that shares its name`() {
+    val byName = percentage(60.0, "Bonus")
+    assertThat(problems(byName)).isEqualToList(null)
+
+    // The first one is used, so these are the same source
+    val templates = listOf(byName, percentage(50.0, "bonus1"))
+    assertThat(templates.findConflict(INCOME) { "Bonus" })
+      .isEqualTo(AutomationConflict.OverHundredPercent(110.0, byName, "Bonus"))
+    assertThat(listOf(byName, percentage(50.0, "bonus2")).findConflict(INCOME) { "" }).isNull()
+  }
+
+  @Test
   fun `Finds conflicts between automations`() {
     val templates = listOf(percentage(60.0, "salary"), percentage(50.0, "salary"))
-    assertThat(templates.findConflict { "Salary" })
+    assertThat(templates.findConflict(INCOME) { "Salary" })
       .isEqualTo(AutomationConflict.OverHundredPercent(110.0, templates.first(), "Salary"))
     // Last month's income is separate
-    assertThat(listOf(templates[0], templates[1].copy(previous = true)).findConflict { "" })
+    assertThat(listOf(templates[0], templates[1].copy(previous = true)).findConflict(INCOME) { "" })
       .isNull()
 
     val target = Template.By(10.0, YearMonth(2026, 6), priority = 2)
-    assertThat(listOf(rent, target).findConflict { "" }).isEqualTo(DifferentPriorities)
-    assertThat(listOf(rent, target.copy(priority = 1)).findConflict { "" }).isNull()
+    assertThat(listOf(rent, target).findConflict(INCOME) { "" }).isEqualTo(DifferentPriorities)
+    assertThat(listOf(rent, target.copy(priority = 1)).findConflict(INCOME) { "" }).isNull()
   }
 
   @Test
@@ -233,7 +245,7 @@ class EditAutomationsViewModelTest {
 
   private fun problems(vararg templates: Template) =
     templates.indices.map {
-      templates.toList().problemAt(it, YearMonth(2026, 4), setOf(CategoryId("salary")))
+      templates.toList().problemAt(it, YearMonth(2026, 4), INCOME)
     }
 
   private suspend fun ReceiveTurbine<EditAutomationsState>.awaitLoaded():
@@ -274,6 +286,12 @@ class EditAutomationsViewModelTest {
 
   private companion object {
     val FOOD = CategoryId("food")
+    val INCOME =
+      mapOf(
+        CategoryId("salary") to "Salary",
+        CategoryId("bonus1") to "Bonus",
+        CategoryId("bonus2") to "Bonus",
+      )
     val rent = Template.Schedule(name = "Rent", priority = 1)
     val cap = Template.Cap(500.0, period = Monthly)
 

@@ -49,7 +49,11 @@ getAllActive: SELECT id, name FROM categories WHERE tombstone = 0 AND hidden = 0
 
 getAllNames: SELECT id, name FROM categories WHERE tombstone = 0;
 
-getIncomeNames: SELECT id, name FROM categories WHERE is_income = 1 AND tombstone = 0;
+getIncomeNames:
+SELECT id, name
+  FROM categories
+  WHERE is_income = 1 AND tombstone = 0
+  ORDER BY sort_order, id;
 
 -- Categories under their groups, hidden ones included, in the order upstream's category picker
 -- lists them

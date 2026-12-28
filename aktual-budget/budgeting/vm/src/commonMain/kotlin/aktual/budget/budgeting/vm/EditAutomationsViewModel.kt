@@ -179,14 +179,14 @@ internal constructor(
     val preview = preview(templates)
     val computed = preview as? Computed
     val today = calendar.today().yearMonth
-    val conflict = templates.findConflict(ready::sourceOf)
+    val conflict = templates.findConflict(ready.incomeCategories, ready::sourceOf)
     val items = entries.mapIndexed { index, [id, template] ->
       AutomationItem(
         id = id,
         template = template,
         source = ready.sourceOf(template),
         amount = computed?.perTemplate?.getOrNull(index),
-        problem = templates.problemAt(index, today, ready.incomeCategories.keys),
+        problem = templates.problemAt(index, today, ready.incomeCategories),
       )
     }
     return EditAutomationsState.Loaded(

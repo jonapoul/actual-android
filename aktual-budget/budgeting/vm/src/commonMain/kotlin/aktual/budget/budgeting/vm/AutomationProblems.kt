@@ -12,7 +12,7 @@ import kotlinx.datetime.YearMonth
 internal fun List<Template>.problemAt(
   index: Int,
   today: YearMonth,
-  incomeCategories: Set<CategoryId>,
+  incomeCategories: Map<CategoryId, String?>,
 ): AutomationProblem? {
   val earlier = subList(0, index)
   return when (val template = this[index]) {
@@ -46,11 +46,12 @@ internal fun List<Template>.problemAt(
 
 // Names come from [sourceOf], which gives null when there isn't one
 internal fun List<Template>.findConflict(
+  incomeCategories: Map<CategoryId, String?>,
   sourceOf: (Template.Percentage) -> String?,
 ): AutomationConflict? {
   val biggest =
     filterIsInstance<Template.Percentage>()
-      .groupBy { it.previous to it.category.lowercase() }
+      .groupBy { it.previous to it.sourceKey(incomeCategories) }
       .values
       .maxByOrNull { group -> group.sumOf { it.percent } }
   val total = biggest?.sumOf { it.percent } ?: 0.0
@@ -91,15 +92,25 @@ private fun isRepeating(annual: Boolean?, repeat: Int?): Boolean =
   annual == true || repeat != null && repeat > 0
 
 private fun Template.Percentage.sourceProblem(
-  incomeCategories: Set<CategoryId>,
+  incomeCategories: Map<CategoryId, String?>,
 ): AutomationProblem? {
-  val isKnown = isAllIncome || isAvailableFunds || CategoryId(category) in incomeCategories
+  val isKnown = isAllIncome || isAvailableFunds || findSource(incomeCategories) != null
   return when {
     percent <= 0 || percent > MAX_PERCENT -> PercentOutOfRange
     !isKnown -> UnknownSource
     else -> null
   }
 }
+
+// Loading replaces a name with its ID, unless categories share the name. Budgeting takes the first
+private fun Template.Percentage.findSource(
+  incomeCategories: Map<CategoryId, String?>,
+): CategoryId? =
+  CategoryId(category).takeIf { it in incomeCategories }
+    ?: incomeCategories.entries.firstOrNull { it.value.equals(category, ignoreCase = true) }?.key
+
+private fun Template.Percentage.sourceKey(incomeCategories: Map<CategoryId, String?>): String =
+  findSource(incomeCategories)?.value ?: category.lowercase()
 
 private fun Template.Adjustable.adjustmentProblem(): AutomationProblem? {
   val adjustment = adjustment ?: return null
