@@ -85,3 +85,5 @@ internal data class CreatePartPayee(val id: TransactionId, val name: String) : S
 internal data class SetPartCategory(val id: TransactionId, val category: CategoryId?) : SplitAction
 
 internal data class SetPartNotes(val id: TransactionId, val notes: String) : SplitAction
+
+internal data class SetPartSchedule(val id: TransactionId, val schedule: ScheduleId?) : SplitAction

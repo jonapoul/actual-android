@@ -105,6 +105,21 @@ class TransactionRebaseTest {
   }
 
   @Test
+  fun `A part's schedule linked elsewhere is kept`() {
+    val linked = PART_1.copy(schedule = ScheduleId("s"))
+    val saved = SPLIT.copy(parts = listOf(linked, PART_2))
+    val draft = SPLIT.copy(parts = listOf(PART_1.copy(notes = "Food"), PART_2))
+
+    assertThat(rebase(SPLIT, saved, draft))
+      .isEqualTo(
+        RebasedDraft(
+          SPLIT.copy(parts = listOf(linked.copy(notes = "Food"), PART_2)),
+          hasConflicts = false,
+        ),
+      )
+  }
+
+  @Test
   fun `A part deleted elsewhere is dropped`() {
     val saved = SPLIT.copy(parts = listOf(PART_1))
 

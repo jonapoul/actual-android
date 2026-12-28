@@ -2,15 +2,16 @@ package aktual.budget.transactions.ui.edit
 
 import aktual.budget.model.Amount
 import aktual.budget.model.toSignedInputText
+import aktual.budget.schedules.domain.Schedule
 import aktual.budget.tags.domain.TagLabel
 import aktual.budget.transactions.vm.edit.SplitPartForm
 import aktual.budget.transactions.vm.edit.TransactionForm
 import aktual.core.icons.Add
 import aktual.core.icons.AktualIcons
-import aktual.core.icons.Delete
+import aktual.core.icons.Calendar3
+import aktual.core.icons.CheveronRight
 import aktual.core.l10n.Strings
 import aktual.core.ui.AktualButton
-import aktual.core.ui.AktualIconButton
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.textSizes
 import aktual.core.ui.ButtonShape
@@ -40,10 +41,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.CenterHorizontally
@@ -51,9 +54,9 @@ import androidx.compose.ui.Alignment.Companion.CenterStart
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import kotlin.math.roundToInt
@@ -185,7 +188,6 @@ internal fun SplitParts(
           isIncome = isIncome,
           tags = form.options.tags,
           fieldState = fieldState,
-          onAction = onAction,
         )
       }
     }
@@ -221,6 +223,7 @@ private fun AddSplitButton(onClick: () -> Unit) =
     onClick = onClick,
   )
 
+// Opens the part's details, apart from its amount, which is typed in place
 @Composable
 private fun PartRow(
   part: SplitPartForm,
@@ -228,48 +231,40 @@ private fun PartRow(
   isIncome: Boolean,
   tags: ImmutableList<TagLabel>,
   fieldState: EditFieldState,
-  onAction: OnAction<EditTransactionAction>,
 ) {
   val id = part.part.id
   val amount = part.part.amount
   Row(
-    modifier = Modifier.fillMaxWidth().heightIn(min = PartRowHeight).padding(PartRowPadding),
+    modifier =
+      Modifier.fillMaxWidth()
+        .clickable(
+          onClickLabel = Strings.transactionSplitItem,
+          onClick = { fieldState.edit(PartDetails, id) },
+        )
+        .heightIn(min = PartRowHeight)
+        .padding(PartRowPadding),
     verticalAlignment = CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(PartRowGap),
   ) {
-    Column(modifier = Modifier.weight(1f)) {
-      PartText(
-        text =
-          when {
-            isOffBudget -> Strings.commonOffBudget
-            part.isTransfer -> Strings.transactionsTransfer
-            else -> part.categoryName
-          },
-        placeholder = Strings.transactionSplitChooseCategory,
-        label = Strings.commonCategory,
+    Column(
+      modifier = Modifier.weight(1f),
+      verticalArrangement = Arrangement.spacedBy(PartLineGap),
+    ) {
+      val category = part.categoryLabel(isOffBudget)
+      Text(
+        text = category ?: Strings.transactionSplitChooseCategory,
         fontSize = ValueSize,
-        enabled = !isOffBudget && !part.isTransfer,
-        onClick = { fieldState.edit(Category, id) },
+        color =
+          if (category == null || !part.canPickCategory(isOffBudget)) {
+            colors.textTertiary
+          } else {
+            colors.text
+          },
+        maxLines = 1,
+        overflow = Ellipsis,
       )
-      Row {
-        PartText(
-          modifier = Modifier.maxWidthFraction(PART_PAYEE_FRACTION),
-          text = part.payeeName,
-          placeholder = Strings.transactionSplitAddPayee,
-          label = Strings.commonPayee,
-          fontSize = PartDetailSize,
-          onClick = { fieldState.edit(Payee, id) },
-        )
-        PartText(
-          modifier = Modifier.weight(1f, fill = false),
-          text = part.part.notes?.takeIf { it.isNotBlank() },
-          placeholder = Strings.transactionSplitAddNote,
-          label = Strings.commonNotes,
-          fontSize = PartDetailSize,
-          tags = tags,
-          onClick = { fieldState.edit(Notes, id) },
-        )
-      }
+      PartPayeeAndNotes(part, tags)
+      part.schedule?.let { PartSchedule(it) }
     }
 
     val isTyping = fieldState.active == ActiveField(EditField.Amount, id)
@@ -284,17 +279,78 @@ private fun PartRow(
       onPaste = { fieldState.pasteAmount(it, id) },
     )
 
-    AktualIconButton(
-      imageVector = AktualIcons.Delete,
-      contentDescription = Strings.transactionSplitRemove,
-      size = RemoveIconSize,
-      onClick = {
-        if (fieldState.active?.part == id) fieldState.close()
-        onAction(RemoveSplit(id))
-      },
+    Icon(
+      modifier = Modifier.size(PartIconSize),
+      imageVector = AktualIcons.CheveronRight,
+      contentDescription = null,
+      tint = colors.textTertiary,
     )
   }
 }
+
+// Null when there's none to show
+@Composable
+internal fun SplitPartForm.categoryLabel(isOffBudget: Boolean): String? =
+  when {
+    isOffBudget -> Strings.commonOffBudget
+    isTransfer -> Strings.transactionsTransfer
+    else -> categoryName
+  }
+
+internal fun SplitPartForm.canPickCategory(isOffBudget: Boolean): Boolean =
+  !isOffBudget && !isTransfer
+
+@Composable
+private fun PartPayeeAndNotes(part: SplitPartForm, tags: ImmutableList<TagLabel>) {
+  val payee = part.payeeName
+  val notes = part.part.notes?.takeIf { it.isNotBlank() }
+  if (payee == null && notes == null) return
+  Row(
+    verticalAlignment = CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(PartDetailGap),
+  ) {
+    if (payee != null) {
+      Text(
+        modifier = Modifier.maxWidthFraction(PART_PAYEE_FRACTION),
+        text = payee,
+        fontSize = PartDetailSize,
+        color = colors.textSecondary,
+        maxLines = 1,
+        overflow = Ellipsis,
+      )
+    }
+    if (notes != null) {
+      TaggedNotes(
+        modifier = Modifier.weight(1f, fill = false),
+        notes = notes,
+        tags = tags,
+        fontSize = PartDetailSize,
+        color = colors.textTertiary,
+      )
+    }
+  }
+}
+
+@Composable
+private fun PartSchedule(schedule: Schedule) =
+  Row(
+    verticalAlignment = CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(PartScheduleGap),
+  ) {
+    Icon(
+      modifier = Modifier.size(PartScheduleIconSize),
+      imageVector = AktualIcons.Calendar3,
+      contentDescription = Strings.commonSchedule,
+      tint = colors.accentText,
+    )
+    Text(
+      text = schedule.label(),
+      fontSize = PartDetailSize,
+      color = colors.accentText,
+      maxLines = 1,
+      overflow = Ellipsis,
+    )
+  }
 
 // Measured before the note, so without a limit a long payee would take the note's space
 private fun Modifier.maxWidthFraction(fraction: Float): Modifier =
@@ -303,42 +359,6 @@ private fun Modifier.maxWidthFraction(fraction: Float): Modifier =
     val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxWidth))
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
   }
-
-@Composable
-private fun PartText(
-  text: String?,
-  placeholder: String,
-  label: String,
-  fontSize: TextUnit,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  enabled: Boolean = true,
-  tags: ImmutableList<TagLabel>? = null,
-) {
-  val textModifier =
-    modifier
-      .clip(RowShape)
-      .clickable(enabled = enabled, onClickLabel = label, onClick = onClick)
-      .padding(PartTextPadding)
-  if (text != null && tags != null) {
-    TaggedNotes(
-      modifier = textModifier,
-      notes = text,
-      tags = tags,
-      fontSize = fontSize,
-      color = if (enabled) colors.text else colors.textTertiary,
-    )
-  } else {
-    Text(
-      modifier = textModifier,
-      text = text ?: placeholder,
-      fontSize = fontSize,
-      color = if (text == null || !enabled) colors.textTertiary else colors.text,
-      maxLines = 1,
-      overflow = Ellipsis,
-    )
-  }
-}
 
 // shown is the amount from the split's side, so a part of an expense reads as positive
 @Composable
@@ -352,13 +372,7 @@ private fun PartAmount(
   onClick: () -> Unit,
   onPaste: (String) -> Unit,
 ) {
-  val textColor =
-    when {
-      isTyping && !isValid -> colors.errorText
-      amount == Zero -> colors.textTertiary
-      amount > Zero -> colors.numberPositive
-      else -> colors.numberNegative
-    }
+  val textColor = if (isTyping && !isValid) colors.errorText else partAmountColor(amount)
   val highlight =
     if (isTyping) {
       Modifier.background(colors.formInputBackgroundSelected)
@@ -405,6 +419,15 @@ private fun PartAmount(
   }
 }
 
+@Composable
+@ReadOnlyComposable
+internal fun partAmountColor(amount: Amount): Color =
+  when {
+    amount == Zero -> colors.textTertiary
+    amount > Zero -> colors.numberPositive
+    else -> colors.numberNegative
+  }
+
 // remaining is from the split's side too: positive while there's some of the total left
 @Composable
 private fun RemainingBanner(remaining: Amount, onFill: () -> Unit, modifier: Modifier = Modifier) =
@@ -449,9 +472,13 @@ private val CompactValueSize = textSizes.medium
 private val AddSplitHeight = 32.dp
 private val AddSplitPadding = PaddingValues(horizontal = 12.dp)
 private val PartRowHeight = 56.dp
-private val PartRowPadding = PaddingValues(start = 8.dp, top = 4.dp, bottom = 4.dp)
+private val PartRowPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 12.dp, bottom = 10.dp)
 private val PartRowGap = 4.dp
-private val PartTextPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+private val PartLineGap = 2.dp
+private val PartDetailGap = 8.dp
+private val PartScheduleGap = 6.dp
+private val PartScheduleIconSize = 12.dp
+private val PartIconSize = 16.dp
 private val PartDetailSize = textSizes.small
 private const val PART_PAYEE_FRACTION = 0.6f
 private val PartAmountWidth = 86.dp
@@ -459,7 +486,6 @@ private val PartAmountHeight = 36.dp
 private val PartAmountBorder = 2.dp
 private val PartAmountPadding = PaddingValues(horizontal = 8.dp)
 private val PartCursorHeight = 18.dp
-private val RemoveIconSize = 16.dp
 private val BannerInset = 12.dp
 private val BannerPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
 private val BannerGap = 8.dp

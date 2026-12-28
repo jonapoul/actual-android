@@ -59,6 +59,7 @@ internal data class PartSnapshot(
   val category: CategoryId?,
   val notes: String?,
   val sortOrder: Long?,
+  val schedule: ScheduleId? = null,
 )
 
 internal fun TransactionDraft.toSnapshot() =
@@ -81,6 +82,7 @@ internal fun TransactionDraft.toSnapshot() =
           category = part.category,
           notes = part.notes,
           sortOrder = part.sortOrder,
+          schedule = part.schedule,
         )
       },
   )
@@ -108,6 +110,7 @@ internal fun DraftSnapshot.toDraft() =
           category = part.category,
           notes = part.notes,
           sortOrder = part.sortOrder,
+          schedule = part.schedule,
         )
       },
   )

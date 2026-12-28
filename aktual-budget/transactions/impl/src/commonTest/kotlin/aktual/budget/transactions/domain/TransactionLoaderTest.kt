@@ -5,6 +5,7 @@ import aktual.budget.db.dao.TransactionRow
 import aktual.budget.model.AccountId
 import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
+import aktual.budget.model.ScheduleId
 import aktual.budget.model.TransactionId
 import aktual.test.TestCalendar
 import app.cash.turbine.test
@@ -105,6 +106,24 @@ internal class TransactionLoaderTest {
           SplitPart(TransactionId("added"), Amount(-2000), sortOrder = 1),
         ),
       )
+  }
+
+  @Test
+  fun `A part's schedule is saved apart from its parent's`() = runWriterTest {
+    val [parent, children] = insertSplit()
+    val saved = checkNotNull(loader().load(parent)).draft
+    val linked = saved.parts.first().copy(schedule = ScheduleId("rent"))
+    val draft = saved.withPart(linked)
+
+    writer.write { transactionDiff(parent, saved, draft)?.let { write(it) } }
+
+    val loaded = checkNotNull(loader().load(parent)).draft
+    assertThat(loaded).isEqualTo(draft)
+    assertThat(loaded.parts.map { it.schedule }).isEqualTo(listOf(ScheduleId("rent"), null))
+    assertThat(loaded.fields.schedule).isNull()
+
+    writer.write { transactionDiff(parent, draft, saved)?.let { write(it) } }
+    assertThat(loader().load(children[0])?.draft).isEqualTo(saved)
   }
 
   @Test

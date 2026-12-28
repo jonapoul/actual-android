@@ -104,6 +104,7 @@ private class Merger {
       category = pick(base.category, saved.category, draft.category),
       notes = pick(base.notes, saved.notes, draft.notes, ::sameNotes),
       sortOrder = pick(base.sortOrder, saved.sortOrder, draft.sortOrder),
+      schedule = pick(base.schedule, saved.schedule, draft.schedule),
     )
 
   // Empty notes are saved as null

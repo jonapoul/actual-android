@@ -63,6 +63,7 @@ internal fun NotesSheet(
   onDismiss: () -> Unit,
   onSave: (String) -> Unit,
   onCreateTag: (String) -> Unit,
+  confirmGoesBack: Boolean = false,
 ) {
   // Select it all, so typing replaces the existing notes
   val initial = notes.orEmpty()
@@ -76,6 +77,7 @@ internal fun NotesSheet(
     canConfirm = true,
     onDismiss = onDismiss,
     onConfirm = { onSave(text.text.toString()) },
+    confirmGoesBack = confirmGoesBack,
   ) {
     NotesSheetContent(text = text, tags = tags, onCreateTag = onCreateTag)
   }

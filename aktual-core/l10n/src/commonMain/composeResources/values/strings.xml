@@ -2315,8 +2315,7 @@
   <string name="transaction_split_over">%1$s over the total</string>
   <string name="transaction_split_fill">Fill remaining</string>
   <string name="transaction_split_choose_category">Choose category</string>
-  <string name="transaction_split_add_payee">Add payee</string>
-  <string name="transaction_split_add_note">Add note</string>
+  <string name="transaction_split_item">Split item</string>
   <string name="transaction_balance_before">Balance before</string>
   <string name="transaction_balance_after">Balance after</string>
   <string name="transaction_balance_after_copy">Copy balance after</string>

@@ -355,7 +355,7 @@ internal constructor(
   ): TransactionForm {
     val fields = draft.fields
     val transaction = saved?.details?.transaction
-    val parts = partForms(draft, entities, newPayees, saved)
+    val parts = partForms(draft, entities, newPayees, schedules, saved)
     val payeeName =
       fields.payee?.let { id ->
         entities.payeeNames[id]
@@ -385,7 +385,7 @@ internal constructor(
         entities.options
           .withoutTransfersTo(fields.account, entities)
           .withCategories(categories)
-          .withSchedules(schedules, fields.schedule)
+          .withSchedules(schedules, linked = draft.linkedSchedules())
           .copy(tags = tags, nearbyPayees = location.nearby.toOptions(entities)),
       parts = parts,
       splitRemaining = draft.splitDifference,
@@ -449,6 +449,7 @@ internal constructor(
     draft: TransactionDraft,
     entities: EditorEntities,
     newPayees: Map<PayeeId, String>,
+    schedules: ImmutableList<Schedule>,
     saved: Saved?,
   ): ImmutableList<SplitPartForm> {
     val savedParts = saved?.draft?.parts.orEmpty().associateBy { it.id }
@@ -468,10 +469,14 @@ internal constructor(
               entities.categoryNames[id] ?: child?.category.takeIf { id == old?.category }
             },
           isTransfer = entities.isBudgetTransfer(draft.fields.account, part.payee),
+          schedule = part.schedule?.let { id -> schedules.firstOrNull { it.id == id } },
         )
       }
       .toImmutableList()
   }
+
+  private fun TransactionDraft.linkedSchedules(): Set<ScheduleId> =
+    (parts.map { it.schedule } + fields.schedule).filterNotNull().toSet()
 
   private fun List<SplitPartForm>.mostCommonPayee(): String? = mapNotNull {
     it.payeeName
@@ -705,6 +710,10 @@ internal constructor(
     updatePart(id) { it.copy(category = category) }
 
   fun setPartNotes(id: TransactionId, notes: String) = updatePart(id) { it.copy(notes = notes) }
+
+  // Null unlinks it. A part's link is separate from its parent's
+  fun setPartSchedule(id: TransactionId, schedule: ScheduleId?) =
+    updatePart(id) { it.copy(schedule = schedule) }
 
   fun createTag(tag: String) {
     viewModelScope.launch {

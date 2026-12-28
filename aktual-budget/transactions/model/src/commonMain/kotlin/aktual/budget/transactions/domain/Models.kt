@@ -94,6 +94,7 @@ data class SplitPart(
   val category: CategoryId? = null,
   val notes: String? = null,
   val sortOrder: Long? = null,
+  val schedule: ScheduleId? = null,
 )
 
 // A transaction as its editor holds it. It's a split parent for as long as it has parts

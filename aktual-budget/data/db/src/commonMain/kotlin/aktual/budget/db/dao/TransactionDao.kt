@@ -102,7 +102,12 @@ data class TransactionDetail(
 )
 
 // What a split child's editor needs on top of its row
-data class ChildFields(val payee: PayeeId?, val category: CategoryId?, val sortOrder: Long?)
+data class ChildFields(
+  val payee: PayeeId?,
+  val category: CategoryId?,
+  val sortOrder: Long?,
+  val schedule: ScheduleId?,
+)
 
 // What an account's transactions on this date add up to
 data class DailyTotal(val date: LocalDate, val total: Long)
@@ -453,7 +458,8 @@ class TransactionDao(database: BudgetDatabase) {
   suspend fun childFields(parent: TransactionId): Map<TransactionId, ChildFields> =
     queries.withResult {
       getChildFields(parent).awaitAsList().associate { child ->
-        child.id to ChildFields(child.payee, child.category, child.sortOrder?.toLong())
+        child.id to
+          ChildFields(child.payee, child.category, child.sortOrder?.toLong(), child.schedule)
       }
     }
 
