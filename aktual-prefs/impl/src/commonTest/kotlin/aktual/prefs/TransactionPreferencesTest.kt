@@ -43,4 +43,22 @@ class TransactionPreferencesTest {
       }
     }
   }
+
+  @Test
+  fun `Balance chart range`() = runTest {
+    val preferences = TransactionPreferencesImpl(buildPreferences(unconfinedDispatcher))
+    with(preferences.balanceChartRange) {
+      asFlow().test {
+        // Given nothing has been stored yet, the chart covers a year
+        assertThatNextEmissionIsEqualTo(Year)
+
+        // When changed
+        set(ThreeMonths)
+
+        // Then it round-trips
+        assertThatNextEmissionIsEqualTo(ThreeMonths)
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+  }
 }

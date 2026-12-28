@@ -23,6 +23,7 @@ import aktual.budget.tags.domain.TagLabel
 import aktual.budget.transactions.domain.TransactionUndo
 import aktual.budget.transactions.vm.AccountChoice
 import aktual.budget.transactions.vm.AccountViewOptions
+import aktual.budget.transactions.vm.BalanceChartState
 import aktual.budget.transactions.vm.LoadedAccount
 import aktual.budget.transactions.vm.LoadedAccount.SpecificAccount
 import aktual.budget.transactions.vm.ReconcileStart
@@ -62,6 +63,7 @@ import aktual.core.ui.SearchCornerFabs
 import aktual.core.ui.Snackbars
 import aktual.core.ui.TabletPreview
 import aktual.core.ui.blockClicks
+import aktual.core.ui.isCompactHeight
 import aktual.core.ui.isScrollingUp
 import aktual.core.ui.rememberHazedTopBarState
 import aktual.core.ui.showErrorSnackbar
@@ -74,9 +76,11 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -96,6 +100,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.PagingData
@@ -122,6 +127,7 @@ fun TransactionsScreen(
   val loadedAccount by viewModel.loadedAccount.collectAsStateWithLifecycle()
   val density by viewModel.density.collectAsStateWithLifecycle()
   val balance by viewModel.balance.collectAsStateWithLifecycle()
+  val balanceChart by viewModel.balanceChart.collectAsStateWithLifecycle()
   val total by viewModel.total.collectAsStateWithLifecycle()
   val showBalance by viewModel.showBalance.collectAsStateWithLifecycle()
   val canBankSync by viewModel.canBankSync.collectAsStateWithLifecycle()
@@ -165,6 +171,7 @@ fun TransactionsScreen(
     density = density,
     balance = balance,
     total = total,
+    balanceChart = balanceChart,
     showBalance = showBalance,
     showRunningBalance = showRunningBalance,
     clearedBalances = clearedBalances,
@@ -251,6 +258,7 @@ private fun TransactionsViewModel.handle(action: ViewModelAction) {
     is Action.SetDensity -> setDensity(action.density)
     is Action.SetAlternateRowColours -> setAlternateRowColours(action.enabled)
     is Action.SetExpandSplits -> setExpandSplits(action.enabled)
+    is Action.SetBalanceChartRange -> setBalanceChartRange(action.range)
     is Action.SetAccountOption -> setAccountOption(action.option, action.enabled)
     is Action.SetSort -> setSort(action.sort)
     is Action.ToggleSplit -> toggleSplit(action.id)
@@ -417,6 +425,8 @@ internal fun TransactionsScaffold(
   onAction: OnAction<Action>,
   // Of the listed transactions, shown when showBalance isn't set
   total: Amount? = null,
+  // Null when hidden
+  balanceChart: BalanceChartState? = null,
   showBalance: Boolean = true,
   showRunningBalance: Boolean = true,
   clearedBalances: ClearedBalances? = null,
@@ -449,6 +459,9 @@ internal fun TransactionsScaffold(
   val pagingItems = pagingData.collectAsLazyPagingItems()
   var showViewOptions by remember { mutableStateOf(false) }
   var topBarHeight by remember { mutableIntStateOf(0) }
+  // Takes up too much of a short window
+  val chart = balanceChart?.takeUnless { isCompactHeight() }
+  val chartHeight = if (chart == null) 0.dp else balanceChartHeight()
   val section by rememberVisibleSection(listState, pagingItems) { topBarHeight }
 
   WithLedgerDimens(
@@ -463,7 +476,12 @@ internal fun TransactionsScaffold(
       Scaffold(
         modifier = Modifier.imePadding(),
         topBar = {
-          Column(modifier = Modifier.onSizeChanged { topBarHeight = it.height }.blockClicks()) {
+          Column(
+            modifier =
+              Modifier.overlapContent(chartHeight, listState)
+                .onSizeChanged { topBarHeight = it.height }
+                .blockClicks(),
+          ) {
             TransactionsTitleBar(
               hazeState = hazeState,
               listState = listState,
@@ -479,7 +497,7 @@ internal fun TransactionsScaffold(
             }
 
             if (showBalance) {
-              ListBalance(balance, clearedBalances)
+              ListBalance(balance, clearedBalances, chart, listState, onAction)
             } else {
               BalanceStrip(total, label = Strings.commonTotal)
             }
@@ -499,12 +517,15 @@ internal fun TransactionsScaffold(
           HazedPullToRefreshBox(
             hazeState = hazeState,
             innerPadding = innerPadding,
+            indicatorOffset = chartHeight,
             isRefreshing = isBankSyncing,
             onRefresh = { onAction(BankSync) },
             enabled = canBankSync,
           ) { contentPadding ->
             Transactions(
-              contentPadding = contentPadding,
+              // The list starts below the expanded chart, and collapses it by scrolling
+              contentPadding =
+                PaddingValues(top = contentPadding.calculateTopPadding() + chartHeight),
               listState = listState,
               pagingItems = pagingItems,
               toggledSplits = toggledSplits,
@@ -530,13 +551,7 @@ internal fun TransactionsScaffold(
 
   if (showViewOptions) {
     ViewOptionsSheet(
-      options =
-        ViewOptions(
-          density = density,
-          alternateRowColours = alternateRowColours,
-          expandSplits = expandSplits,
-          account = accountOptions,
-        ),
+      options = ViewOptions(density, alternateRowColours, expandSplits, accountOptions),
       onAction = onAction,
       onDismiss = { showViewOptions = false },
     )
@@ -546,10 +561,28 @@ internal fun TransactionsScaffold(
 // Dense rows have their own balance column in date order, so the strip is only for the other orders
 // or the account's extra totals
 @Composable
-private fun ListBalance(balance: Amount?, clearedBalances: ClearedBalances?) {
+private fun ListBalance(
+  balance: Amount?,
+  clearedBalances: ClearedBalances?,
+  chart: BalanceChartState?,
+  listState: LazyListState,
+  onAction: OnAction<Action>,
+) = Column {
   val dimens = LocalLedgerDimens.current
-  if (dimens.density != Dense || !dimens.isDateOrder || clearedBalances != null) {
-    BalanceStrip(balance, clearedBalances = clearedBalances)
+  val showStrip = dimens.density != Dense || !dimens.isDateOrder || clearedBalances != null
+  if (showStrip) {
+    BalanceStrip(balance, clearedBalances = clearedBalances, showDivider = chart == null)
+  }
+
+  if (chart != null) {
+    AccountBalanceChart(
+      modifier = Modifier.collapseWithList(balanceChartHeight(), listState),
+      chart = chart,
+      // Only when the strip isn't already showing it
+      balance = balance.takeUnless { showStrip },
+      onSelectRange = { onAction(Action.SetBalanceChartRange(it)) },
+    )
+    HorizontalDivider()
   }
 }
 

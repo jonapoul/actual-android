@@ -39,6 +39,7 @@ internal fun BalanceStrip(
   modifier: Modifier = Modifier,
   label: String = Strings.commonBalance,
   clearedBalances: ClearedBalances? = null,
+  showDivider: Boolean = true,
 ) =
   Column(modifier = modifier.fillMaxWidth().background(colors.background)) {
     Row(
@@ -80,7 +81,7 @@ internal fun BalanceStrip(
       }
     }
 
-    HorizontalDivider()
+    if (showDivider) HorizontalDivider()
   }
 
 @Composable

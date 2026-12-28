@@ -38,6 +38,7 @@
   <string name="common_copy">Copy</string>
   <string name="common_today">Today</string>
   <string name="common_all">All</string>
+  <string name="common_all_time">All time</string>
   <string name="common_tag">Tag</string>
   <string name="common_tags">Tags</string>
   <string name="common_date">Date</string>
@@ -1720,7 +1721,6 @@
   <string name="reports_date_type_year_to_date">Year to date</string>
   <string name="reports_date_type_last_year">Last year</string>
   <string name="reports_date_type_prior_year_to_date">Prior year to date</string>
-  <string name="reports_date_type_all_time">All time</string>
 
   <string name="reports_spending_title">Monthly Spending</string>
   <string name="reports_spending_date_range">Compare %1$s to %2$s</string>
@@ -2265,12 +2265,17 @@
   <string name="transactions_density_compact">Compact</string>
   <string name="transactions_density_dense">Dense</string>
   <string name="transactions_view_this_account">This account</string>
+  <string name="transactions_view_balance_chart">Show balance chart</string>
   <string name="transactions_view_running_balance">Show running balance</string>
   <string name="transactions_view_hide_reconciled">Hide reconciled transactions</string>
   <string name="transactions_view_extra_balances">Show cleared and uncleared totals</string>
   <string name="transactions_view_alternate_rows">Alternate row colors</string>
   <string name="transactions_view_alternate_rows_unsupported">Your theme has no alternate row color.</string>
   <string name="transactions_view_expand_splits">Expand split transactions</string>
+  <string name="transactions_balance_chart_three_months">Past 3 months</string>
+  <string name="transactions_balance_chart_year">Past year</string>
+  <string name="transactions_balance_chart_no_change">No change</string>
+  <string name="transactions_balance_chart_description">Balance chart, from %1$s to %2$s</string>
   <string name="transactions_header_uncleared">Uncleared</string>
   <string name="transactions_load_failed">Couldn’t load transactions</string>
   <string name="transactions_title_all">All accounts</string>

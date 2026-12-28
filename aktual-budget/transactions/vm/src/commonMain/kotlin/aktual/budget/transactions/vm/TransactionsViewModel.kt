@@ -6,6 +6,7 @@ import aktual.budget.db.Accounts
 import aktual.budget.db.dao.ClearedBalances
 import aktual.budget.model.AccountSpec
 import aktual.budget.model.Amount
+import aktual.budget.model.BalanceChartRange
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionOp
 import aktual.budget.model.TransactionId
@@ -89,6 +90,7 @@ internal constructor(
   private val filters: TransactionFilters,
   private val savedFilters: SavedFilters,
   private val sorts: TransactionSorts,
+  private val balanceCharts: BalanceChartLoader,
   loadedAccountLoader: LoadedAccountLoader,
   conditionEntitiesLoader: ConditionEntitiesLoader,
   private val budgetScope: BudgetCoroutineScope,
@@ -252,6 +254,20 @@ internal constructor(
       MutableStateFlow(null)
     }
 
+  // Null unless it's a single account's whole list with the option on
+  val balanceChart: StateFlow<BalanceChartState?> =
+    if (accountId == null) {
+      MutableStateFlow(null)
+    } else {
+      combine(accountOptions, showBalance) { options, showBalance ->
+          showBalance && options?.showBalanceChart == true
+        }
+        .distinctUntilChanged()
+        .flatMapLatest { show -> if (show) balanceCharts.observe(accountId) else flowOf(null) }
+        .catch { e -> log.w(TAG, e) { "Failed loading balance chart of $accountId" } }
+        .stateIn(viewModelScope, WhileSubscribed(STOP_TIMEOUT_MS), initialValue = null)
+    }
+
   // Shown in place of the balance on a filtered or searched list. Null on any other
   val total: StateFlow<Amount?> =
     combine(activeSearch, hideReconciled, ::Pair)
@@ -319,6 +335,13 @@ internal constructor(
 
   fun setExpandSplits(enabled: Boolean) {
     viewModelScope.launch { display.expandSplits.set(enabled) }
+  }
+
+  fun setBalanceChartRange(range: BalanceChartRange) {
+    viewModelScope.launch {
+      runSuspendCatching { balanceCharts.setRange(range) }
+        .onFailure { e -> log.w(TAG, e) { "Failed setting chart range $range" } }
+    }
   }
 
   fun setAccountOption(option: AccountOption, enabled: Boolean) {

@@ -365,6 +365,27 @@ internal class TransactionDaoTest {
     }
 
   @Test
+  fun `Daily totals add up one account's live transactions without split parts`() =
+    runDaoTest { transactions ->
+      // given
+      val nextDay = LocalDate(2026, 12, 28)
+      val earlier = LocalDate(2020, 1, 1)
+      transactions.insert("t1", ON_1, CATEGORY, PAYEE, nextDay, amount = 10.0)
+      transactions.insert("t2", ON_1, CATEGORY, PAYEE, nextDay, amount = -2.5)
+      transactions.insert("p", ON_1, null, PAYEE, earlier, amount = 5.0, isParent = true)
+      transactions.insert("c", ON_1, CATEGORY, PAYEE, earlier, amount = 5.0, parent = "p")
+      insertCopy(transactions, id = "dead", copyOf = "t1") { it.copy(tombstone = true) }
+      transactions.insert("other", ON_2, CATEGORY, PAYEE, earlier, amount = 20.0)
+
+      // then
+      transactions.observeDailyTotals(AccountId(ON_1)).test {
+        assertThatNextEmissionIsEqualTo(
+          listOf(DailyTotal(earlier, 500L), DailyTotal(nextDay, 750L)),
+        )
+      }
+    }
+
+  @Test
   fun `Children of a split are live and in entry order`() = runDaoTest { transactions ->
     // given
     transactions.insert("p", ON_1, category = null, PAYEE, DATE, isParent = true)

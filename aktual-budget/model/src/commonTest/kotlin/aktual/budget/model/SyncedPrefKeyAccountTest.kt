@@ -1,9 +1,11 @@
 package aktual.budget.model
 
 import aktual.budget.model.SyncedPrefKey.Companion.decode
+import aktual.budget.model.SyncedPrefKey.Other
 import aktual.budget.model.SyncedPrefKey.PerAccount.CustomSyncMappings
 import aktual.budget.model.SyncedPrefKey.PerAccount.HideReconciled
 import aktual.budget.model.SyncedPrefKey.PerAccount.NewTransactionsSeen
+import aktual.budget.model.SyncedPrefKey.PerAccount.ShowBalanceChart
 import aktual.budget.model.SyncedPrefKey.PerAccount.ShowBalances
 import aktual.budget.model.SyncedPrefKey.PerAccount.ShowExtraBalances
 import aktual.budget.model.SyncedPrefKey.PerAccount.SyncImportPending
@@ -38,5 +40,13 @@ class SyncedPrefKeyAccountTest {
     assertThat(decode("show-balances-abc-123")).isEqualTo(ShowBalances(id))
     assertThat(decode("show-extra-balances-abc-123")).isEqualTo(ShowExtraBalances(id))
     assertThat(decode("transaction-table-columns-abc-123")).isEqualTo(TransactionTableColumns(id))
+  }
+
+  @Test
+  fun `Decode balance chart key`() {
+    val id = AccountId("abc-123")
+    assertThat(ShowBalanceChart(id).key).isEqualTo("show-account-abc-123-net-worth-chart")
+    assertThat(decode("show-account-abc-123-net-worth-chart")).isEqualTo(ShowBalanceChart(id))
+    assertThat(decode("show-account-abc-123")).isEqualTo(Other("show-account-abc-123"))
   }
 }

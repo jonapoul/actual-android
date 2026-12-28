@@ -248,7 +248,7 @@ fun SpendingAverageRange.label(): String =
   when (this) {
     is LastMonths -> Plurals.reportsSpendingLastMonths(months, months)
     YearToDate -> Strings.reportsDateTypeYearToDate
-    AllTime -> Strings.reportsDateTypeAllTime
+    AllTime -> Strings.commonAllTime
   }
 
 private const val END_DAY = 28

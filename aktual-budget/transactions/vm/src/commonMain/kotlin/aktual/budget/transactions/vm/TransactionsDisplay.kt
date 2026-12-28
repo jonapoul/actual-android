@@ -3,6 +3,7 @@ package aktual.budget.transactions.vm
 import aktual.budget.model.AccountId
 import aktual.budget.model.DbMetadataKey.Companion.TransactionDensity
 import aktual.budget.model.SyncedPrefKey.PerAccount.HideReconciled
+import aktual.budget.model.SyncedPrefKey.PerAccount.ShowBalanceChart
 import aktual.budget.model.SyncedPrefKey.PerAccount.ShowExtraBalances
 import aktual.budget.model.TransactionsDensity
 import aktual.budget.transactions.domain.AccountViewPrefs
@@ -39,6 +40,7 @@ internal class TransactionsDisplay(
 
   fun observeAccountOptions(account: AccountId): Flow<AccountViewOptions> =
     combine(
+      viewPrefs.observe(ShowBalanceChart(account)),
       viewPrefs.observeRunningBalance(account),
       viewPrefs.observe(HideReconciled(account)),
       viewPrefs.observe(ShowExtraBalances(account)),
@@ -47,6 +49,7 @@ internal class TransactionsDisplay(
 
   suspend fun setAccountOption(account: AccountId, option: AccountOption, enabled: Boolean) =
     when (option) {
+      BalanceChart -> viewPrefs.set(ShowBalanceChart(account), enabled)
       RunningBalance -> viewPrefs.setRunningBalance(account, enabled)
       HideReconciledRows -> viewPrefs.set(HideReconciled(account), enabled)
       ExtraBalances -> viewPrefs.set(ShowExtraBalances(account), enabled)
