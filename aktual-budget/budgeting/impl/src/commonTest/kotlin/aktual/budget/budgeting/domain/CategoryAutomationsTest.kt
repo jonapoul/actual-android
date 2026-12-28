@@ -1,35 +1,56 @@
 package aktual.budget.budgeting.domain
 
+import aktual.budget.db.BudgetDatabase
+import aktual.budget.db.Cleanup_groups
+import aktual.budget.db.TemplateSources
 import aktual.budget.db.buildDatabase
 import aktual.budget.db.dao.BudgetDao
 import aktual.budget.db.dao.CategoryDao
+import aktual.budget.db.dao.CleanupGroupsDao
+import aktual.budget.db.dao.DatabaseTables.CATEGORIES
 import aktual.budget.db.dao.PreferencesDao
 import aktual.budget.db.dao.RuleContextDao
 import aktual.budget.db.dao.RulesDao
 import aktual.budget.db.dao.ScheduleDao
+import aktual.budget.db.dao.SyncDao
 import aktual.budget.model.Amount
 import aktual.budget.model.BudgetId
 import aktual.budget.model.CategoryId
+import aktual.budget.model.CleanupTemplate
 import aktual.budget.model.Goal
+import aktual.budget.model.LocalChange
+import aktual.budget.model.SyncedPrefKey
 import aktual.budget.model.Template
 import aktual.budget.model.Template.Period
 import aktual.budget.model.TemplateJson
 import aktual.budget.rules.domain.TransactionRulesLoaderImpl
+import aktual.budget.utils.BudgetSync
 import aktual.core.utils.Calendar
 import aktual.test.FakeBudgetFormatPreferences
 import aktual.test.TestCoroutineContexts
 import aktual.test.inMemoryDriverFactory
+import aktual.test.isEqualToList
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.use
 import assertk.assertThat
+import assertk.assertions.containsOnly
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
+import kotlin.time.Clock
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 internal class CategoryAutomationsTest {
+  private val monthly = Template.Periodic(75.0, Period(Month, 1), priority = 0)
+
   @Test
   fun `Reads templates from the note until they're automations`() = runAutomationsTest {
     note(
@@ -69,7 +90,7 @@ internal class CategoryAutomationsTest {
   fun `Previews without changing the budget`() = runAutomationsTest {
     val templates = listOf(Template.Periodic(50.0, Period(Month, 1), priority = 1))
 
-    assertThat(automations.preview(YearMonth(2024, 2), CAT1, templates))
+    assertThat(automations.preview(FEB, CAT1, templates))
       .isEqualTo(
         TemplatePreview.Computed(
           budgeted = Amount(50.0),
@@ -79,10 +100,137 @@ internal class CategoryAutomationsTest {
       )
   }
 
+  @Test
+  fun `Saving moves templates and cleanups out of the note`() = runAutomationsTest {
+    val note =
+      """
+      Keep me
+
+      #template 50
+      #cleanup source
+      #cleanup Food sink 2
+      """
+        .trimIndent()
+    note(note)
+
+    val token = automations.save(FEB, CAT1, listOf(monthly))
+
+    assertThat(source())
+      .isEqualTo(
+        TemplateSources(CAT1, listOf(monthly), json("""{"source":"ui"}"""), note = "Keep me"),
+      )
+    val food = groups().single()
+    assertThat(food.name).isEqualTo("Food")
+    assertThat(food.tombstone).isEqualTo(false)
+    assertThat(cleanups())
+      .isEqualToList(CleanupTemplate.Source(groupId = null), CleanupTemplate.Sink(food.id, 2))
+    assertThat(month()).isEqualTo(Amount.Zero to Goal(Amount(75.0), isLongTerm = false))
+
+    // The settings start out as notes
+    invoke(requireNotNull(token).changes)
+    assertThat(source())
+      .isEqualTo(TemplateSources(CAT1, null, json("""{"source":"notes"}"""), note))
+    assertThat(month()).isEqualTo(Amount.Zero to null)
+  }
+
+  @Test
+  fun `Saving automations leaves the note and cleanups alone`() = runAutomationsTest {
+    automations.save(FEB, CAT1, listOf(monthly))
+    note("#template 50\n#cleanup source")
+
+    val token = automations.save(FEB, CAT1, emptyList())
+
+    assertThat(source())
+      .isEqualTo(
+        TemplateSources(CAT1, null, json("""{"source":"ui"}"""), "#template 50\n#cleanup source"),
+      )
+    assertThat(cleanups()).isEmpty()
+    assertThat(month()).isEqualTo(Amount.Zero to null)
+
+    invoke(requireNotNull(token).changes)
+    assertThat(source()?.goal_def).isEqualTo(listOf(monthly))
+    assertThat(month()).isEqualTo(Amount.Zero to Goal(Amount(75.0), isLongTerm = false))
+  }
+
+  @Test
+  fun `Saving the same automations changes nothing`() = runAutomationsTest {
+    automations.save(FEB, CAT1, listOf(monthly))
+    syncCalls.clear()
+
+    assertThat(automations.save(FEB, CAT1, listOf(monthly))).isNull()
+    assertThat(syncCalls).isEmpty()
+  }
+
+  @Test
+  fun `Income has no goal in an envelope budget`() = runAutomationsTest {
+    automations.save(FEB, INCOME, listOf(monthly))
+    assertThat(syncCalls.single().map { it.dataset }.toSet()).containsOnly(CATEGORIES)
+  }
+
   private class AutomationsTestScope(
-    val automations: CategoryAutomations,
+    database: BudgetDatabase,
     private val driver: SqlDriver,
-  ) {
+    private val syncDao: SyncDao,
+  ) : BudgetSync {
+    val syncCalls = mutableListOf<List<LocalChange>>()
+    val preferences: PreferencesDao
+    val automations: CategoryAutomations
+    private val categoryDao = CategoryDao(database)
+    private val groupsDao = CleanupGroupsDao(database)
+    private val calculator: BudgetMonthCalculator
+
+    init {
+      val contexts = TestCoroutineContexts(EmptyCoroutineContext)
+      val calendar = Calendar { LocalDate(2024, 2, 15) }
+      val budgetDao = BudgetDao(database, contexts)
+      val scheduleDao = ScheduleDao(database)
+      preferences = PreferencesDao(database, contexts)
+      calculator = BudgetMonthCalculatorImpl(budgetDao, preferences, calendar, contexts)
+      automations =
+        CategoryAutomationsImpl(
+          budgetSync = this,
+          budgetDao = budgetDao,
+          categoryDao = categoryDao,
+          cleanupGroupsDao = groupsDao,
+          scheduleDao = scheduleDao,
+          dataLoader =
+            TemplateDataLoader(
+              budgetDao = budgetDao,
+              preferencesDao = preferences,
+              calculator = calculator,
+              calendar = calendar,
+              formatPreferences = FakeBudgetFormatPreferences(),
+              scheduleDao = scheduleDao,
+              rulesLoader =
+                TransactionRulesLoaderImpl(RulesDao(database), RuleContextDao(database)) { "id" },
+            ),
+          uuids = { "id" },
+        )
+    }
+
+    override suspend fun invoke(changes: List<LocalChange>) {
+      syncCalls.add(changes)
+      syncDao.sendMessages(changes)
+    }
+
+    override fun schedule() = Unit
+
+    suspend fun source(): TemplateSources? =
+      categoryDao.templateSources().firstOrNull { it.id == CAT1 }
+
+    suspend fun cleanups(): List<CleanupTemplate> =
+      categoryDao.cleanupSources().single { it.id == CAT1 }.cleanup_def.orEmpty()
+
+    suspend fun groups(): List<Cleanup_groups> = groupsDao.getAll()
+
+    // What's budgeted, and the goal
+    suspend fun month(): Pair<Amount, Goal?> {
+      val category = calculator.observe(FEB).first().categories.single { it.id == CAT1 }
+      return category.budgeted to category.goal
+    }
+
+    fun json(value: String): JsonObject = Json.parseToJsonElement(value).jsonObject
+
     suspend fun note(note: String) =
       run("INSERT OR REPLACE INTO notes(id, note) VALUES ('cat1', '$note')")
 
@@ -95,35 +243,17 @@ internal class CategoryAutomationsTest {
     val driver = inMemoryDriverFactory().create(BudgetId("abc-123"), server = null)
     driver.use {
       val database = buildDatabase(driver)
-      val contexts = TestCoroutineContexts(EmptyCoroutineContext)
-      val calendar = Calendar { LocalDate(2024, 2, 15) }
-      val budgetDao = BudgetDao(database, contexts)
-      val preferences = PreferencesDao(database, contexts)
-      val scheduleDao = ScheduleDao(database)
-      val automations =
-        CategoryAutomationsImpl(
-          categoryDao = CategoryDao(database),
-          scheduleDao = scheduleDao,
-          dataLoader =
-            TemplateDataLoader(
-              budgetDao = budgetDao,
-              preferencesDao = preferences,
-              calculator = BudgetMonthCalculatorImpl(budgetDao, preferences, calendar, contexts),
-              calendar = calendar,
-              formatPreferences = FakeBudgetFormatPreferences(),
-              scheduleDao = scheduleDao,
-              rulesLoader =
-                TransactionRulesLoaderImpl(RulesDao(database), RuleContextDao(database)) { "id" },
-            ),
-        )
-      val scope = AutomationsTestScope(automations, driver)
+      val scope = AutomationsTestScope(database, driver, SyncDao(database, driver, Clock.System))
       SETUP.forEach { sql -> scope.run(sql) }
+      scope.preferences[SyncedPrefKey.FeatureFlag.GoalTemplates] = "true"
       scope.action()
     }
   }
 
   private companion object {
     val CAT1 = CategoryId("cat1")
+    val INCOME = CategoryId("income")
+    val FEB = YearMonth(2024, 2)
 
     val SETUP =
       listOf(
