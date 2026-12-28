@@ -13,6 +13,7 @@ kotlin {
 
   commonTestDependencies {
     implementation(libs.androidx.datastore.core)
+    implementation(libs.sqldelight.runtime)
     implementation(project(":aktual-budget:rules:impl"))
     implementation(project(":aktual-budget:schedules:impl"))
     implementation(project(":aktual-budget:transactions:impl"))

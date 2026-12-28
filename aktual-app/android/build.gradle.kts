@@ -207,6 +207,8 @@ dependencies {
   debugRuntimeOnly(libs.leakcanary)
   testImplementation(project(":aktual-test"))
   testImplementation(kotlin("test-junit"))
+  testImplementation(libs.assertk)
+  testImplementation(libs.kotlinx.coroutines.test)
   coreLibraryDesugaring(libs.android.desugaring)
 }
 
