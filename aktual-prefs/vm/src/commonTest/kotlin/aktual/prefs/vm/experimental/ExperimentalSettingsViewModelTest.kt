@@ -44,6 +44,19 @@ class ExperimentalSettingsViewModelTest {
   }
 
   @Test
+  fun `Goal templates can be turned on but their UI flag can't`() = runTest {
+    val flags = FakeBudgetFeatureFlags()
+    flags[GoalTemplates].set(true)
+
+    viewModel(flags).state.test {
+      val state = awaitItem()
+      assertThat(state[GoalTemplates].preference.enabled).isTrue()
+      assertThat(state[GoalTemplatesUi].preference.enabled).isFalse()
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
   fun `Goal templates UI only shows while goal templates are on`() = runTest {
     val flags = FakeBudgetFeatureFlags()
     val viewModel = viewModel(flags)
