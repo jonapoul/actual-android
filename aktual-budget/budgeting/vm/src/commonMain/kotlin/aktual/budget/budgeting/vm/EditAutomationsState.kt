@@ -3,9 +3,11 @@ package aktual.budget.budgeting.vm
 import aktual.budget.budgeting.domain.TemplateError
 import aktual.budget.budgeting.domain.UndoToken
 import aktual.budget.model.Amount
+import aktual.budget.model.CategoryId
 import aktual.budget.model.Template
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.datetime.YearMonth
 
 @Immutable
@@ -25,12 +27,15 @@ sealed interface EditAutomationsState {
     // What the automations would budget with unlimited funds. Null if that can't be worked out
     val projected: Amount?,
     val previewError: TemplateError?,
+    val conflict: AutomationConflict? = null,
+    // To take a percentage of, sorted by name
+    val incomeCategories: ImmutableList<IncomeCategory> = persistentListOf(),
     val isFromNotes: Boolean,
     val hasChanges: Boolean,
     val isSaving: Boolean = false,
   ) : EditAutomationsState {
     val canSave: Boolean
-      get() = hasChanges && !isSaving && items.all { it.problem == null }
+      get() = hasChanges && !isSaving && conflict == null && items.none { it.isBlocked }
 
     val hasCap: Boolean
       get() = items.any { it.template is Cap }
@@ -56,27 +61,32 @@ data class AutomationItem(
         is Periodic,
         is Refill,
         is Cap,
-        is LongTermGoal -> true
-
+        is LongTermGoal,
         is Average,
         is By,
         is Copy,
-        is Invalid,
         is Percentage,
         is Remainder,
+        is Spend,
+        is WeeklyAverage -> true
+
+        is Invalid,
         is Schedule,
         is Simple,
-        is Spend,
-        is Unknown,
-        is WeeklyAverage -> false
+        is Unknown -> false
       }
+
+  val isBlocked: Boolean
+    get() = problem != null && problem != TargetPassed
 
   // Listed separately from the automations that budget something
   val isLimitOrGoal: Boolean
     get() = template is Cap || template is LongTermGoal
 }
 
-// Each stops the automations from being saved
+@Immutable data class IncomeCategory(val id: CategoryId, val name: String)
+
+// All but [TargetPassed] stop the automations from being saved
 enum class AutomationProblem {
   // Refilling needs a cap to fill up to
   NeedsCap,
@@ -87,6 +97,28 @@ enum class AutomationProblem {
   // Only one is allowed per category
   DuplicateCap,
   DuplicateGoal,
+
+  // Only a warning, since it's skipped when budgeting
+  TargetPassed,
+  NegativeTarget,
+  SpendAfterTarget,
+  PercentOutOfRange,
+  UnknownSource,
+  AdjustmentOutOfRange,
+}
+
+// Problems between automations, which also stop them from being saved
+@Immutable
+sealed interface AutomationConflict {
+  // [source] is the income category's name
+  data class OverHundredPercent(
+    val percent: Double,
+    val template: Template.Percentage,
+    val source: String?,
+  ) : AutomationConflict
+
+  // Schedules and targets are worked out together
+  data object DifferentPriorities : AutomationConflict
 }
 
 @Immutable

@@ -67,6 +67,7 @@ import kotlin.math.floor
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.datetime.Month
 import kotlinx.datetime.YearMonth
+import kotlinx.datetime.YearMonthRange
 import kotlinx.datetime.plus
 
 /**
@@ -272,7 +273,10 @@ internal fun MonthPickerSheet(
 ) {
   AktualModalBottomSheet(modifier = modifier, onDismissRequest = onDismiss) {
     MonthPickerContent(
-      state = state,
+      modifier = Modifier.padding(horizontal = Dimens.Huge).padding(bottom = Dimens.Huge),
+      value = state.month,
+      range = state.earliest..state.latest,
+      current = state.current,
       onSelect = { month ->
         onAction(ShowMonth(month))
         onDismiss()
@@ -282,16 +286,17 @@ internal fun MonthPickerSheet(
 }
 
 @Composable
-private fun MonthPickerContent(
-  state: BudgetState.Loaded,
+internal fun MonthPickerContent(
+  value: YearMonth,
+  range: YearMonthRange,
+  current: YearMonth?,
   onSelect: (YearMonth) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  var year by remember { mutableIntStateOf(state.month.year) }
+  var year by remember { mutableIntStateOf(value.year) }
 
   Column(
-    modifier =
-      modifier.fillMaxWidth().padding(horizontal = Dimens.Huge).padding(bottom = Dimens.Huge),
+    modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = CenterVertically) {
@@ -299,7 +304,7 @@ private fun MonthPickerContent(
         modifier = Modifier.rotate(PREVIOUS_ROTATION),
         imageVector = AktualIcons.CheveronDown,
         contentDescription = Strings.budgetingPreviousYear,
-        isEnabled = year > state.earliest.year,
+        isEnabled = year > range.start.year,
         onClick = { year-- },
       )
       Text(
@@ -312,7 +317,7 @@ private fun MonthPickerContent(
         modifier = Modifier.rotate(NEXT_ROTATION),
         imageVector = AktualIcons.CheveronDown,
         contentDescription = Strings.budgetingNextYear,
-        isEnabled = year < state.latest.year,
+        isEnabled = year < range.endInclusive.year,
         onClick = { year++ },
       )
     }
@@ -324,9 +329,9 @@ private fun MonthPickerContent(
           MonthCell(
             modifier = Modifier.weight(1f),
             month = month,
-            isSelected = yearMonth == state.month,
-            isCurrent = yearMonth == state.current,
-            isEnabled = yearMonth in state.earliest..state.latest,
+            isSelected = yearMonth == value,
+            isCurrent = yearMonth == current,
+            isEnabled = yearMonth in range,
             onClick = { onSelect(yearMonth) },
           )
         }
@@ -382,7 +387,14 @@ private class MonthPickerProvider :
 private fun PreviewMonthPicker(
   @PreviewParameter(MonthPickerProvider::class) params: ColorParams<BudgetState.Loaded>,
 ) =
-  PreviewWithColorParams(params, isModal = true) { MonthPickerContent(state = this, onSelect = {}) }
+  PreviewWithColorParams(params, isModal = true) {
+    MonthPickerContent(
+      value = month,
+      range = earliest..latest,
+      current = current,
+      onSelect = {},
+    )
+  }
 
 @Preview(widthDp = 320)
 @Composable

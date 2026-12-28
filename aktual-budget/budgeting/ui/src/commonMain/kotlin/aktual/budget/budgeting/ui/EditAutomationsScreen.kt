@@ -1,8 +1,10 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.budgeting.vm.AutomationConflict
 import aktual.budget.budgeting.vm.AutomationItem
 import aktual.budget.budgeting.vm.EditAutomationsState
 import aktual.budget.budgeting.vm.EditAutomationsViewModel
+import aktual.budget.budgeting.vm.IncomeCategory
 import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
 import aktual.budget.model.Template
@@ -27,6 +29,7 @@ import aktual.core.ui.ColorParamsProvider
 import aktual.core.ui.Dimens
 import aktual.core.ui.DiscardChangesDialog
 import aktual.core.ui.EditFabs
+import aktual.core.ui.ErrorBanner
 import aktual.core.ui.FabClearance
 import aktual.core.ui.FailureAction
 import aktual.core.ui.FailureScreen
@@ -242,6 +245,7 @@ internal fun EditAutomationsScaffold(
           hasCap = loaded.hasCap,
           hasGoal = loaded.hasGoal,
           draftAmount = draftAmount,
+          incomeCategories = loaded.incomeCategories,
           onSheet = { sheet = it },
           onAction = onAction::invoke,
         )
@@ -327,6 +331,7 @@ private fun ColumnScope.LoadedContent(
   val automations = state.items.filterNot { it.isLimitOrGoal }.toImmutableList()
   val limits = state.items.filter { it.isLimitOrGoal }.toImmutableList()
 
+  state.conflict?.let { conflict -> ErrorBanner(conflict.message()) }
   if (state.isFromNotes) NoticeBanner(Strings.automationsFromNotes)
   ProjectedCard(state)
 
@@ -414,11 +419,16 @@ private fun AutomationRow(item: AutomationItem, onClick: (() -> Unit)?) =
       Text(text = item.title(), style = typography.bodyLarge)
       Text(text = item.subtitle(), style = typography.bodyMedium, color = colors.textTertiary)
       item.problem?.let { problem ->
-        Text(text = problem.message(), style = typography.bodyMedium, color = colors.errorText)
+        Text(
+          text = problem.message(),
+          style = typography.bodyMedium,
+          color = if (item.isBlocked) colors.errorText else colors.warningText,
+        )
       }
     }
-    val amount = item.amount
-    if (amount != null && !item.isLimitOrGoal && item.problem == null) {
+    // What's left isn't known until the templates are applied
+    val amount = item.amount.takeUnless { item.template is Remainder }
+    if (amount != null && !item.isLimitOrGoal && !item.isBlocked) {
       Text(
         text = amount.formattedText(),
         style = TabularFigures.merge(typography.bodyLarge),
@@ -506,6 +516,68 @@ internal val PREVIEW_AUTOMATIONS_PROBLEM =
     projected = null,
   )
 
+private const val SALARY = "Salary"
+private val PREVIEW_SALARY = IncomeCategory(CategoryId("salary"), SALARY)
+
+private val PREVIEW_PERCENTAGE =
+  Template.Percentage(60.0, previous = false, category = "salary", priority = 1)
+
+// One of each type with its own editor
+internal val PREVIEW_AUTOMATIONS_MORE =
+  PREVIEW_AUTOMATIONS.copy(
+    items =
+      persistentListOf(
+        AutomationItem(
+          id = 0,
+          template =
+            Template.By(1200.0, YearMonth(2027, 8), annual = true, repeat = 1, priority = 1),
+          amount = Amount(13_333L),
+        ),
+        AutomationItem(
+          id = 1,
+          template = PREVIEW_PERCENTAGE.copy(percent = 10.0),
+          source = SALARY,
+          amount = Amount(32_000L),
+        ),
+        AutomationItem(
+          id = 2,
+          template = Template.Average(3, 5.0, Percent, priority = 1),
+          amount = Amount(41_475L),
+        ),
+        AutomationItem(id = 3, template = Template.Remainder(weight = 2.0), amount = Zero),
+        AutomationItem(
+          id = 4,
+          template = Template.By(300.0, YearMonth(2026, 10), priority = 1),
+          amount = Zero,
+          problem = TargetPassed,
+        ),
+      ),
+    projected = Amount(86_808L),
+    incomeCategories = persistentListOf(PREVIEW_SALARY),
+  )
+
+internal val PREVIEW_AUTOMATIONS_CONFLICT =
+  PREVIEW_AUTOMATIONS.copy(
+    items =
+      persistentListOf(
+        AutomationItem(
+          id = 0,
+          template = PREVIEW_PERCENTAGE,
+          source = SALARY,
+          amount = Amount(192_000L),
+        ),
+        AutomationItem(
+          id = 1,
+          template = PREVIEW_PERCENTAGE.copy(percent = 50.0),
+          source = SALARY,
+          amount = Amount(160_000L),
+        ),
+      ),
+    projected = null,
+    conflict = AutomationConflict.OverHundredPercent(110.0, PREVIEW_PERCENTAGE, SALARY),
+    incomeCategories = persistentListOf(PREVIEW_SALARY),
+  )
+
 internal val PREVIEW_AUTOMATIONS_UNREADABLE =
   EditAutomationsState.Unreadable(
     categoryName = "Groceries",
@@ -517,6 +589,8 @@ private class EditAutomationsStateProvider :
     "Changed" to PREVIEW_AUTOMATIONS,
     "From notes" to PREVIEW_AUTOMATIONS_FROM_NOTES,
     "Problem" to PREVIEW_AUTOMATIONS_PROBLEM,
+    "More types" to PREVIEW_AUTOMATIONS_MORE,
+    "Conflict" to PREVIEW_AUTOMATIONS_CONFLICT,
     "Empty" to PREVIEW_AUTOMATIONS.copy(items = persistentListOf(), hasChanges = false),
     "Unreadable" to PREVIEW_AUTOMATIONS_UNREADABLE,
     "Loading" to Loading,

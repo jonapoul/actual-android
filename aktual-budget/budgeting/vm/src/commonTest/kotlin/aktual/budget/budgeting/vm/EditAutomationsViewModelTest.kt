@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 
 class EditAutomationsViewModelTest {
@@ -103,6 +104,81 @@ class EditAutomationsViewModelTest {
   }
 
   @Test
+  fun `Finds targets that can't work`() {
+    val passed = Template.By(10.0, YearMonth(2026, 3), priority = 1)
+    val late = Template.Spend(10.0, YearMonth(2026, 5), from = YearMonth(2026, 6), priority = 1)
+    assertThat(
+        problems(
+          passed,
+          passed.copy(annual = true),
+          passed.copy(month = YearMonth(2026, 4)),
+          passed.copy(amount = -1.0),
+          late,
+          late.copy(from = YearMonth(2026, 5)),
+        ),
+      )
+      .isEqualToList(TargetPassed, null, null, NegativeTarget, SpendAfterTarget, null)
+  }
+
+  @Test
+  fun `Finds percentages and adjustments that can't work`() {
+    val average = Template.Average(3, -100.0, Percent, priority = 1)
+    assertThat(
+        problems(
+          percentage(10.0, "salary"),
+          percentage(10.0, "All Income"),
+          percentage(10.0, "gone"),
+          percentage(0.0, "salary"),
+          percentage(101.0, "salary"),
+          average,
+          average.copy(adjustment = 1000.0),
+          average.copy(adjustmentType = Fixed),
+        ),
+      )
+      .isEqualToList(
+        null,
+        null,
+        UnknownSource,
+        PercentOutOfRange,
+        PercentOutOfRange,
+        AdjustmentOutOfRange,
+        null,
+        null,
+      )
+  }
+
+  @Test
+  fun `Finds conflicts between automations`() {
+    val templates = listOf(percentage(60.0, "salary"), percentage(50.0, "salary"))
+    assertThat(templates.findConflict { "Salary" })
+      .isEqualTo(AutomationConflict.OverHundredPercent(110.0, templates.first(), "Salary"))
+    // Last month's income is separate
+    assertThat(listOf(templates[0], templates[1].copy(previous = true)).findConflict { "" })
+      .isNull()
+
+    val target = Template.By(10.0, YearMonth(2026, 6), priority = 2)
+    assertThat(listOf(rent, target).findConflict { "" }).isEqualTo(DifferentPriorities)
+    assertThat(listOf(rent, target.copy(priority = 1)).findConflict { "" }).isNull()
+  }
+
+  @Test
+  fun `Passed targets can be saved but conflicts can't`() = runAutomationsTest { viewModel ->
+    viewModel.state.test {
+      awaitLoaded()
+      viewModel.put(id = null, Template.By(10.0, YearMonth(2026, 3), priority = 1))
+      val passed = awaitLoaded()
+      assertThat(passed.items.single().problem).isEqualTo(TargetPassed)
+      assertThat(passed.canSave).isTrue()
+
+      viewModel.put(id = null, rent.copy(priority = 2))
+      val conflicted = awaitLoaded()
+      assertThat(conflicted.conflict).isEqualTo(DifferentPriorities)
+      assertThat(conflicted.projected).isNull()
+      assertThat(conflicted.canSave).isFalse()
+    }
+  }
+
+  @Test
   fun `Saves and undoes`() =
     runAutomationsTest(monthly(50.0)) { viewModel ->
       val token = requireNotNull(automations.token)
@@ -156,7 +232,9 @@ class EditAutomationsViewModelTest {
     }
 
   private fun problems(vararg templates: Template) =
-    templates.indices.map { templates.toList().problemAt(it) }
+    templates.indices.map {
+      templates.toList().problemAt(it, YearMonth(2026, 4), setOf(CategoryId("salary")))
+    }
 
   private suspend fun ReceiveTurbine<EditAutomationsState>.awaitLoaded():
     EditAutomationsState.Loaded {
@@ -186,6 +264,7 @@ class EditAutomationsViewModelTest {
           writer = writer,
           categoryDao = CategoryDao(database),
           scheduleDao = ScheduleDao(database),
+          calendar = { LocalDate(2026, 4, 15) },
           budgetScope = BudgetCoroutineScope(backgroundScope),
           viewModelContext = unconfinedViewModelContext,
         ),
@@ -197,6 +276,9 @@ class EditAutomationsViewModelTest {
     val FOOD = CategoryId("food")
     val rent = Template.Schedule(name = "Rent", priority = 1)
     val cap = Template.Cap(500.0, period = Monthly)
+
+    fun percentage(percent: Double, category: String) =
+      Template.Percentage(percent, previous = false, category = category, priority = 1)
 
     fun monthly(amount: Double) =
       Template.Periodic(amount, Template.Period(Month, amount = 1), priority = 1)

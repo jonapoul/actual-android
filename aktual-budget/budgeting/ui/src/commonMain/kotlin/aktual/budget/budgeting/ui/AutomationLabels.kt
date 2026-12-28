@@ -1,5 +1,6 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.budgeting.vm.AutomationConflict
 import aktual.budget.budgeting.vm.AutomationItem
 import aktual.budget.budgeting.vm.AutomationProblem
 import aktual.budget.model.Amount
@@ -12,6 +13,7 @@ import aktual.core.icons.Refresh
 import aktual.core.icons.Reports
 import aktual.core.icons.Split
 import aktual.core.icons.Target
+import aktual.core.icons.Wallet
 import aktual.core.icons.material.MaterialIcons
 import aktual.core.icons.material.VerticalAlignTop
 import aktual.core.l10n.Plurals
@@ -54,6 +56,11 @@ internal fun AutomationItem.subtitle(): String =
 
     is LongTermGoal -> Strings.automationsGoal
 
+    is Remainder -> Strings.automationsRemainderWeightValue(template.weight.toPlainText())
+
+    is By -> repeatSubtitle(template.annual, template.repeat, template.priority)
+    is Spend -> repeatSubtitle(template.annual, template.repeat, template.priority)
+
     is Prioritised ->
       if (isEditable) {
         Strings.automationsPriorityValue(template.priority)
@@ -61,7 +68,6 @@ internal fun AutomationItem.subtitle(): String =
         Strings.automationsReadOnly
       }
 
-    is Remainder,
     is Invalid,
     is Unknown -> Strings.automationsReadOnly
   }
@@ -83,8 +89,9 @@ internal fun AutomationItem.icon(): ImageVector =
 
     is Average,
     is Copy,
-    is Percentage,
     is WeeklyAverage -> AktualIcons.Reports
+
+    is Percentage -> AktualIcons.Wallet
 
     is Remainder -> AktualIcons.Split
 
@@ -99,11 +106,55 @@ internal fun AutomationProblem.message(): String =
     NothingToCap -> Strings.automationsProblemNothingToCap
     DuplicateCap -> Strings.automationsProblemDuplicateCap
     DuplicateGoal -> Strings.automationsProblemDuplicateGoal
+    TargetPassed -> Strings.automationsProblemTargetPassed
+    NegativeTarget -> Strings.automationsProblemNegativeTarget
+    SpendAfterTarget -> Strings.automationsProblemSpendAfterTarget
+    PercentOutOfRange -> Strings.automationsProblemPercent
+    UnknownSource -> Strings.automationsProblemSource
+    AdjustmentOutOfRange -> Strings.automationsProblemAdjustment
   }
 
 @Composable
-private fun Template.Percentage.title(source: String): String {
-  val value = Amount(percent).toInputNumber()
+internal fun AutomationConflict.message(): String =
+  when (this) {
+    is OverHundredPercent -> {
+      val total = percent.toPlainText() + "%"
+      val source = template.sourceName(source.orEmpty())
+      if (template.previous) {
+        Strings.automationsConflictPercentPrevious(total, source)
+      } else {
+        Strings.automationsConflictPercent(total, source)
+      }
+    }
+
+    DifferentPriorities -> Strings.automationsConflictPriorities
+  }
+
+@Composable
+private fun repeatSubtitle(annual: Boolean?, repeat: Int?, priority: Int): String {
+  val count = repeat ?: 1
+  return when {
+    annual == true ->
+      Strings.automationsByRepeatPriority(Plurals.automationsByYears(count, count), priority)
+    repeat != null ->
+      Strings.automationsByRepeatPriority(Plurals.automationsByMonths(count, count), priority)
+    else -> Strings.automationsPriorityValue(priority)
+  }
+}
+
+// In the middle of a sentence
+@Composable
+private fun Template.Percentage.sourceName(name: String): String =
+  when {
+    isAllIncome -> Strings.automationsPercentageAllIncomeLower
+    isAvailableFunds -> Strings.automationsPercentageAvailableLower
+    else -> name
+  }
+
+@Composable
+private fun Template.Percentage.title(name: String): String {
+  val value = percent.toPlainText() + "%"
+  val source = sourceName(name)
   return if (previous) {
     Strings.automationsPercentagePrevious(value, source)
   } else {
@@ -123,6 +174,3 @@ private fun Template.Period.sentence(amount: String): String =
 @Composable
 @ReadOnlyComposable
 private fun Double.formatted(): String = Amount(this).formattedString()
-
-// Up to two decimals, without any trailing zeroes
-private fun Amount.toInputNumber(): String = toString().trimEnd('0').trimEnd('.')

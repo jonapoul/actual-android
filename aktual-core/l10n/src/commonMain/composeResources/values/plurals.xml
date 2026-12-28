@@ -98,6 +98,14 @@
     <item quantity="one">year</item>
     <item quantity="other">years</item>
   </plurals>
+  <plurals name="automations_by_months">
+    <item quantity="one">Every month</item>
+    <item quantity="other">Every %1$d months</item>
+  </plurals>
+  <plurals name="automations_by_years">
+    <item quantity="one">Every year</item>
+    <item quantity="other">Every %1$d years</item>
+  </plurals>
   <plurals name="automations_average">
     <item quantity="one">Average of the last month</item>
     <item quantity="other">Average of the last %1$d months</item>

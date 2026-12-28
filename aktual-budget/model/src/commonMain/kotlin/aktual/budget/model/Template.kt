@@ -37,7 +37,18 @@ sealed interface Template {
     @SerialName("category") val category: String,
     @SerialName("priority") override val priority: Int,
     @SerialName("description") val description: String? = null,
-  ) : Prioritised
+  ) : Prioritised {
+    val isAllIncome: Boolean
+      get() = category.equals(ALL_INCOME, ignoreCase = true)
+
+    val isAvailableFunds: Boolean
+      get() = category.equals(AVAILABLE_FUNDS, ignoreCase = true)
+
+    companion object {
+      const val ALL_INCOME = "all income"
+      const val AVAILABLE_FUNDS = "available funds"
+    }
+  }
 
   @Serializable
   @SerialName("periodic")

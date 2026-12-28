@@ -11,6 +11,7 @@ import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
 import aktual.budget.model.ScheduleId
 import aktual.budget.model.Template
+import aktual.core.utils.Calendar
 import aktual.core.utils.finally
 import aktual.core.utils.runSuspendCatching
 import aktual.di.BudgetCoroutineScope
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.YearMonth
+import kotlinx.datetime.yearMonth
 
 /**
  * Edits one category's goal templates, as upstream's budget automations modal does
@@ -56,6 +58,7 @@ internal constructor(
   private val writer: BudgetWriter,
   private val categoryDao: CategoryDao,
   private val scheduleDao: ScheduleDao,
+  private val calendar: Calendar,
   private val budgetScope: BudgetCoroutineScope,
   viewModelContext: ViewModelContext,
 ) : ViewModel(viewModelContext.newScope()) {
@@ -175,21 +178,27 @@ internal constructor(
     val templates = entries.map { it.template }
     val preview = preview(templates)
     val computed = preview as? Computed
+    val today = calendar.today().yearMonth
+    val conflict = templates.findConflict(ready::sourceOf)
     val items = entries.mapIndexed { index, [id, template] ->
       AutomationItem(
         id = id,
         template = template,
         source = ready.sourceOf(template),
         amount = computed?.perTemplate?.getOrNull(index),
-        problem = templates.problemAt(index),
+        problem = templates.problemAt(index, today, ready.incomeCategories.keys),
       )
     }
     return EditAutomationsState.Loaded(
       categoryName = ready.name,
       month = month,
       items = items.toImmutableList(),
-      projected = computed?.budgeted?.takeIf { items.all { item -> item.problem == null } },
-      previewError = (preview as? Failed)?.error,
+      projected =
+        computed?.budgeted?.takeIf { conflict == null && items.none { item -> item.isBlocked } },
+      // The conflict says the same thing
+      previewError = (preview as? Failed)?.error?.takeIf { conflict == null },
+      conflict = conflict,
+      incomeCategories = ready.sortedIncomeCategories(),
       isFromNotes = ready.loaded.isFromNotes,
       hasChanges = entries != ready.saved,
     )
@@ -215,6 +224,12 @@ internal constructor(
       val schedules: Map<ScheduleId, String?>,
       val incomeCategories: Map<CategoryId, String?>,
     ) : Load {
+      fun sortedIncomeCategories() =
+        incomeCategories
+          .map { [id, name] -> IncomeCategory(id, name.orEmpty()) }
+          .sortedBy { it.name.lowercase() }
+          .toImmutableList()
+
       fun sourceOf(template: Template): String? =
         when (template) {
           is Schedule -> template.scheduleId?.let(schedules::get) ?: template.name

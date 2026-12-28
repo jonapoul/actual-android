@@ -18,12 +18,6 @@ private const val MONTHS_IN_YEAR = 12
 
 internal fun Double.toCents(): Long = Amount(this).toLong()
 
-internal val Template.Percentage.isAllIncome: Boolean
-  get() = category.equals("all income", ignoreCase = true)
-
-internal val Template.Percentage.isAvailableFunds: Boolean
-  get() = category.equals("available funds", ignoreCase = true)
-
 // Notes use the income category's name, automations use its ID
 internal fun Template.Percentage.findSource(categories: List<CategoryMonth>): CategoryMonth? =
   categories.firstOrNull {

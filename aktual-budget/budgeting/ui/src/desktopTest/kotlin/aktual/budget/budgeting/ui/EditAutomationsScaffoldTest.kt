@@ -1,5 +1,6 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.budgeting.vm.AutomationItem
 import aktual.budget.budgeting.vm.EditAutomationsState
 import aktual.budget.model.Template
 import aktual.test.setPreviewContent
@@ -10,17 +11,22 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.containsExactly
 import kotlin.test.Test
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 
 @OptIn(ExperimentalTestApi::class)
 class EditAutomationsScaffoldTest {
@@ -76,12 +82,98 @@ class EditAutomationsScaffoldTest {
     }
 
   @Test
+  fun `Turns a target into gradual spending`() =
+    runAutomationsTest(PREVIEW_AUTOMATIONS_MORE) {
+      onNodeWithText("Every year, priority 1").assertExists()
+      onNodeWithText("Save 1,200.00 by August 2027").performClick()
+      onNodeWithText("Spend gradually before then").performScrollTo().performClick()
+      // The target's month is on the first button and the start defaults to it on the second
+      onAllNodesWithText("August 2027")[1].performScrollTo().performClick()
+      onNodeWithText("Jun").performClick()
+      onNodeWithText("Repeat").performScrollTo().performClick()
+      onNodeWithText("Done").performScrollTo().performClick()
+      waitForIdle()
+
+      val spend =
+        Template.Spend(1200.0, YearMonth(2027, 8), from = YearMonth(2027, 6), priority = 1)
+      assertThat(actions).contains(EditAutomationsAction.Put(id = 0, spend))
+    }
+
+  @Test
+  fun `Picks what to take a percentage of`() =
+    runAutomationsTest(PREVIEW_AUTOMATIONS_MORE) {
+      onNodeWithText("10% of Salary").performClick()
+      type("Percent", "12.5")
+      onNodeWithText("Salary").performClick()
+      onNodeWithText("Available funds").performClick()
+      onNodeWithText("Last month").performClick()
+      // Not something that can be taken from last month
+      onNodeWithText("Done").assertIsNotEnabled()
+      onNodeWithText("Choose").performClick()
+      onNodeWithText("Available funds").assertDoesNotExist()
+      onNodeWithText("All income").performClick()
+      onNodeWithText("Done").performScrollTo().performClick()
+      waitForIdle()
+
+      val edited = Template.Percentage(12.5, previous = true, category = "all income", priority = 1)
+      assertThat(actions).contains(EditAutomationsAction.Put(id = 1, edited))
+    }
+
+  @Test
+  fun `Changes an average into weeks`() =
+    runAutomationsTest(PREVIEW_AUTOMATIONS_MORE) {
+      onNodeWithText("Average of the last 3 months").performClick()
+      onNodeWithText("Average of past weeks").performClick()
+      type("Weeks to average", "4")
+      onNodeWithText("Done").performScrollTo().performClick()
+      waitForIdle()
+
+      val weekly = Template.WeeklyAverage(4, MONDAY, 5.0, Percent, priority = 1)
+      assertThat(actions).contains(EditAutomationsAction.Put(id = 2, weekly))
+    }
+
+  @Test
+  fun `Edits the weight of what's left`() =
+    runAutomationsTest(PREVIEW_AUTOMATIONS_MORE) {
+      onNodeWithText("Weight 2").performClick()
+      type("Weight", "3")
+      onNodeWithText("Done").performClick()
+      waitForIdle()
+
+      assertThat(actions).contains(EditAutomationsAction.Put(3, Template.Remainder(weight = 3.0)))
+    }
+
+  @Test
+  fun `Explains conflicts and passed targets`() {
+    runAutomationsTest(PREVIEW_AUTOMATIONS_CONFLICT) {
+      onNodeWithText("These take 110% of Salary. The total can’t go over 100%.").assertExists()
+    }
+    runAutomationsTest(PREVIEW_AUTOMATIONS_MORE) {
+      onNodeWithText("This month has passed, so it no longer budgets anything").assertExists()
+    }
+  }
+
+  @Test
   fun `Types without an editor don't open`() =
     runAutomationsTest(PREVIEW_AUTOMATIONS_FROM_NOTES) {
       onNodeWithText("Can only be edited in Actual for now").assertExists()
       onNodeWithText("Phone bills schedule").performClick()
       onNodeWithText("Done").assertDoesNotExist()
     }
+
+  @Test
+  fun `Describes percentages`() {
+    val percentage = Template.Percentage(10.0, previous = false, category = "salary", priority = 1)
+    val items =
+      persistentListOf(
+        AutomationItem(id = 0, percentage, source = "Salary"),
+        AutomationItem(id = 1, percentage.copy(previous = true), source = "Salary"),
+      )
+    runAutomationsTest(PREVIEW_AUTOMATIONS.copy(items = items)) {
+      onNodeWithText("10% of Salary").assertExists()
+      onNodeWithText("10% of last month’s Salary").assertExists()
+    }
+  }
 
   @Test
   fun `Offers a cap when one is needed`() =
