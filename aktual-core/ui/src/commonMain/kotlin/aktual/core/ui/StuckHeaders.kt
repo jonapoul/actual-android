@@ -37,7 +37,9 @@ class StuckHeaders(
 
     val top = top(item)
     var desired = maxOf(topBar, top)
-    next?.let { desired = minOf(desired, maxOf(topBar, top(it)) - item.size) }
+    // Follow the next header's own position, not where it sticks. Otherwise this one stays put
+    // behind the top bar until the next header's row reaches the top of the list
+    next?.let { desired = minOf(desired, top(it) - item.size) }
     return (desired - top).toFloat()
   }
 
