@@ -50,6 +50,7 @@ class TransactionLoaderImpl(
         category = ids?.category,
         notes = child.notes,
         sortOrder = ids?.sortOrder,
+        schedule = ids?.schedule,
       )
     }
   }

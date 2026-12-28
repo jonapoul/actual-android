@@ -4,9 +4,9 @@ import aktual.budget.model.AccountId
 import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
 import aktual.budget.model.PayeeId
+import aktual.budget.model.TransactionId
 import aktual.budget.schedules.components.SchedulePicker
 import aktual.budget.transactions.domain.MIN_TRANSACTION_DATE
-import aktual.budget.transactions.domain.SplitPart
 import aktual.budget.transactions.vm.edit.EntityOption
 import aktual.budget.transactions.vm.edit.NearbyPayeeOption
 import aktual.budget.transactions.vm.edit.TransactionForm
@@ -37,6 +37,8 @@ import aktual.core.ui.scrollbar
 import aktual.core.ui.selectedLocalDate
 import aktual.core.ui.tabular
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,38 +83,50 @@ internal fun EditTransactionSheet(
   active: ActiveField?,
   form: TransactionForm,
   onAction: OnAction<EditTransactionAction>,
+  onEditPart: (EditField, TransactionId) -> Unit,
   onDismiss: () -> Unit,
 ) {
   val partId = active?.part
   if (partId != null) {
-    val part = form.parts.firstOrNull { it.part.id == partId }?.part ?: return
-    PartSheet(active.field, part, form, onAction, onDismiss)
+    val part = form.parts.firstOrNull { it.part.id == partId } ?: return
+    SplitPartSheet(
+      field = active.field,
+      part = part,
+      form = form,
+      onEdit = { onEditPart(it, partId) },
+      onAction = onAction,
+      onDismiss = onDismiss,
+    )
     return
   }
 
   val draft = form.draft
   when (active?.field) {
     Payee ->
-      PayeeSheet(
-        selected = draft.payee,
-        options = form.options.payees,
-        suggested = form.options.suggestedPayees,
-        transfers = form.options.transfers,
-        nearby = form.options.nearbyPayees,
-        onDismiss = onDismiss,
-        onSelect = { onAction(SetPayee(it)) },
-        onCreate = { onAction(CreatePayee(it)) },
-      )
+      FieldSheet(onDismiss) {
+        PayeePicker(
+          selected = draft.payee,
+          options = form.options.payees,
+          suggested = form.options.suggestedPayees,
+          transfers = form.options.transfers,
+          nearby = form.options.nearbyPayees,
+          onDismiss = onDismiss,
+          onSelect = { onAction(SetPayee(it)) },
+          onCreate = { onAction(CreatePayee(it)) },
+        )
+      }
 
     Category ->
-      CategorySheet(
-        selected = draft.category,
-        options = form.options,
-        onDismiss = onDismiss,
-        onSelect = { onAction(SetCategory(it)) },
-        onToggleHiding = { onAction(ToggleHiddenCategories) },
-        onPicking = { onAction(PickingCategory(it)) },
-      )
+      FieldSheet(onDismiss) {
+        CategoryPicker(
+          selected = draft.category,
+          options = form.options,
+          onDismiss = onDismiss,
+          onSelect = { onAction(SetCategory(it)) },
+          onToggleHiding = { onAction(ToggleHiddenCategories) },
+          onPicking = { onAction(PickingCategory(it)) },
+        )
+      }
 
     Account ->
       AccountSheet(
@@ -142,10 +156,7 @@ internal fun EditTransactionSheet(
       )
 
     ScheduleLink ->
-      AktualModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(Hidden),
-      ) {
+      FieldSheet(onDismiss) {
         SchedulePicker(
           selected = draft.schedule,
           options = form.options.schedules,
@@ -164,63 +175,24 @@ internal fun EditTransactionSheet(
     EditField.Amount,
     BalanceAfter,
     BalanceToday,
+    PartDetails,
     null -> Unit
   }
 }
 
-// A split's part has its parent's account and date
 @Composable
-private fun PartSheet(
-  field: EditField,
-  part: SplitPart,
-  form: TransactionForm,
-  onAction: OnAction<EditTransactionAction>,
-  onDismiss: () -> Unit,
-) =
-  when (field) {
-    Payee ->
-      PayeeSheet(
-        selected = part.payee,
-        options = form.options.payees,
-        suggested = form.options.suggestedPayees,
-        transfers = form.options.transfers,
-        onDismiss = onDismiss,
-        onSelect = { onAction(SetPartPayee(part.id, it)) },
-        onCreate = { onAction(CreatePartPayee(part.id, it)) },
-      )
-
-    Category ->
-      CategorySheet(
-        selected = part.category,
-        options = form.options,
-        onDismiss = onDismiss,
-        onSelect = { onAction(SetPartCategory(part.id, it)) },
-        onToggleHiding = { onAction(ToggleHiddenCategories) },
-        onPicking = { onAction(PickingCategory(it)) },
-      )
-
-    Notes ->
-      NotesSheet(
-        notes = part.notes,
-        tags = form.options.tags,
-        onDismiss = onDismiss,
-        onSave = { onAction(SetPartNotes(part.id, it)) },
-        onCreateTag = { onAction(CreateTag(it)) },
-      )
-
-    EditField.Amount,
-    Account,
-    Date,
-    ScheduleLink,
-    BalanceAfter,
-    BalanceToday -> Unit
-  }
+private fun FieldSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+  AktualModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = rememberBottomSheetState(Hidden),
+    content = content,
+  )
 
 // As upstream's payee picker: "None" is only offered when there's a payee to remove, typing a
 // name that no payee has offers to create it, the nearby then suggested payees come first and the
 // accounts to transfer to come last
 @Composable
-private fun PayeeSheet(
+internal fun PayeePicker(
   selected: PayeeId?,
   options: ImmutableList<EntityOption<PayeeId>>,
   suggested: ImmutableList<EntityOption<PayeeId>>,
@@ -229,102 +201,98 @@ private fun PayeeSheet(
   onSelect: (PayeeId?) -> Unit,
   onCreate: (String) -> Unit,
   nearby: ImmutableList<NearbyPayeeOption> = persistentListOf(),
-) =
-  AktualModalBottomSheet(
-    onDismissRequest = onDismiss,
-    sheetState = rememberBottomSheetState(Hidden),
-  ) {
-    val query = rememberTextFieldState()
-    val name = query.text.toString().trim()
-    val nearbyMatches =
-      remember(nearby, name) {
-        nearby.filter { it.name.contains(name, ignoreCase = true) }.toImmutableList()
-      }
-    // A nearby payee is only listed with them
-    val nearbyIds = remember(nearby) { nearby.map { it.id }.toSet() }
-    val matches =
-      remember(options, name, nearbyIds) {
-        options
-          .filter { it.id !in nearbyIds && it.name.contains(name, ignoreCase = true) }
-          .toImmutableList()
-      }
-    val suggestedMatches =
-      remember(suggested, name, nearbyIds) {
-        suggested
-          .filter { it.id !in nearbyIds && it.name.contains(name, ignoreCase = true) }
-          .toImmutableList()
-      }
-    val transferMatches =
-      remember(transfers, name) {
-        transfers.filter { it.name.contains(name, ignoreCase = true) }.toImmutableList()
-      }
-    val isNew =
-      name.isNotEmpty() &&
-        nearbyMatches.none { it.name.equals(name, ignoreCase = true) } &&
-        matches.none { it.name.equals(name, ignoreCase = true) } &&
-        suggestedMatches.none { it.name.equals(name, ignoreCase = true) } &&
-        transferMatches.none { it.name.equals(name, ignoreCase = true) }
-
-    AktualTextField(
-      modifier = Modifier.fillMaxWidth().padding(SearchPadding),
-      state = query,
-      placeholderText = Strings.transactionPayeeSearch,
-      singleLine = true,
-      clearable = true,
-      keyboardOptions = KeyboardOptions(capitalization = Words),
-    )
-
-    val listState = rememberLazyListState()
-    LazyColumn(modifier = Modifier.scrollbar(listState), state = listState) {
-      if (isNew) {
-        item {
-          BottomSheetListItem(
-            label = Strings.transactionPayeeCreate(name),
-            leadingContent = { BottomSheetIcon(AktualIcons.Add) },
-            onClick = {
-              onCreate(name)
-              onDismiss()
-            },
-          )
-        }
-      }
-
-      if (selected != null && name.isEmpty()) {
-        item {
-          BottomSheetListItem(
-            label = Strings.commonNone,
-            isSelected = false,
-            onClick = {
-              onSelect(null)
-              onDismiss()
-            },
-          )
-        }
-      }
-
-      if (nearbyMatches.isNotEmpty()) {
-        item { GroupHeader(Strings.transactionPayeeNearby) }
-        nearbyPayeeItems(nearbyMatches, selected, onSelect, onDismiss)
-      }
-
-      // The rest only need a header to tell them from the suggestions
-      if (suggestedMatches.isNotEmpty()) {
-        item { GroupHeader(Strings.transactionPayeeSuggested) }
-        payeeItems(suggestedMatches, selected, onSelect, onDismiss)
-      }
-      if (matches.isNotEmpty() && (suggestedMatches.isNotEmpty() || nearbyMatches.isNotEmpty())) {
-        item { GroupHeader(Strings.transactionPayeeAll) }
-      }
-
-      payeeItems(matches, selected, onSelect, onDismiss)
-
-      if (transferMatches.isNotEmpty()) {
-        item { GroupHeader(Strings.transactionsTransfer) }
-      }
-
-      payeeItems(transferMatches, selected, onSelect, onDismiss)
+) = Column {
+  val query = rememberTextFieldState()
+  val name = query.text.toString().trim()
+  val nearbyMatches =
+    remember(nearby, name) {
+      nearby.filter { it.name.contains(name, ignoreCase = true) }.toImmutableList()
     }
+  // A nearby payee is only listed with them
+  val nearbyIds = remember(nearby) { nearby.map { it.id }.toSet() }
+  val matches =
+    remember(options, name, nearbyIds) {
+      options
+        .filter { it.id !in nearbyIds && it.name.contains(name, ignoreCase = true) }
+        .toImmutableList()
+    }
+  val suggestedMatches =
+    remember(suggested, name, nearbyIds) {
+      suggested
+        .filter { it.id !in nearbyIds && it.name.contains(name, ignoreCase = true) }
+        .toImmutableList()
+    }
+  val transferMatches =
+    remember(transfers, name) {
+      transfers.filter { it.name.contains(name, ignoreCase = true) }.toImmutableList()
+    }
+  val isNew =
+    name.isNotEmpty() &&
+      nearbyMatches.none { it.name.equals(name, ignoreCase = true) } &&
+      matches.none { it.name.equals(name, ignoreCase = true) } &&
+      suggestedMatches.none { it.name.equals(name, ignoreCase = true) } &&
+      transferMatches.none { it.name.equals(name, ignoreCase = true) }
+
+  AktualTextField(
+    modifier = Modifier.fillMaxWidth().padding(SearchPadding),
+    state = query,
+    placeholderText = Strings.transactionPayeeSearch,
+    singleLine = true,
+    clearable = true,
+    keyboardOptions = KeyboardOptions(capitalization = Words),
+  )
+
+  val listState = rememberLazyListState()
+  LazyColumn(modifier = Modifier.scrollbar(listState), state = listState) {
+    if (isNew) {
+      item {
+        BottomSheetListItem(
+          label = Strings.transactionPayeeCreate(name),
+          leadingContent = { BottomSheetIcon(AktualIcons.Add) },
+          onClick = {
+            onCreate(name)
+            onDismiss()
+          },
+        )
+      }
+    }
+
+    if (selected != null && name.isEmpty()) {
+      item {
+        BottomSheetListItem(
+          label = Strings.commonNone,
+          isSelected = false,
+          onClick = {
+            onSelect(null)
+            onDismiss()
+          },
+        )
+      }
+    }
+
+    if (nearbyMatches.isNotEmpty()) {
+      item { GroupHeader(Strings.transactionPayeeNearby) }
+      nearbyPayeeItems(nearbyMatches, selected, onSelect, onDismiss)
+    }
+
+    // The rest only need a header to tell them from the suggestions
+    if (suggestedMatches.isNotEmpty()) {
+      item { GroupHeader(Strings.transactionPayeeSuggested) }
+      payeeItems(suggestedMatches, selected, onSelect, onDismiss)
+    }
+    if (matches.isNotEmpty() && (suggestedMatches.isNotEmpty() || nearbyMatches.isNotEmpty())) {
+      item { GroupHeader(Strings.transactionPayeeAll) }
+    }
+
+    payeeItems(matches, selected, onSelect, onDismiss)
+
+    if (transferMatches.isNotEmpty()) {
+      item { GroupHeader(Strings.transactionsTransfer) }
+    }
+
+    payeeItems(transferMatches, selected, onSelect, onDismiss)
   }
+}
 
 private fun LazyListScope.nearbyPayeeItems(
   payees: ImmutableList<NearbyPayeeOption>,
@@ -501,96 +469,92 @@ private fun SearchRow(
 // Groups with no match are left out, and "None" is only offered until something's typed. Each
 // category shows its balance in the transaction's month
 @Composable
-private fun CategorySheet(
+internal fun CategoryPicker(
   selected: CategoryId?,
   options: TransactionOptions,
   onDismiss: () -> Unit,
   onSelect: (CategoryId?) -> Unit,
   onToggleHiding: () -> Unit,
   onPicking: (Boolean) -> Unit,
-) =
-  AktualModalBottomSheet(
-    onDismissRequest = onDismiss,
-    sheetState = rememberBottomSheetState(Hidden),
-  ) {
-    val currentOnPicking by rememberUpdatedState(onPicking)
-    DisposableEffect(Unit) {
-      currentOnPicking(true)
-      onDispose { currentOnPicking(false) }
+) = Column {
+  val currentOnPicking by rememberUpdatedState(onPicking)
+  DisposableEffect(Unit) {
+    currentOnPicking(true)
+    onDispose { currentOnPicking(false) }
+  }
+
+  val query = rememberTextFieldState()
+  val name = query.text.toString().trim()
+  val groups = options.categoryGroups
+  val matches = remember(groups, name) { groups.matching(name) }
+
+  SearchRow(
+    query = query,
+    placeholder = Strings.transactionCategorySearch,
+    toggle =
+      if (options.hasHiddenCategories) {
+        HidingToggle(
+          isShown = options.showHiddenCategories,
+          showText = Strings.commonShowHiddenCategories,
+          hideText = Strings.commonHideHiddenCategories,
+          onClick = onToggleHiding,
+        )
+      } else {
+        null
+      },
+  )
+
+  val listState = rememberLazyListState()
+  LazyColumn(modifier = Modifier.scrollbar(listState), state = listState) {
+    if (name.isNotEmpty() && matches.isEmpty()) noResults()
+
+    if (name.isEmpty()) {
+      item(key = NONE_KEY) {
+        BottomSheetListItem(
+          modifier = Modifier.animateItem(),
+          label = Strings.commonNone,
+          isSelected = selected == null,
+          onClick = {
+            onSelect(null)
+            onDismiss()
+          },
+        )
+      }
     }
 
-    val query = rememberTextFieldState()
-    val name = query.text.toString().trim()
-    val groups = options.categoryGroups
-    val matches = remember(groups, name) { groups.matching(name) }
-
-    SearchRow(
-      query = query,
-      placeholder = Strings.transactionCategorySearch,
-      toggle =
-        if (options.hasHiddenCategories) {
-          HidingToggle(
-            isShown = options.showHiddenCategories,
-            showText = Strings.commonShowHiddenCategories,
-            hideText = Strings.commonHideHiddenCategories,
-            onClick = onToggleHiding,
-          )
-        } else {
-          null
-        },
-    )
-
-    val listState = rememberLazyListState()
-    LazyColumn(modifier = Modifier.scrollbar(listState), state = listState) {
-      if (name.isNotEmpty() && matches.isEmpty()) noResults()
-
-      if (name.isEmpty()) {
-        item(key = NONE_KEY) {
-          BottomSheetListItem(
+    matches.fastForEach { group ->
+      val groupName = group.name
+      if (groupName != null) {
+        item(key = group.id.toString()) {
+          GroupHeader(
+            name = if (group.isHidden) hiddenName(groupName) else groupName,
             modifier = Modifier.animateItem(),
-            label = Strings.commonNone,
-            isSelected = selected == null,
-            onClick = {
-              onSelect(null)
-              onDismiss()
-            },
           )
         }
       }
 
-      matches.fastForEach { group ->
-        val groupName = group.name
-        if (groupName != null) {
-          item(key = group.id.toString()) {
-            GroupHeader(
-              name = if (group.isHidden) hiddenName(groupName) else groupName,
-              modifier = Modifier.animateItem(),
-            )
-          }
-        }
-
-        items(group.categories, key = { it.id.toString() }) { category ->
-          BottomSheetListItem(
-            modifier = Modifier.animateItem(),
-            // A hidden group already says so
-            label =
-              if (category.isHidden && !group.isHidden) {
-                hiddenName(category.name)
-              } else {
-                category.name
-              },
-            isSelected = category.id == selected,
-            labelColor = if (category.isHidden) colors.textTertiary else Unspecified,
-            trailingContent = category.balance?.let { balance -> { CategoryBalance(balance) } },
-            onClick = {
-              onSelect(category.id)
-              onDismiss()
+      items(group.categories, key = { it.id.toString() }) { category ->
+        BottomSheetListItem(
+          modifier = Modifier.animateItem(),
+          // A hidden group already says so
+          label =
+            if (category.isHidden && !group.isHidden) {
+              hiddenName(category.name)
+            } else {
+              category.name
             },
-          )
-        }
+          isSelected = category.id == selected,
+          labelColor = if (category.isHidden) colors.textTertiary else Unspecified,
+          trailingContent = category.balance?.let { balance -> { CategoryBalance(balance) } },
+          onClick = {
+            onSelect(category.id)
+            onDismiss()
+          },
+        )
       }
     }
   }
+}
 
 private fun LazyListScope.noResults() =
   item(key = NO_RESULTS_KEY) { BottomSheetMessage(Strings.searchNoResults, Modifier.animateItem()) }

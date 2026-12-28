@@ -66,6 +66,7 @@ fun transactionDiff(
           payee = patch(old.payee, part.payee),
           category = patch(old.category, part.category),
           notes = patch(old.notes.orEmpty(), part.notes.orEmpty()) { it.ifEmpty { null } },
+          schedule = patch(old.schedule, part.schedule),
         )
       update.takeIf { it != TransactionUpdate(part.id) }
     }
@@ -102,6 +103,7 @@ fun SplitPart.toNewTransaction(
     reconciled = fields.reconciled,
     parentId = parent,
     sortOrder = sortOrder,
+    schedule = schedule,
     id = id,
   )
 

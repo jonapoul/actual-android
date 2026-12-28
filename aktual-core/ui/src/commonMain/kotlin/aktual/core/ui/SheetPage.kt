@@ -11,17 +11,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 
 /**
  * The layout of a page in a bottom sheet: a title, the content, then a row of buttons. It scrolls
- * when it doesn't fit.
+ * when it doesn't fit. [titleTrailing] goes on the end of the title's row.
  */
 @Composable
 fun SheetPage(
   title: String,
   modifier: Modifier = Modifier,
   subtitle: String? = null,
+  titleTrailing: (@Composable () -> Unit)? = null,
   buttons: (@Composable RowScope.() -> Unit)? = null,
   content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -35,7 +37,13 @@ fun SheetPage(
     verticalArrangement = Arrangement.spacedBy(Dimens.Huge),
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.Medium)) {
-      Text(text = title, style = typography.headlineSmall)
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(Dimens.VeryLarge),
+        verticalAlignment = CenterVertically,
+      ) {
+        Text(modifier = Modifier.weight(1f), text = title, style = typography.headlineSmall)
+        titleTrailing?.invoke()
+      }
       if (subtitle != null) {
         Text(
           text = subtitle.redacted(),

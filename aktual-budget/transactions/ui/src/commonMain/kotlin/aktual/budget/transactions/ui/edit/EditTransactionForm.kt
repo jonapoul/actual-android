@@ -4,6 +4,7 @@ import aktual.budget.model.Amount
 import aktual.budget.model.evaluateKeypadInput
 import aktual.budget.model.toInputText
 import aktual.budget.model.toSignedInputText
+import aktual.budget.schedules.domain.Schedule
 import aktual.budget.tags.domain.TagLabel
 import aktual.budget.transactions.domain.TransactionFields
 import aktual.budget.transactions.vm.edit.ChangedElsewhere
@@ -179,7 +180,7 @@ internal fun EditTransactionForm(
         SplitParts(form = form, fieldState = fieldState, isIncome = isIncome, onAction = onAction)
 
         DetailCard {
-          ScheduleRow(form = form, onClick = { fieldState.edit(ScheduleLink) })
+          ScheduleRow(schedule = form.schedule, onClick = { fieldState.edit(ScheduleLink) })
           HorizontalDivider()
           NotesRow(
             notes = draft.notes,
@@ -397,7 +398,7 @@ private fun FieldsCard(
       onClick = { onEdit(Date) },
     )
     HorizontalDivider()
-    ScheduleRow(form = form, onClick = { onEdit(ScheduleLink) })
+    ScheduleRow(schedule = form.schedule, onClick = { onEdit(ScheduleLink) })
     HorizontalDivider()
     NotesRow(notes = draft.notes, tags = form.options.tags, onClick = { onEdit(Notes) })
     HorizontalDivider()
@@ -435,19 +436,19 @@ private fun LocationButton(
     }
   }
 
+@Composable internal fun Schedule.label(): String = name ?: Strings.commonUnnamedSchedule
+
 // A schedule that's been deleted reads as none
 @Composable
-private fun ScheduleRow(form: TransactionForm, onClick: () -> Unit) {
-  val schedule = form.schedule
+internal fun ScheduleRow(schedule: Schedule?, onClick: () -> Unit) =
   FieldRow(
     label = Strings.commonSchedule,
-    value = schedule?.let { it.name ?: Strings.commonUnnamedSchedule },
+    value = schedule?.label(),
     onClick = onClick,
   )
-}
 
 @Composable
-private fun NotesRow(notes: String?, tags: ImmutableList<TagLabel>, onClick: () -> Unit) {
+internal fun NotesRow(notes: String?, tags: ImmutableList<TagLabel>, onClick: () -> Unit) {
   val text = notes?.takeIf { it.isNotBlank() }
   FieldRow(
     label = Strings.commonNotes,

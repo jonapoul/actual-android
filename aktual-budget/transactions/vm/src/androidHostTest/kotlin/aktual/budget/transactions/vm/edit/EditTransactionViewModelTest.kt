@@ -707,6 +707,76 @@ class EditTransactionViewModelTest {
   }
 
   @Test
+  fun `Linking a part to a schedule leaves its parent alone`() = runDatabaseTest { scope ->
+    insertEntities()
+    insertSchedule(id = "rent", name = "Rent", payee = "Landlord", account = "Current")
+    insertSchedule(id = "old", name = "Old", payee = "Gym", account = "Current", completed = true)
+    insertSplit()
+    val sync = FakeBudgetSync()
+    val viewModel = createViewModel(scope, id = "p", sync = sync)
+
+    viewModel.state.test {
+      var edit = awaitEdit()
+      while (edit.options.schedules.isEmpty()) edit = awaitEdit()
+
+      viewModel.setPartSchedule(TransactionId("p1"), ScheduleId("rent"))
+      while (!edit.hasChanges) edit = awaitEdit()
+      assertThat(edit.parts.map { it.schedule?.name }).isEqualTo(listOf("Rent", null))
+      assertThat(edit.schedule).isNull()
+
+      viewModel.save()
+      scope.advanceUntilIdle()
+      cancelAndIgnoreRemainingEvents()
+    }
+    assertThat(sync.calls)
+      .containsExactly(
+        listOf(LocalChange(TRANSACTIONS, "p1", "schedule", MessageValue.String("rent"))),
+      )
+  }
+
+  @Test
+  fun `A part's completed schedule is still offered`() = runDatabaseTest { scope ->
+    insertEntities()
+    insertSchedule(id = "rent", name = "Rent", payee = "Landlord", account = "Current")
+    insertSchedule(id = "old", name = "Old", payee = "Gym", account = "Current", completed = true)
+    insertSplit()
+    val viewModel = createViewModel(scope, id = "p")
+
+    viewModel.state.test {
+      var edit = awaitEdit()
+      while (edit.options.schedules.isEmpty()) edit = awaitEdit()
+
+      viewModel.setPartSchedule(TransactionId("p1"), ScheduleId("old"))
+      while (!edit.hasChanges) edit = awaitEdit()
+      assertThat(edit.options.completedSchedules).isEmpty()
+      assertThat(edit.options.schedules.map { it.id }.toSet())
+        .isEqualTo(setOf(ScheduleId("rent"), ScheduleId("old")))
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun `A part's schedule outlives the process`() = runDatabaseTest { scope ->
+    insertEntities()
+    insertSplit()
+    val savedState = SavedStateHandle()
+    val first = createViewModel(scope, id = "p", savedState = savedState)
+    first.state.test {
+      awaitEdit()
+      first.setPartSchedule(TransactionId("p1"), ScheduleId("rent"))
+      awaitEdit()
+      cancelAndIgnoreRemainingEvents()
+    }
+
+    val second = createViewModel(scope, id = "p", savedState = savedState.afterProcessDeath())
+    second.state.test {
+      assertThat(awaitEdit().parts.map { it.part.schedule })
+        .isEqualTo(listOf(ScheduleId("rent"), null))
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
   fun `Saving edits closes`() = runDatabaseTest { scope ->
     insertEntities()
     TransactionDao(this).insertTransaction("t", account = "a", category = "a", payee = "a")

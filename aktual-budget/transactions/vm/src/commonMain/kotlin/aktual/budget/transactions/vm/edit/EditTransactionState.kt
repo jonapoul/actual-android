@@ -91,6 +91,8 @@ data class SplitPartForm(
   val categoryName: String?,
   // A transfer to another on budget account, which has no category
   val isTransfer: Boolean = false,
+  // Null if it's not linked, or its schedule's gone
+  val schedule: Schedule? = null,
 )
 
 // A transaction as its detail screen shows it, with a split's parts as its children
@@ -138,13 +140,14 @@ fun ImmutableList<CategoryGroupOptions>.matching(
     .toImmutableList()
 }
 
-// As upstream's ScheduleLink, completed schedules are only offered once they're shown, unless it's
-// linked to one already
+// As upstream's ScheduleLink, completed schedules are only offered once they're shown, unless it,
+// or
+// a part of it, is linked to one already
 internal fun TransactionOptions.withSchedules(
   schedules: List<Schedule>,
-  linked: ScheduleId?,
+  linked: Set<ScheduleId>,
 ): TransactionOptions {
-  val [linkable, completed] = schedules.partition { !it.isCompleted || it.id == linked }
+  val [linkable, completed] = schedules.partition { !it.isCompleted || it.id in linked }
   return copy(
     schedules = linkable.toImmutableList(),
     completedSchedules = completed.toImmutableList(),

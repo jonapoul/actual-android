@@ -25,6 +25,8 @@ internal enum class EditField {
   // Typing either of these balances works out the amount
   BalanceAfter,
   BalanceToday,
+  // The sheet of a split's part, which its other fields but the amount open from
+  PartDetails,
 }
 
 // A field of the transaction, or of one of its split's parts

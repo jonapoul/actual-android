@@ -98,6 +98,20 @@ class TransactionDiffTest {
   }
 
   @Test
+  fun `Linking a part only writes its schedule`() {
+    val [first, second] = SPLIT.parts
+    val draft = SPLIT.withPart(second.copy(schedule = ScheduleId("s")))
+
+    assertThat(transactionDiff(ID, SPLIT, draft))
+      .isEqualTo(
+        TransactionChanges(
+          updated = listOf(TransactionUpdate(id = second.id, schedule = Patch.To(ScheduleId("s")))),
+        ),
+      )
+    assertThat(draft.parts.first()).isEqualTo(first)
+  }
+
+  @Test
   fun `Splitting makes the transaction a parent and adds its parts`() {
     val part = SplitPart(TransactionId("p1"), payee = PayeeId("a"), sortOrder = -1)
     val draft = TransactionDraft(SAVED.copy(payee = null), listOf(part))

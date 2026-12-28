@@ -225,6 +225,7 @@ private fun EditTransactionViewModel.onSplitAction(action: SplitAction) =
     is CreatePartPayee -> createPartPayee(action.id, action.name)
     is SetPartCategory -> setPartCategory(action.id, action.category)
     is SetPartNotes -> setPartNotes(action.id, action.notes)
+    is SetPartSchedule -> setPartSchedule(action.id, action.schedule)
   }
 
 private suspend fun SnackbarHostState.showLocationEvent(
@@ -369,6 +370,7 @@ internal fun EditTransactionScaffold(
           active = fieldState.active,
           form = form,
           onAction = onAction,
+          onEditPart = { field, part -> fieldState.edit(field, part) },
           onDismiss = { fieldState.close() },
         )
       }

@@ -8,7 +8,8 @@ import androidx.compose.ui.Modifier
 /**
  * A bottom sheet editing one value, with cancel and confirm buttons along the bottom. It opens
  * fully expanded, so it stays above the keyboard as it grows to fit it. Inside a [SheetHost],
- * confirming closes the whole sheet while cancelling only closes this page.
+ * confirming closes the whole sheet while cancelling only closes this page, unless
+ * [confirmGoesBack] has confirming only close this page too.
  */
 @Composable
 fun EditorSheet(
@@ -20,6 +21,7 @@ fun EditorSheet(
   onConfirm: () -> Unit,
   modifier: Modifier = Modifier,
   subtitle: String? = null,
+  confirmGoesBack: Boolean = false,
   content: @Composable EditorSheetScope.() -> Unit,
 ) {
   HostedSheet(onDismiss = onDismiss) {
@@ -39,7 +41,7 @@ fun EditorSheet(
           modifier = Modifier.weight(1f),
           text = confirmText,
           isEnabled = canConfirm,
-          onClick = { dismiss(onConfirm) },
+          onClick = { if (confirmGoesBack) close(onConfirm) else dismiss(onConfirm) },
         )
       },
     ) {
