@@ -279,6 +279,41 @@ class EditAutomationsViewModelTest {
     }
 
   @Test
+  fun `Switches back to notes once every line can be read`() =
+    runAutomationsTest(monthly(50.0)) { viewModel ->
+      viewModel.put(id = null, monthly(20.0))
+      viewModel.reviewNote()
+      viewModel.review.test {
+        val review = NoteReview("Food", "2 templates", skipped = 1)
+        var item = awaitItem()
+        if (item == null) item = awaitItem()
+        assertThat(item).isEqualTo(review)
+
+        viewModel.switchToNotes("broken")
+        while (item == review || item?.isSaving == true) item = awaitItem()
+        assertThat(item).isEqualTo(review.copy(unreadableLines = persistentListOf("broken")))
+        assertThat(automations.switchedNote).isNull()
+
+        viewModel.events.test {
+          viewModel.switchToNotes("fixed")
+          assertThat(awaitItem()).isEqualTo(EditAutomationsEvent.Saved(automations.token))
+        }
+        assertThat(automations.switchedNote).isEqualTo("fixed")
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun `Can't switch back to notes when it already uses them`() =
+    runAutomationsTest(monthly(50.0), isFromNotes = true) { viewModel ->
+      viewModel.reviewNote()
+      viewModel.review.test {
+        assertThat(awaitItem()).isNull()
+        expectNoEvents()
+      }
+    }
+
+  @Test
   fun `Edits the cleanup`() {
     val sends = CleanupConfig(toBudget = CleanupScope(sends = true))
     automations.loaded.update {

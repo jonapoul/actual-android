@@ -47,6 +47,10 @@ sealed interface EditAutomationsState {
     val isEmpty: Boolean
       get() = items.isEmpty() && !cleanup.isConfigured
 
+    // Ones from a note are already text
+    val canSwitchToNotes: Boolean
+      get() = !isFromNotes && !isEmpty && !isSaving
+
     val hasCap: Boolean
       get() = items.any { it.template is Cap }
 
@@ -133,6 +137,17 @@ sealed interface AutomationConflict {
   // Schedules and targets are worked out together
   data object DifferentPriorities : AutomationConflict
 }
+
+// The category's note with its automations as text, before switching back to it
+@Immutable
+data class NoteReview(
+  val categoryName: String,
+  val note: String,
+  // Automations that can't be written as text
+  val skipped: Int,
+  val unreadableLines: ImmutableList<String> = persistentListOf(),
+  val isSaving: Boolean = false,
+)
 
 @Immutable
 sealed interface EditAutomationsEvent {

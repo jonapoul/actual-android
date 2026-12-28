@@ -195,6 +195,14 @@ class EditAutomationsScaffoldTest {
     }
 
   @Test
+  fun `Reviews the note before switching back to it`() =
+    runAutomationsTest(PREVIEW_AUTOMATIONS) {
+      onNodeWithContentDescription("Menu").performClick()
+      onNodeWithText("Switch back to notes").performClick()
+      assertThat(actions).contains(EditAutomationsAction.ReviewNote)
+    }
+
+  @Test
   fun `Types without an editor don't open`() {
     val unknown = AutomationItem(id = 0, Template.Unknown(JsonNull))
     runAutomationsTest(PREVIEW_AUTOMATIONS.copy(items = persistentListOf(unknown))) {

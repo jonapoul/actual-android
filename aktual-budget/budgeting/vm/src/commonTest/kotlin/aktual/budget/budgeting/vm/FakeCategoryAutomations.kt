@@ -3,6 +3,8 @@ package aktual.budget.budgeting.vm
 import aktual.budget.budgeting.domain.CategoryAutomations
 import aktual.budget.budgeting.domain.CleanupConfig
 import aktual.budget.budgeting.domain.LoadedAutomations
+import aktual.budget.budgeting.domain.NoteDraft
+import aktual.budget.budgeting.domain.NoteSwitch
 import aktual.budget.budgeting.domain.TemplatePreview
 import aktual.budget.budgeting.domain.UndoToken
 import aktual.budget.model.Amount
@@ -16,6 +18,7 @@ internal class FakeCategoryAutomations : CategoryAutomations {
   val loaded = MutableStateFlow(LoadedAutomations(emptyList(), isFromNotes = false, emptyList()))
   val saved = mutableListOf<List<Template>>()
   var savedCleanup: CleanupConfig? = null
+  var switchedNote: String? = null
   var failsToPreview = false
   var failsToSave = false
   var token: UndoToken? = UndoToken(emptyList())
@@ -45,5 +48,24 @@ internal class FakeCategoryAutomations : CategoryAutomations {
     saved.add(templates)
     savedCleanup = cleanup
     return token
+  }
+
+  override suspend fun toNote(
+    month: YearMonth,
+    category: CategoryId,
+    templates: List<Template>,
+    cleanup: CleanupConfig,
+  ) = NoteDraft(note = "${templates.size} templates", skipped = 1)
+
+  // Can't read notes with "broken" in them
+  override suspend fun switchToNote(
+    month: YearMonth,
+    category: CategoryId,
+    note: String,
+  ): NoteSwitch {
+    if (failsToSave) error("Can't save")
+    if ("broken" in note) return NoteSwitch.Unreadable(listOf("broken"))
+    switchedNote = note
+    return NoteSwitch.Switched(token)
   }
 }

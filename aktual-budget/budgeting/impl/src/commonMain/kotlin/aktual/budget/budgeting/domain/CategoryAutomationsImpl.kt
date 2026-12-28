@@ -8,6 +8,7 @@ import aktual.budget.db.dao.DatabaseTables.CATEGORIES
 import aktual.budget.db.dao.DatabaseTables.NOTES
 import aktual.budget.db.dao.ScheduleDao
 import aktual.budget.model.CategoryId
+import aktual.budget.model.CleanupTemplate
 import aktual.budget.model.Template
 import aktual.budget.model.TemplateJson
 import aktual.budget.model.localChange
@@ -80,17 +81,75 @@ internal constructor(
 
     if (isFromNotes) batch.moveFromNote(source)
     batch.setCleanup(category, cleanup)
-    if (templates != source.goal_def.orEmpty()) {
-      batch.change(
-        localChange(CATEGORIES, category.value, "goal_def", templates.toJson()),
-        previous = source.goal_def.orEmpty().toJson().messageValue(),
-      )
-    }
+    batch.setTemplates(source, templates)
     batch.setGoal(data, category, templates)
 
     val token = batch.send(budgetSync)
     if (isFromNotes) cleanupGroupsDao.tombstoneOrphans()
     return token
+  }
+
+  override suspend fun toNote(
+    month: YearMonth,
+    category: CategoryId,
+    templates: List<Template>,
+    cleanup: CleanupConfig,
+  ): NoteDraft {
+    val schedules = scheduleDao.getAll().associate { it.id to it.name }
+    val written = NoteWriter(month, schedules, categoryDao.incomeNames()).write(templates)
+    val lines = written.filterNotNull().flatten() + cleanup.toCleanups().map { it.toNoteLine() }
+    return NoteDraft(
+      note = appendToNote(source(category)?.note.orEmpty(), lines),
+      skipped = written.count { it == null },
+    )
+  }
+
+  // packages/loot-core/src/server/budget/template-migration.ts unmigrateCategoryAutomations()
+  override suspend fun switchToNote(
+    month: YearMonth,
+    category: CategoryId,
+    note: String,
+  ): NoteSwitch {
+    val unreadable = unreadableLines(note)
+    if (unreadable.isNotEmpty()) return NoteSwitch.Unreadable(unreadable)
+    val source = source(category) ?: return NoteSwitch.Switched(null)
+    val data = dataLoader.load(month)
+    val batch = BudgetBatch(data.type, budgetDao)
+    if (note != source.note.orEmpty()) {
+      batch.change(
+        localChange(NOTES, category.value, "note", note),
+        previous = source.note.messageValue(),
+      )
+    }
+    batch.change(
+      localChange(CATEGORIES, category.value, "template_settings", NOTE_SETTINGS),
+      previous = source.template_settings?.toString().messageValue(),
+    )
+
+    val templates = parseTemplateNote(note).templates
+    batch.setTemplates(source, templates)
+    batch.setGoal(data, category, templates)
+    val resolver = CleanupGroupResolver(cleanupGroupsDao.getAll(), uuids)
+    batch.storeCleanup(
+      id = category,
+      stored =
+        categoryDao.cleanupSources().firstOrNull { it.id == category }?.cleanup_def.orEmpty(),
+      updated = parseCleanupNote(note).cleanups.map(resolver::template),
+      resolver = resolver,
+    )
+
+    val token = batch.send(budgetSync)
+    cleanupGroupsDao.tombstoneOrphans()
+    return NoteSwitch.Switched(token)
+  }
+
+  private fun BudgetBatch.setTemplates(source: TemplateSources, templates: List<Template>) {
+    val stored = source.goal_def.orEmpty()
+    if (templates == stored) return
+    change(
+      localChange(CATEGORIES, source.id.value, "goal_def", templates.toJson()),
+      previous = stored.toJson().messageValue(),
+    )
   }
 
   // Every category's, without storing what the notes say
@@ -114,6 +173,15 @@ internal constructor(
       } else {
         cleanup.toCleanups().map(resolver::template)
       }
+    storeCleanup(id, stored, updated, resolver)
+  }
+
+  private fun BudgetBatch.storeCleanup(
+    id: CategoryId,
+    stored: List<CleanupTemplate>,
+    updated: List<CleanupTemplate>,
+    resolver: CleanupGroupResolver,
+  ) {
     if (updated == stored) return
     changes += resolver.changes
     change(
@@ -158,5 +226,8 @@ internal constructor(
 
   private companion object {
     const val AUTOMATION_SETTINGS = """{"source":"ui"}"""
+
+    // Stops upstream turning the note back into automations
+    const val NOTE_SETTINGS = """{"source":"notes","autoMigrate":false}"""
   }
 }

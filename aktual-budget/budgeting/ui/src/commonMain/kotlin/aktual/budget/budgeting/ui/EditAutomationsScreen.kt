@@ -20,7 +20,9 @@ import aktual.budget.model.Template
 import aktual.budget.schedules.domain.Schedule
 import aktual.core.icons.Add
 import aktual.core.icons.AktualIcons
+import aktual.core.icons.DotsHorizontalTriple
 import aktual.core.icons.Refresh
+import aktual.core.icons.material.Description
 import aktual.core.icons.material.MaterialIcons
 import aktual.core.icons.material.SwapHoriz
 import aktual.core.l10n.Res
@@ -28,7 +30,10 @@ import aktual.core.l10n.Strings
 import aktual.core.l10n.automations_save_failed
 import aktual.core.nav.BackNavigator
 import aktual.core.ui.AktualButton
+import aktual.core.ui.AktualDropdownMenu
+import aktual.core.ui.AktualDropdownMenuItem
 import aktual.core.ui.AktualHelpTooltip
+import aktual.core.ui.AktualIconButton
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.typography
 import aktual.core.ui.AktualTopAppBar
@@ -142,11 +147,9 @@ internal fun EditAutomationsScreen(
     }
   }
 
-  EditAutomationsScaffold(
-    modifier = modifier,
-    state = state,
-    draftAmount = draftAmount,
-    onAction = { action ->
+  val review by viewModel.review.collectAsStateWithLifecycle()
+  val onAction =
+    OnAction<EditAutomationsAction> { action ->
       when (action) {
         NavigateBack -> back()
         Save -> viewModel.save()
@@ -155,9 +158,17 @@ internal fun EditAutomationsScreen(
         is DeleteItem -> viewModel.delete(action.id)
         is SetCleanup -> viewModel.setCleanup(action.cleanup)
         is SetDraft -> viewModel.setDraft(action.template)
+        ReviewNote -> viewModel.reviewNote()
+        CancelReview -> viewModel.cancelReview()
+        is SwitchToNotes -> viewModel.switchToNotes(action.note)
       }
-    },
-  )
+    }
+
+  review?.let { current ->
+    SwitchToNotesScaffold(current, onAction, modifier)
+    return
+  }
+  EditAutomationsScaffold(state, draftAmount, onAction, modifier)
 }
 
 @Composable
@@ -198,7 +209,8 @@ internal fun EditAutomationsScaffold(
             onDiscard = { isDiscarding = true },
           )
         },
-        title = { Title(category = loaded?.categoryName ?: (state as? Unreadable)?.categoryName) },
+        actions = { MoreMenu(loaded, onAction) },
+        title = { AutomationsTitle(Strings.automationsTitle, state.categoryName()) },
       )
     },
   ) { innerPadding ->
@@ -279,9 +291,43 @@ internal fun EditAutomationsScaffold(
   }
 }
 
+private fun EditAutomationsState.categoryName(): String? =
+  when (this) {
+    is Loaded -> categoryName
+    is Unreadable -> categoryName
+    Failed,
+    Loading -> null
+  }
+
 @Composable
-private fun Title(category: String?) = Column {
-  Text(text = Strings.automationsTitle, maxLines = 1, overflow = Ellipsis)
+private fun MoreMenu(
+  state: EditAutomationsState.Loaded?,
+  onAction: OnAction<EditAutomationsAction>,
+) {
+  if (state?.canSwitchToNotes != true) return
+  var isOpen by remember { mutableStateOf(false) }
+  Box {
+    AktualIconButton(
+      onClick = { isOpen = true },
+      imageVector = AktualIcons.DotsHorizontalTriple,
+      contentDescription = Strings.commonMenu,
+    )
+    AktualDropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+      AktualDropdownMenuItem(
+        text = Strings.notesSwitch,
+        leadingIcon = MaterialIcons.Description,
+        onClick = {
+          isOpen = false
+          onAction(ReviewNote)
+        },
+      )
+    }
+  }
+}
+
+@Composable
+internal fun AutomationsTitle(title: String, category: String?) = Column {
+  Text(text = title, maxLines = 1, overflow = Ellipsis)
   if (!category.isNullOrEmpty()) {
     Text(
       text = category,

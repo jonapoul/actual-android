@@ -189,6 +189,46 @@ internal class CategoryAutomationsTest {
   }
 
   @Test
+  fun `Switches back to notes and undoes it`() = runAutomationsTest {
+    note("Keep me")
+    val pool = PoolCleanup("Food", CleanupScope(sends = true))
+    val cleanup = CleanupConfig(pools = persistentListOf(pool))
+    automations.save(FEB, CAT1, listOf(monthly), cleanup)
+
+    val draft = automations.toNote(FEB, CAT1, listOf(monthly), cleanup)
+    val expected =
+      """
+      Keep me
+
+      #template 75
+      #cleanup Food source
+      """
+        .trimIndent()
+    assertThat(draft).isEqualTo(NoteDraft(expected, skipped = 0))
+    val broken = automations.switchToNote(FEB, CAT1, "#template fifty")
+    assertThat(broken).isEqualTo(NoteSwitch.Unreadable(listOf("#template fifty")))
+    assertThat(source()?.note).isEqualTo("Keep me")
+
+    val edited = draft.note.replace("75", "80")
+    val token = (automations.switchToNote(FEB, CAT1, edited) as Switched).token
+    assertThat(source()?.note).isEqualTo(edited)
+    assertThat(source()?.template_settings)
+      .isEqualTo(json("""{"source":"notes","autoMigrate":false}"""))
+    assertThat(month().second).isEqualTo(Goal(Amount(80.0), isLongTerm = false))
+    val loaded = automations.load(CAT1)
+    assertThat(loaded.isFromNotes).isTrue()
+    assertThat(loaded.templates).isEqualTo(listOf(monthly.copy(amount = 80.0)))
+    assertThat(loaded.cleanup).isEqualTo(cleanup)
+
+    invoke(requireNotNull(token).changes)
+    assertThat(source())
+      .isEqualTo(
+        TemplateSources(CAT1, listOf(monthly), json("""{"source":"ui"}"""), note = "Keep me"),
+      )
+    assertThat(automations.load(CAT1).cleanup).isEqualTo(cleanup)
+  }
+
+  @Test
   fun `Saving automations leaves the note and cleanups alone`() = runAutomationsTest {
     automations.save(FEB, CAT1, listOf(monthly))
     note("#template 50\n#cleanup source")

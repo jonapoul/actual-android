@@ -19,6 +19,13 @@ internal sealed interface EditAutomationsAction {
 
   data class SetCleanup(val cleanup: CleanupConfig) : EditAutomationsAction
 
+  // Shows the automations as note lines, before switching back to them
+  data object ReviewNote : EditAutomationsAction
+
+  data object CancelReview : EditAutomationsAction
+
+  data class SwitchToNotes(val note: String) : EditAutomationsAction
+
   // The automation being edited, to work out what it would budget
   data class SetDraft(val template: Template?) : EditAutomationsAction
 }

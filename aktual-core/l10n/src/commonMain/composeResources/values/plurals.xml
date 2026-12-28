@@ -52,6 +52,14 @@
     <item quantity="one">%1$d overspent category (%2$s)</item>
     <item quantity="other">%1$d overspent categories (%2$s)</item>
   </plurals>
+  <plurals name="notes_switch_unreadable">
+    <item quantity="one">Fix this line to switch:</item>
+    <item quantity="other">Fix these lines to switch:</item>
+  </plurals>
+  <plurals name="notes_switch_skipped">
+    <item quantity="one">%1$d automation can’t be written as text and will be lost.</item>
+    <item quantity="other">%1$d automations can’t be written as text and will be lost.</item>
+  </plurals>
   <plurals name="cleanup_pool_categories">
     <item quantity="one">%1$d category</item>
     <item quantity="other">%1$d categories</item>
