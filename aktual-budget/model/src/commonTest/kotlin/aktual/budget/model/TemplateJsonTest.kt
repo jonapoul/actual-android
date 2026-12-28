@@ -57,6 +57,7 @@ class TemplateJsonTest {
         Template.Percentage(7.5, previous = true, category = "all income", priority = 1),
         Template.Periodic(10.0, Period(Week, 2), day, limit, priority = 0),
         Template.By(100.0, month, annual = true, repeat = 2, priority = 0),
+        Template.By(100.0, month, priority = 0, from = month),
         Template.Spend(100.0, month, from = month, annual = false, repeat = 3, priority = 0),
         Template.Simple(limit = limit, priority = 0, description = "A note"),
         Template.Schedule("Rent", ScheduleId("id"), full = true, -5.5, Percent, priority = 0),

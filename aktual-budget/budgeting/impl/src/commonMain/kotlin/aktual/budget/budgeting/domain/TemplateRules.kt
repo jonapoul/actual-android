@@ -109,15 +109,22 @@ private fun monthsLeft(from: YearMonth, target: YearMonth, repeat: Int?): Int {
   return if (left < 0 && repeat != null) left.mod(repeat) else left
 }
 
+internal data class TargetPlan(
+  val cents: Long,
+  // What each target needs by the month of the closest one
+  val needed: List<Long>,
+)
+
 // What to budget this month towards every target, based on the closest one
-internal fun List<Template.By>.centsFor(month: YearMonth, carried: Long): Long {
+internal fun List<Template.By>.planFor(month: YearMonth, carried: Long): TargetPlan {
   val targets = map { template ->
     val repeat = repeatMonths(template.annual, template.repeat)
     Target(template.amount.toCents(), monthsLeft(month, template.month, repeat), repeat)
   }
   val shortest = targets.minOfOrNull { it.monthsLeft } ?: 0
-  val needed = targets.sumOf { it.neededWithin(shortest) }
-  return ((needed - carried).toDouble() / (shortest + 1)).roundToLong().coerceAtLeast(0)
+  val needed = targets.map { it.neededWithin(shortest) }
+  val cents = ((needed.sum() - carried).toDouble() / (shortest + 1)).roundToLong()
+  return TargetPlan(cents.coerceAtLeast(0), needed)
 }
 
 private data class Target(val cents: Long, val monthsLeft: Int, val repeat: Int?) {

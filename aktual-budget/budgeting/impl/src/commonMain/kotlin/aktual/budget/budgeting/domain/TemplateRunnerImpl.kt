@@ -6,26 +6,19 @@ import aktual.budget.db.dao.BudgetDao
 import aktual.budget.db.dao.CategoryDao
 import aktual.budget.db.dao.DatabaseTables.CATEGORIES
 import aktual.budget.db.dao.PreferencesDao
-import aktual.budget.db.dao.ScheduleDao
-import aktual.budget.model.BudgetType
 import aktual.budget.model.CategoryGroupId
 import aktual.budget.model.CategoryId
 import aktual.budget.model.SyncedPrefKey
 import aktual.budget.model.Template
 import aktual.budget.model.TemplateJson
 import aktual.budget.model.localChange
-import aktual.budget.rules.domain.TransactionRulesLoader
 import aktual.budget.utils.BudgetSync
-import aktual.core.utils.Calendar
 import aktual.di.BudgetScope
-import aktual.prefs.BudgetFormatPreferences
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.YearMonth
-import kotlinx.datetime.yearMonth
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -37,14 +30,8 @@ internal constructor(
   private val budgetDao: BudgetDao,
   private val categoryDao: CategoryDao,
   private val preferencesDao: PreferencesDao,
-  private val calculator: BudgetMonthCalculator,
-  private val calendar: Calendar,
-  private val formatPreferences: BudgetFormatPreferences,
-  private val scheduleDao: ScheduleDao,
-  private val rulesLoader: TransactionRulesLoader,
+  private val dataLoader: TemplateDataLoader,
 ) : TemplateRunner {
-  private val averages = CategoryAverages(budgetDao, calendar)
-
   override fun observeEnabled(): Flow<Boolean> =
     preferencesDao
       .observe(SyncedPrefKey.FeatureFlag.GoalTemplates)
@@ -53,7 +40,7 @@ internal constructor(
 
   // packages/loot-core/src/server/budget/app.ts checkTemplates()
   override suspend fun check(month: YearMonth): TemplateOutcome {
-    val data = data(month, type())
+    val data = dataLoader.load(month)
     val templates = categoryDao.templateSources().associate { it.id to it.templates() }
     val errors =
       data.month.categories.mapNotNull { category ->
@@ -82,9 +69,8 @@ internal constructor(
     overwrite: Boolean,
     only: Set<CategoryId>?,
   ): TemplateOutcome {
-    val type = type()
-    val data = data(month, type)
-    val batch = BudgetBatch(type, budgetDao)
+    val data = dataLoader.load(month)
+    val batch = BudgetBatch(data.type, budgetDao)
     val templates = batch.storeNoteTemplates(categoryDao.templateSources())
 
     return when (val result = computeTemplates(data, templates, overwrite, only)) {
@@ -127,59 +113,10 @@ internal constructor(
         templates.takeIf { it.isNotEmpty() }?.let { source.id to it }
       }
       .toMap()
-
-  private suspend fun data(month: YearMonth, type: BudgetType): TemplateData {
-    val start = minOf(calculator.observeBounds().first().start, month)
-    val months = calculator.observeRange(start..month).first()
-    return BudgetTemplateData(
-      months = months,
-      type = type,
-      currentMonth = calendar.today().yearMonth,
-      hideFraction = formatPreferences.hideFraction.get(),
-      averages = averages,
-      schedules =
-        BudgetScheduleData(
-          schedules = scheduleDao.getAll().mapNotNull { it.toTemplateSchedule() },
-          today = calendar.today(),
-          scheduleDao = scheduleDao,
-          rulesLoader = rulesLoader,
-        ),
-    )
-  }
-
-  private suspend fun type(): BudgetType =
-    BudgetType.from(preferencesDao[SyncedPrefKey.Global.BudgetType]) ?: Envelope
-
-  private class BudgetTemplateData(
-    private val months: List<BudgetMonth>,
-    private val type: BudgetType,
-    override val currentMonth: YearMonth,
-    override val hideFraction: Boolean,
-    private val averages: CategoryAverages,
-    override val schedules: ScheduleData,
-  ) : TemplateData {
-    override val month: BudgetMonth = months.last()
-
-    // Every category's spending, fetched once per window length rather than once per category
-    private val spentByWindow = mutableMapOf<Int, Map<MonthCategory, Long>>()
-
-    override suspend fun month(month: YearMonth): BudgetMonth? = months.firstOrNull {
-      it.month == month
-    }
-
-    override suspend fun monthlyAverage(category: CategoryId, months: Int): Double {
-      val window = averages.window(month.month, months)
-      val spent = spentByWindow.getOrPut(months) { averages.spentIn(window) }
-      return averages.monthly(type, window, spent, category).toDouble()
-    }
-
-    override suspend fun weeklyAverage(category: CategoryId, weeks: Int): Double =
-      averages.weekly(month.month, weeks, category)
-  }
 }
 
 // Automations keep their stored templates, others are read from the note. An empty list is none
-private fun TemplateSources.templates(): List<Template> =
+internal fun TemplateSources.templates(): List<Template> =
   if (template_settings.isAutomation) {
     goal_def.orEmpty()
   } else {
