@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +58,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -161,8 +161,7 @@ internal fun AccountBalanceChart(
 private fun RangeButton(range: BalanceChartRange, onSelect: (BalanceChartRange) -> Unit) = Box {
   var isOpen by remember { mutableStateOf(false) }
   Row(
-    modifier =
-      Modifier.fillMaxHeight().clickable(role = Role.DropdownList, onClick = { isOpen = true }),
+    modifier = Modifier.fillMaxHeight().clickable(role = DropdownList, onClick = { isOpen = true }),
     verticalAlignment = CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
@@ -237,6 +236,7 @@ private fun ChangeText(change: Amount) {
 
 // By direction rather than sign, so paying off a debt is good
 @Composable
+@ReadOnlyComposable
 private fun Amount.changeColor(): Color =
   when {
     this > Zero -> colors.numberPositive
@@ -386,6 +386,7 @@ private fun PreviewBalanceChart(
     AccountBalanceChart(chart = this, balance = PREVIEW_BALANCE, onSelectRange = {})
   }
 
+@Suppress("MagicNumber")
 private class BalanceChartProvider :
   ColorParamsProvider<BalanceChartState>(
     "Loading" to BalanceChartState(Year, history = null),

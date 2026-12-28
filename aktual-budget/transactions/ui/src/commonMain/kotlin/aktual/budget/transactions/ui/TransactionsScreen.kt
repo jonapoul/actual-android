@@ -551,13 +551,7 @@ internal fun TransactionsScaffold(
 
   if (showViewOptions) {
     ViewOptionsSheet(
-      options =
-        ViewOptions(
-          density = density,
-          alternateRowColours = alternateRowColours,
-          expandSplits = expandSplits,
-          account = accountOptions,
-        ),
+      options = ViewOptions(density, alternateRowColours, expandSplits, accountOptions),
       onAction = onAction,
       onDismiss = { showViewOptions = false },
     )
@@ -573,7 +567,7 @@ private fun ListBalance(
   chart: BalanceChartState?,
   listState: LazyListState,
   onAction: OnAction<Action>,
-) {
+) = Column {
   val dimens = LocalLedgerDimens.current
   val showStrip = dimens.density != Dense || !dimens.isDateOrder || clearedBalances != null
   if (showStrip) {
