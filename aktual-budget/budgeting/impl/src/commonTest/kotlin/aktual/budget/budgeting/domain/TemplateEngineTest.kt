@@ -56,7 +56,14 @@ internal class TemplateEngineTest {
       )
 
     assertThat(result)
-      .isComputed(TemplateBudget(food.id, Amount(150.0), Goal(Amount(300.0), isLongTerm = false)))
+      .isComputed(
+        TemplateBudget(
+          category = food.id,
+          budgeted = Amount(150.0),
+          goal = Goal(Amount(300.0), isLongTerm = false),
+          perTemplate = listOf(Amount(100.0), Amount(50.0), Zero),
+        ),
+      )
   }
 
   @Test
@@ -228,7 +235,14 @@ internal class TemplateEngineTest {
     val result =
       compute(data(toBudget = 0.0, budgeted), food to listOf(Template.LongTermGoal(1_000.0)))
     assertThat(result)
-      .isComputed(TemplateBudget(food.id, Amount(100.0), Goal(Amount(1_000.0), isLongTerm = true)))
+      .isComputed(
+        TemplateBudget(
+          category = food.id,
+          budgeted = Amount(100.0),
+          goal = Goal(Amount(1_000.0), isLongTerm = true),
+          perTemplate = listOf(Zero),
+        ),
+      )
   }
 
   @Test
@@ -376,7 +390,14 @@ internal class TemplateEngineTest {
     val past = Template.By(1_200.0, december, priority = 1)
     val result = compute(data(1_000.0, food), food to listOf(past, Template.LongTermGoal(500.0)))
     assertThat(result)
-      .isComputed(TemplateBudget(food.id, Zero, Goal(Amount(500.0), isLongTerm = true)))
+      .isComputed(
+        TemplateBudget(
+          category = food.id,
+          budgeted = Zero,
+          goal = Goal(Amount(500.0), isLongTerm = true),
+          perTemplate = listOf(Zero, Zero),
+        ),
+      )
   }
 
   @Test
@@ -433,7 +454,8 @@ internal class TemplateEngineTest {
 
     val result = compute(data(1_000.0, food, schedules = schedules), food to templates)
 
-    val expected = forecastSchedules(templates, january, 0, food, isTracking = false, schedules)
+    val expected =
+      forecastSchedules(templates, january, 0, food, isTracking = false, schedules).cents
     assertThat(expected).isGreaterThan(0)
     assertThat(result).budgets("Food" to expected / 100.0)
   }
@@ -458,6 +480,61 @@ internal class TemplateEngineTest {
 
     assertThat(compute(data(1_000.0, food, schedules = schedules), food to templates))
       .isEqualTo(Failed(mapOf(food.id to TemplateError.DifferentPriorities(lowest = 1))))
+  }
+
+  @Test
+  fun `Previews ask for everything even without the funds`() = runTest {
+    val templates = listOf(simple(1_800.0), simple(3_200.0), Template.Remainder(1.0))
+
+    assertThat(previewTemplates(data(toBudget = 50.0, food), food.id, templates))
+      .isEqualTo(
+        TemplatePreview.Computed(
+          budgeted = Amount(5_000.0),
+          perTemplate = listOf(Amount(1_800.0), Amount(3_200.0), Zero),
+          goal = Goal(Amount(5_000.0), isLongTerm = false),
+        ),
+      )
+  }
+
+  @Test
+  fun `Previews share a capped amount between its templates`() = runTest {
+    val templates = listOf(simple(100.0), simple(50.0), Template.Cap(120.0, period = Monthly))
+    assertThat(previewTemplates(data(1_000.0, food), food.id, templates))
+      .perTemplate(80.0, 40.0, 0.0)
+  }
+
+  // The closest target needs $50 a month, and the other $1200 / 13
+  @Test
+  fun `Previews share targets by what each needs a month`() = runTest {
+    val templates =
+      listOf(
+        Template.By(1_200.0, YearMonth(2025, 1), priority = 1),
+        Template.By(100.0, YearMonth(2024, 2), priority = 1),
+      )
+    assertThat(previewTemplates(data(1_000.0, food), food.id, templates)).perTemplate(92.31, 50.0)
+  }
+
+  @Test
+  fun `Previews share remainders by weight`() = runTest {
+    val templates = listOf(Template.Remainder(3.0), Template.Remainder(1.0))
+    assertThat(previewTemplates(data(100.0, food), food.id, templates)).perTemplate(75.0, 25.0)
+  }
+
+  @Test
+  fun `Previews count hidden categories but not past targets or missing categories`() = runTest {
+    val data = data(100.0, food.copy(isHidden = true))
+    val past = Template.By(10.0, december, priority = 1)
+
+    assertThat(previewTemplates(data, food.id, listOf(simple(10.0), past))).perTemplate(10.0, 0.0)
+    assertThat(previewTemplates(data, food.id, listOf(past))).perTemplate(0.0)
+    assertThat(previewTemplates(data, rent.id, listOf(simple(10.0)))).perTemplate(0.0)
+  }
+
+  @Test
+  fun `Previews explain what's wrong`() = runTest {
+    val goal = Template.LongTermGoal(10.0)
+    assertThat(previewTemplates(data(100.0, food), food.id, listOf(goal, goal)))
+      .isEqualTo(TemplatePreview.Failed(MultipleGoals))
   }
 
   // $100 due each March and $600 each December
@@ -490,6 +567,11 @@ internal class TemplateEngineTest {
       .prop(Computed::budgets)
       .transform { budgets -> budgets.map { it.category to it.budgeted } }
       .isEqualTo(expected.map { [name, amount] -> CategoryId(name) to Amount(amount) })
+
+  private fun Assert<TemplatePreview>.perTemplate(vararg expected: Double) =
+    isInstanceOf<TemplatePreview.Computed>()
+      .prop(TemplatePreview.Computed::perTemplate)
+      .isEqualTo(expected.map(::Amount))
 
   private suspend fun compute(
     data: TemplateData,
@@ -579,6 +661,8 @@ internal class TemplateEngineTest {
     override val currentMonth: YearMonth,
     override val schedules: ScheduleData,
   ) : TemplateData {
+    override val type: BudgetType = if (month is Envelope) Envelope else Tracking
+
     override suspend fun month(month: YearMonth): BudgetMonth? =
       (history + this.month).firstOrNull { it.month == month }
 

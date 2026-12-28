@@ -219,14 +219,19 @@ internal class TemplateRunnerTest {
         budgetDao = budgetDao,
         categoryDao = categoryDao,
         preferencesDao = preferences,
-        calculator = calculator,
-        calendar = calendar,
-        formatPreferences = FakeBudgetFormatPreferences(),
-        scheduleDao = ScheduleDao(database),
-        rulesLoader =
-          TransactionRulesLoaderImpl(RulesDao(database), RuleContextDao(database)) {
-            "id"
-          },
+        dataLoader =
+          TemplateDataLoader(
+            budgetDao = budgetDao,
+            preferencesDao = preferences,
+            calculator = calculator,
+            calendar = calendar,
+            formatPreferences = FakeBudgetFormatPreferences(),
+            scheduleDao = ScheduleDao(database),
+            rulesLoader =
+              TransactionRulesLoaderImpl(RulesDao(database), RuleContextDao(database)) {
+                "id"
+              },
+          ),
       )
 
     override suspend fun invoke(changes: List<LocalChange>) {

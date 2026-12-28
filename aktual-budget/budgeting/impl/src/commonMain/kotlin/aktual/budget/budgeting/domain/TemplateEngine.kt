@@ -7,7 +7,13 @@ import aktual.budget.model.Template
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.minus
 
-internal data class TemplateBudget(val category: CategoryId, val budgeted: Amount, val goal: Goal?)
+internal data class TemplateBudget(
+  val category: CategoryId,
+  val budgeted: Amount,
+  val goal: Goal?,
+  // How much of it came from each of the category's templates
+  val perTemplate: List<Amount>,
+)
 
 internal sealed interface TemplateResult {
   data class Failed(val errors: Map<CategoryId, TemplateError>) : TemplateResult
@@ -22,12 +28,14 @@ internal sealed interface TemplateResult {
 }
 
 // packages/loot-core/src/server/budget/goal-template.ts computeTemplates(). Only fills in
-// categories with nothing budgeted, unless overwriting. Hidden ones only run when named in [only]
+// categories with nothing budgeted, unless overwriting. Hidden ones only run when named in [only].
+// Unless [isClamped], priorities can go over the available funds
 internal suspend fun computeTemplates(
   data: TemplateData,
   templates: Map<CategoryId, List<Template>>,
   overwrite: Boolean,
   only: Set<CategoryId>? = null,
+  isClamped: Boolean = true,
 ): TemplateResult {
   val categories = data.month.templateCategories(only)
   val selected = categories.filter { it.id in templates && (overwrite || it.budgeted == Zero) }
@@ -45,7 +53,7 @@ internal suspend fun computeTemplates(
     selected
       .map { CategoryTemplates(templates.getValue(it.id), it, data, previous.carriedInto(it)) }
       .partition { it.isExpired }
-  active.run(data.month.available)
+  active.run(data.month.available, isClamped)
 
   val orphans = categories.filter { it.id !in templates } + expired.map { it.category }
   return TemplateResult.Computed(
@@ -53,6 +61,36 @@ internal suspend fun computeTemplates(
     clearedGoals = orphans.filter { it.goal != null }.map { it.id },
     expired = (expired + active).expiredTargets(data.currentMonth),
   )
+}
+
+/**
+ * dryRunCategoryTemplate(): what one category's templates ask for, whether or not there's enough to
+ * budget. Otherwise months with nothing left in To Budget would show 0.
+ */
+internal suspend fun previewTemplates(
+  data: TemplateData,
+  category: CategoryId,
+  templates: List<Template>,
+): TemplatePreview {
+  val result =
+    computeTemplates(
+      data = data,
+      templates = mapOf(category to templates),
+      overwrite = true,
+      only = setOf(category),
+      isClamped = false,
+    )
+  return when (result) {
+    is Failed -> TemplatePreview.Failed(result.errors.getValue(category))
+    is Computed -> {
+      val budget = result.budgets.singleOrNull()
+      TemplatePreview.Computed(
+        budgeted = budget?.budgeted ?: Zero,
+        perTemplate = budget?.perTemplate ?: templates.map { Zero },
+        goal = budget?.goal,
+      )
+    }
+  }
 }
 
 // Income only takes templates in tracking budgets
@@ -80,14 +118,16 @@ private fun BudgetMonth?.carriedInto(category: CategoryMonth): Long {
   }
 }
 
-private suspend fun List<CategoryTemplates>.run(toBudget: Long) {
+private suspend fun List<CategoryTemplates>.run(toBudget: Long, isClamped: Boolean) {
   // What these categories already have is budgeted again
   var available =
     toBudget + sumOf { it.limitExcess + if (it.isGoalOnly) 0L else it.category.budgeted.toLong() }
 
   for (priority in flatMapTo(mutableSetOf()) { it.priorities }.sorted()) {
     val availableAtStart = available
-    for (category in this) available -= category.fund(priority, available, availableAtStart)
+    for (category in this) {
+      available -= category.fund(priority, available, availableAtStart, isClamped)
+    }
   }
 
   fundRemainders(available)

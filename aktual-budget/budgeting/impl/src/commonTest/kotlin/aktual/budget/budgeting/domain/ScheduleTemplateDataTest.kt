@@ -375,7 +375,7 @@ internal class ScheduleTemplateDataTest {
     ): Long {
       val schedules = scheduleDao.getAll().mapNotNull { it.toTemplateSchedule() }
       val data = BudgetScheduleData(schedules, today, scheduleDao, rules)
-      return forecastSchedules(templates.toList(), month, balance, CATEGORY, false, data)
+      return forecastSchedules(templates.toList(), month, balance, CATEGORY, false, data).cents
     }
 
     suspend fun run(sql: String) {

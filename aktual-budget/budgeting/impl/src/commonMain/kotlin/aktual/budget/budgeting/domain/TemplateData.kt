@@ -1,10 +1,12 @@
 package aktual.budget.budgeting.domain
 
+import aktual.budget.model.BudgetType
 import aktual.budget.model.CategoryId
 import kotlinx.datetime.YearMonth
 
 // What templates read from the budget to work out one month
 internal interface TemplateData {
+  val type: BudgetType
   val month: BudgetMonth
   val currentMonth: YearMonth
   val hideFraction: Boolean

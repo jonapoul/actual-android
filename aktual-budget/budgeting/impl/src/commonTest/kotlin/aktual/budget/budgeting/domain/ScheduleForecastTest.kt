@@ -465,7 +465,7 @@ class ScheduleForecastTest {
     val outflow = LongArray(60)
     outflow[30] = 60_000
 
-    val contribution = solveForecast(0, outflow, 0)
+    val contribution = solveForecast(0, outflow, 0).contribution
 
     assertThat(contribution * 31).isGreaterThanOrEqualTo(60_000)
     assertThat((contribution - 1) * 31).isLessThan(60_000)
@@ -477,7 +477,7 @@ class ScheduleForecastTest {
     outflow[0] = 100
     outflow[59] = 8_940 - 100
 
-    val contribution = solveForecast(0, outflow, 0)
+    val contribution = solveForecast(0, outflow, 0).contribution
 
     assertThat(contribution).isEqualTo(149)
     assertThat(outflow.lowestBalance(start = 0, contribution)).isGreaterThanOrEqualTo(0)
@@ -485,18 +485,18 @@ class ScheduleForecastTest {
 
   @Test
   fun `Budgets the steady rate once a category holds exactly what its bills need`() {
-    assertThat(solveForecast(75_000, yearlyBills(0), 15_000)).isEqualTo(15_000)
+    assertThat(solveForecast(75_000, yearlyBills(0), 15_000).contribution).isEqualTo(15_000)
   }
 
   @Test
   fun `Solver budgets nothing while the category holds more than its bills need`() {
-    assertThat(solveForecast(500_000, yearlyBills(0), 15_000)).isEqualTo(0)
-    assertThat(solveForecast(10_000_000, yearlyBills(0), 15_000)).isEqualTo(0)
+    assertThat(solveForecast(500_000, yearlyBills(0), 15_000).contribution).isEqualTo(0)
+    assertThat(solveForecast(10_000_000, yearlyBills(0), 15_000).contribution).isEqualTo(0)
   }
 
   @Test
   fun `Covers only what a small surplus doesn't`() {
-    assertThat(solveForecast(80_000, yearlyBills(0), 15_000)).isEqualTo(10_000)
+    assertThat(solveForecast(80_000, yearlyBills(0), 15_000).contribution).isEqualTo(10_000)
   }
 
   @Test
@@ -505,7 +505,7 @@ class ScheduleForecastTest {
     val contributions = mutableListOf<Long>()
     for (month in 0 until 72) {
       val outflow = yearlyBills(month)
-      val contribution = solveForecast(balance, outflow, 15_000)
+      val contribution = solveForecast(balance, outflow, 15_000).contribution
       contributions += contribution
       balance += contribution - outflow[0]
       assertThat(balance).isGreaterThanOrEqualTo(0)
@@ -519,7 +519,7 @@ class ScheduleForecastTest {
 
   @Test
   fun `Catches up faster than the steady rate when the category is short`() {
-    assertThat(solveForecast(0, yearlyBills(0), 15_000)).isEqualTo(40_000)
+    assertThat(solveForecast(0, yearlyBills(0), 15_000).contribution).isEqualTo(40_000)
   }
 
   @Test
@@ -528,12 +528,40 @@ class ScheduleForecastTest {
     val contributions = mutableListOf<Long>()
     for (month in 0 until 6) {
       val outflow = LongArray(60) { if (month + it >= 2) 19_000 else 0 }
-      val contribution = solveForecast(balance, outflow, 19_000)
+      val contribution = solveForecast(balance, outflow, 19_000).contribution
       contributions += contribution
       balance += contribution - outflow[0]
       assertThat(balance).isGreaterThanOrEqualTo(0)
     }
     assertThat(contributions).isEqualTo(listOf(6_334L, 6_333L, 6_333L, 19_000L, 19_000L, 19_000L))
+  }
+
+  // The monthly bill is on pace, so the yearly ones that are behind take the catch-up
+  @Test
+  fun `Shares the catch-up between the schedules that are behind`() = runTest {
+    val data =
+      FakeScheduleData(
+        schedules =
+          mutableListOf(
+            monthly("Monthly", "2026-10-01", -100_000),
+            testSchedule("Yearly 1", "2027-02-01", -500_000, Yearly),
+            testSchedule("Yearly 2", "2027-04-01", -500_000, Yearly),
+          ),
+      )
+    val templates = data.schedules.map { Template.Schedule(it.name, priority = 0) }
+    val missing = Template.Schedule("Missing", priority = 0)
+
+    val forecast =
+      forecastSchedules(
+        templates = listOf(missing) + templates,
+        month = YearMonth(2026, 10),
+        balance = 0,
+        category = CATEGORY,
+        isTracking = false,
+        data = data,
+      )
+
+    assertThat(forecast.perSchedule).isEqualTo(listOf(0L, 100_000L, 71_429L, 71_429L))
   }
 
   private fun rent(today: String, nextDate: String) =
@@ -551,7 +579,7 @@ class ScheduleForecastTest {
     vararg templates: Template.Schedule,
     balance: Long = 0,
     isTracking: Boolean = false,
-  ): Long = forecastSchedules(templates.toList(), month, balance, CATEGORY, isTracking, this)
+  ): Long = forecastSchedules(templates.toList(), month, balance, CATEGORY, isTracking, this).cents
 
   private suspend fun FakeScheduleData.outflow(
     month: YearMonth,

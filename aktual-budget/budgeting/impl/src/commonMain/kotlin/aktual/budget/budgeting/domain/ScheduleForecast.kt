@@ -109,10 +109,15 @@ internal class ScheduleEntry(
     }
 }
 
+internal data class ScheduleForecast(
+  val cents: Long,
+  // Roughly how much of it is for each template, 0 for those without a schedule
+  val perSchedule: List<Long>,
+)
+
 /**
  * packages/loot-core/src/server/budget/schedule-template.ts runScheduleForecast(): what a
- * category's schedule templates need this month, given the [balance] it already has. Unlike
- * upstream this doesn't split the amount between the schedules, as goals are per category.
+ * category's schedule templates need this month, given the [balance] it already has.
  */
 internal suspend fun forecastSchedules(
   templates: List<Template.Schedule>,
@@ -121,7 +126,7 @@ internal suspend fun forecastSchedules(
   category: CategoryMonth,
   isTracking: Boolean,
   data: ScheduleData,
-): Long {
+): ScheduleForecast {
   val entries = scheduleEntries(templates, month, category, data)
 
   // A tracking budget doesn't carry a category's leftover into the next month, so nothing can be
@@ -132,12 +137,64 @@ internal suspend fun forecastSchedules(
     if (isTracking) emptyList() else entries.filter { !it.template.full || it.isCompleted }
 
   // Full schedules are budgeted in full only when due this month
-  val fullContribution = full.sumOf { if (it.monthsAway == 0) it.target else 0L }
-  if (smooth.isEmpty()) return fullContribution
+  val fullShares = full.associateWith { if (it.monthsAway == 0) it.target else 0L }
+  val fullContribution = fullShares.values.sum()
+  if (smooth.isEmpty()) {
+    return ScheduleForecast(fullContribution, templates.sharesFrom(entries, fullShares))
+  }
 
   val outflow = monthlyOutflow(smooth, full, month, category, data)
   val steadyRate = max(0.0, ceil(smooth.sumOf { it.monthlyRate() })).toLong()
-  return fullContribution + solveForecast(balance, outflow, steadyRate)
+  val plan = solveForecast(balance, outflow, steadyRate)
+  val shares = fullShares + plan.splitBetween(smooth, month)
+  return ScheduleForecast(
+    cents = fullContribution + plan.contribution,
+    perSchedule = templates.sharesFrom(entries, shares),
+  )
+}
+
+// Entries are in the templates' order, but skip those without a schedule
+private fun List<Template.Schedule>.sharesFrom(
+  entries: List<ScheduleEntry>,
+  shares: Map<ScheduleEntry, Long>,
+): List<Long> {
+  val remaining = entries.toMutableList()
+  return map { template ->
+    val index = remaining.indexOfFirst { it.template === template }
+    if (index < 0) 0L else shares[remaining.removeAt(index)] ?: 0L
+  }
+}
+
+/**
+ * Each schedule starts from its own monthly rate. Anything above the steady rate goes to those
+ * falling behind: what's due through the catch-up beyond what their rate would have put by.
+ * Past-due and completed schedules only share when there are no others.
+ */
+private fun ForecastPlan.splitBetween(
+  smooth: List<ScheduleEntry>,
+  month: YearMonth,
+): Map<ScheduleEntry, Long> {
+  val entries = smooth.filter { !it.isPastDue && !it.isCompleted }.ifEmpty { smooth }
+  val rates = entries.map { it.monthlyRate() }
+  val totalRate = rates.sum()
+  val catchUp = contribution - totalRate
+  val months = catchUpEnd + 1
+  val end = month.plus(months, MONTH).firstDay
+  val shortfalls =
+    entries.zip(rates) { entry, rate ->
+      val due = entry.occurrencesBetween(month.firstDay, end).size * entry.perOccurrence
+      if (catchUp > 0) max(0.0, due - rate * months) else 0.0
+    }
+  val totalShortfall = shortfalls.sum()
+  return entries.withIndex().associate { [i, entry] ->
+    val share =
+      when {
+        totalShortfall > 0 -> rates[i] + catchUp * shortfalls[i] / totalShortfall
+        totalRate == 0.0 -> contribution.toDouble() / entries.size
+        else -> rates[i] / totalRate * contribution
+      }
+    entry to share.roundToLong()
+  }
 }
 
 // createScheduleList(), skipping templates without a schedule
@@ -463,6 +520,9 @@ private fun searchStart(start: LocalDate): LocalDate =
 private fun searchEnd(end: LocalDate): LocalDate =
   end.yearMonth.plus(LINKED_PAYMENT_SEARCH_MONTHS, MONTH).firstDay
 
+// The catch-up lasts through the month at index [catchUpEnd], 0 being this one
+internal data class ForecastPlan(val contribution: Long, val catchUpEnd: Int)
+
 /**
  * solveForecast(): this month's contribution, given the starting balance, what each month of the
  * window pays out (negative where an unlinked inflow offsets it) and the steady rate. It's the
@@ -474,7 +534,7 @@ private fun searchEnd(end: LocalDate): LocalDate =
  * Catching up: a constant contribution through some month k, then the steady rate. The catch-up
  * ends in a month whose bills reach the steady rate, as that's what the money is saved for.
  */
-internal fun solveForecast(balance: Long, outflow: LongArray, steadyRate: Long): Long {
+internal fun solveForecast(balance: Long, outflow: LongArray, steadyRate: Long): ForecastPlan {
   val months = outflow.size
   val cumulative = DoubleArray(months)
   var total = 0.0
@@ -488,7 +548,9 @@ internal fun solveForecast(balance: Long, outflow: LongArray, steadyRate: Long):
 
   val surplus = balance - required
   var best = if (surplus > 0) max(0.0, steadyRate - surplus) else Double.POSITIVE_INFINITY
+  var bestEnd = 0
   var fallback = Double.POSITIVE_INFINITY
+  var fallbackEnd = 0
 
   // The balance the steady rate needs at the end of month i to cover every month after it
   val neededAfter = DoubleArray(months)
@@ -503,10 +565,18 @@ internal fun solveForecast(balance: Long, outflow: LongArray, steadyRate: Long):
     coversSoFar = max(coversSoFar, ceil((cumulative[k] - balance) / (k + 1)))
     val contribution = max(coversSoFar, ceil((cumulative[k] + neededAfter[k] - balance) / (k + 1)))
     if (outflow[k] >= steadyRate) {
-      if (contribution < best) best = contribution
+      if (contribution < best) {
+        best = contribution
+        bestEnd = k
+      }
     } else if (contribution < fallback) {
       fallback = contribution
+      fallbackEnd = k
     }
   }
-  return (if (best < Double.POSITIVE_INFINITY) best else fallback).toLong()
+  return if (best < Double.POSITIVE_INFINITY) {
+    ForecastPlan(best.toLong(), bestEnd)
+  } else {
+    ForecastPlan(fallback.toLong(), fallbackEnd)
+  }
 }

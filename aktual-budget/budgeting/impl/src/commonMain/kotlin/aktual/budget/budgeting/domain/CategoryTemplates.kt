@@ -27,8 +27,8 @@ internal class CategoryTemplates(
 
   val expired: List<Template> = templates.filter { it.isExpired(month) }
   private val active = templates.filterNot { it.isExpired(month) }
-  private val prioritised = active.filterIsInstance<Template.Prioritised>()
-  private val remainders = active.filterIsInstance<Template.Remainder>()
+  private val prioritised = templates.activeIndices<Template.Prioritised>()
+  private val remainders = templates.activeIndices<Template.Remainder>()
   private val goal = active.firstNotNullOfOrNull { it as? LongTermGoal }
 
   private val limit = active.firstNotNullOfOrNull { it.limit() }
@@ -40,11 +40,14 @@ internal class CategoryTemplates(
 
   private var budgeted = -limitExcess
 
+  // How much of the budget each template accounts for, in the order they were given. Never negative
+  private val shares = LongArray(templates.size)
+
   // What the templates asked for, which may be more than was available
   private var requested: Long? = if (isLimitMet) -limitExcess else null
 
-  val priorities: Set<Int> = prioritised.mapTo(mutableSetOf()) { it.priority }
-  val remainderWeight: Double = remainders.sumOf { it.weight }
+  val priorities: Set<Int> = prioritised.mapTo(mutableSetOf()) { it.value.priority }
+  val remainderWeight: Double = remainders.sumOf { it.value.weight }
 
   val hasRemainder: Boolean
     get() = remainderWeight > 0 && !isLimitMet
@@ -52,21 +55,27 @@ internal class CategoryTemplates(
   val isExpired: Boolean = expired.isNotEmpty() && active.isEmpty()
   val isGoalOnly: Boolean = prioritised.isEmpty() && remainders.isEmpty() && goal != null
 
-  // Returns how much this takes from the available funds
-  suspend fun fund(priority: Int, available: Long, availableAtStart: Long): Long {
+  // Returns how much this takes from the available funds. [isClamped] stops it going over them
+  suspend fun fund(
+    priority: Int,
+    available: Long,
+    availableAtStart: Long,
+    isClamped: Boolean = true,
+  ): Long {
     if (priority !in priorities || isLimitMet) return 0
-    val templates = prioritised.filter { it.priority == priority }
-    val wanted = wanted(templates, availableAtStart)
+    val templates = prioritised.filter { it.value.priority == priority }
+    val wanted = wanted(templates.map { it.value }, availableAtStart)
 
-    val capped = applyLimit(wanted)
+    val capped = applyLimit(wanted.total)
     val rounded = applyFraction(capped)
     requested = (requested ?: 0L) + rounded
 
     // Priority 0 and income can go over what's available. Rounding isn't counted here, as upstream
     val left = available - capped
-    val isShort = priority > 0 && left < 0 && !category.isIncome
+    val isShort = isClamped && priority > 0 && left < 0 && !category.isIncome
     val funded = if (isShort) maxOf(rounded + left, 0L) else rounded
     budgeted += funded
+    share(funded, templates, weights = wanted.perTemplate.map { it.toDouble() })
     return if (category.isIncome) -funded else funded
   }
 
@@ -77,6 +86,7 @@ internal class CategoryTemplates(
     val smallest = if (data.hideFraction) CENTS else 1
     val funded = applyLimit(if (available - share <= smallest) available else share)
     budgeted += funded
+    share(funded, remainders, weights = remainders.map { it.value.weight })
     return funded
   }
 
@@ -90,33 +100,76 @@ internal class CategoryTemplates(
         } else {
           Goal(Amount(goal.amount), isLongTerm = true)
         },
+      perTemplate = shares.map(::Amount),
     )
+
+  private fun share(cents: Long, templates: List<IndexedValue<Template>>, weights: List<Double>) {
+    for ([template, share] in templates.zip(cents.splitBy(weights))) shares[template.index] += share
+  }
+
+  private inline fun <reified T : Template> List<Template>.activeIndices(): List<IndexedValue<T>> =
+    mapIndexedNotNull { index, template ->
+      (template as? T)?.takeUnless { it.isExpired(month) }?.let { IndexedValue(index, it) }
+    }
 
   // Targets and schedules are each worked out together, at the first of them. Schedules count what
   // the templates before them in this priority asked for as already in the category
-  private suspend fun wanted(templates: List<Template.Prioritised>, availableAtStart: Long): Long {
-    val firstTarget = templates.firstOrNull { it is By }
-    val firstSchedule = templates.firstOrNull { it is Schedule }
-    var wanted = 0L
-    for (template in templates) {
-      wanted +=
-        when {
-          template === firstTarget ->
-            templates.filterIsInstance<Template.By>().centsFor(month, carried)
-          template === firstSchedule ->
-            forecastSchedules(
-              templates = templates.filterIsInstance<Template.Schedule>(),
-              month = month,
-              balance = carried + wanted,
-              category = category,
-              isTracking = data.month is Tracking,
-              data = data.schedules,
-            )
-          else -> cents(template, availableAtStart)
+  private suspend fun wanted(
+    templates: List<Template.Prioritised>,
+    availableAtStart: Long,
+  ): Wanted {
+    var total = 0L
+    var targets: Iterator<Long>? = null
+    var schedules: Iterator<Long>? = null
+    val perTemplate = templates.map { template ->
+      when (template) {
+        is By -> {
+          val shares =
+            targets
+              ?: templates.filterIsInstance<Template.By>().planFor(month, carried).let { plan ->
+                total += plan.cents
+                plan.cents.splitBy(plan.needed.map { it.toDouble() }).iterator()
+              }
+          targets = shares
+          shares.next()
         }
+
+        is Schedule -> {
+          val shares =
+            schedules
+              ?: forecast(templates, balance = carried + total).let { forecast ->
+                total += forecast.cents
+                forecast.cents.splitBy(forecast.perSchedule.map { it.toDouble() }).iterator()
+              }
+          schedules = shares
+          shares.next()
+        }
+
+        is Average,
+        is Copy,
+        is Percentage,
+        is Periodic,
+        is Refill,
+        is Simple,
+        is Spend,
+        is WeeklyAverage -> cents(template, availableAtStart).also { total += it }
+      }
     }
-    return wanted
+    return Wanted(total, perTemplate)
   }
+
+  private suspend fun forecast(
+    templates: List<Template.Prioritised>,
+    balance: Long,
+  ): ScheduleForecast =
+    forecastSchedules(
+      templates = templates.filterIsInstance<Template.Schedule>(),
+      month = month,
+      balance = balance,
+      category = category,
+      isTracking = data.month is Tracking,
+      data = data.schedules,
+    )
 
   private fun applyLimit(cents: Long): Long {
     if (limit == null || cents + budgeted + carried < limitCents) return cents
@@ -172,4 +225,19 @@ internal class CategoryTemplates(
 
   private suspend fun history(month: YearMonth): CategoryMonth? =
     data.month(month)?.categories?.firstOrNull { it.id == category.id }
+
+  private data class Wanted(val total: Long, val perTemplate: List<Long>)
+}
+
+// Shares this out by weight, or equally if no weights count. The last one takes what rounding
+// leaves
+internal fun Long.splitBy(weights: List<Double>): List<Long> {
+  val positive = weights.map { it.coerceAtLeast(0.0) }
+  val total = positive.sum()
+  var left = coerceAtLeast(0)
+  return positive.mapIndexed { index, weight ->
+    val exact = if (total > 0) this * weight / total else toDouble() / positive.size
+    val share = if (index == positive.lastIndex) left else exact.roundToLong()
+    share.coerceIn(0, left).also { left -= it }
+  }
 }

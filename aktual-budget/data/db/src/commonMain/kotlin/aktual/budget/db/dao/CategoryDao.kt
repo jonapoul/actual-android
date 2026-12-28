@@ -76,4 +76,8 @@ class CategoryDao(database: BudgetDatabase) {
   suspend fun nameMap(): Map<CategoryId, String?> = queries.withResult {
     getAllNames().awaitAsList().associate { it.id to it.name }
   }
+
+  suspend fun incomeNames(): Map<CategoryId, String?> = queries.withResult {
+    getIncomeNames().awaitAsList().associate { it.id to it.name }
+  }
 }

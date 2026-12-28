@@ -1,0 +1,38 @@
+package aktual.budget.budgeting.domain
+
+import aktual.budget.model.Amount
+import aktual.budget.model.CategoryId
+import aktual.budget.model.Goal
+import aktual.budget.model.Template
+import kotlin.jvm.JvmInline
+import kotlinx.datetime.YearMonth
+
+// One category's goal templates, in the forms that the automations editor works with
+interface CategoryAutomations {
+  suspend fun load(category: CategoryId): LoadedAutomations
+
+  // What the templates would budget with unlimited funds, without changing anything
+  suspend fun preview(
+    month: YearMonth,
+    category: CategoryId,
+    templates: List<Template>,
+  ): TemplatePreview
+}
+
+data class LoadedAutomations(
+  // Limits and monthly amounts are split into their own templates, and schedules and income
+  // categories are named by ID where there's exactly one match
+  val templates: List<Template>,
+  // Still read from the category's note, rather than stored as automations
+  val isFromNotes: Boolean,
+  // Lines in the note that can't be moved to automations
+  val unreadableLines: List<String>,
+)
+
+sealed interface TemplatePreview {
+  @JvmInline value class Failed(val error: TemplateError) : TemplatePreview
+
+  // [perTemplate] is in the templates' order. The goal is null if they don't set one
+  data class Computed(val budgeted: Amount, val perTemplate: List<Amount>, val goal: Goal?) :
+    TemplatePreview
+}

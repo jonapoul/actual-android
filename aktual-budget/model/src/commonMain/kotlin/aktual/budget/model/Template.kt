@@ -51,7 +51,8 @@ sealed interface Template {
     @SerialName("description") val description: String? = null,
   ) : Prioritised
 
-  // Repeats every [repeat] months, or years if [annual]. Only happens once if neither is set
+  // Repeats every [repeat] months, or years if [annual]. Only happens once if neither is set.
+  // Upstream can store [from], but only uses it for [Spend]
   @Serializable
   @SerialName("by")
   data class By(
@@ -61,6 +62,7 @@ sealed interface Template {
     @SerialName("repeat") val repeat: Int? = null,
     @SerialName("priority") override val priority: Int,
     @SerialName("description") val description: String? = null,
+    @SerialName("from") val from: YearMonth? = null,
   ) : Prioritised
 
   @Serializable
