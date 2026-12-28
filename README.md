@@ -104,7 +104,7 @@ If you try it, please say how it went on [issue 167](https://github.com/jonapoul
 </table>
 
 ### Budgeting
-- Envelope and tracking budgets
+- Envelope and tracking budgets, and switching between them
 - Set, copy and transfer budget amounts, and hold money for next month
 - Create, rename and delete categories and category groups
 - Notes on categories and months
@@ -230,7 +230,6 @@ If you try it, please say how it went on [issue 167](https://github.com/jonapoul
 # Not yet supported
 
 - Importing from files (CSV, OFX, QIF) or other apps (YNAB, nYNAB). Importing an Actual budget export works
-- Switching a budget between envelope and tracking
 - Goal templates
 - Rule action templating and formulas
 - Stable releases. Only nightly builds are available

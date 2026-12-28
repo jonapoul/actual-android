@@ -8,7 +8,6 @@ import aktual.budget.list.vm.NewBudgetForm
 import aktual.budget.list.vm.uniqueBudgetName
 import aktual.budget.list.vm.validateBudgetName
 import aktual.budget.model.Amount
-import aktual.budget.model.BudgetType
 import aktual.budget.model.CurrencyConfig
 import aktual.budget.model.DateFormat
 import aktual.budget.model.FirstDayOfWeek
@@ -40,7 +39,6 @@ import aktual.core.ui.OnAction
 import aktual.core.ui.PageBackground
 import aktual.core.ui.PortraitPreview
 import aktual.core.ui.PreviewWithColorParams
-import aktual.core.ui.RadioOptionRow
 import aktual.core.ui.VerticalSpacer
 import aktual.core.ui.hazedTopBar
 import aktual.core.ui.hazedTopBarContent
@@ -50,6 +48,7 @@ import aktual.core.ui.limitContentWidth
 import aktual.core.ui.rememberHazedTopBarState
 import aktual.core.ui.verticalScrollWithBar
 import aktual.prefs.components.BooleanPreferenceItem
+import aktual.prefs.components.BudgetTypeGroup
 import aktual.prefs.components.ListPreferenceItem
 import aktual.prefs.components.PreferenceGroup
 import aktual.prefs.components.label
@@ -62,7 +61,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -250,35 +248,6 @@ private fun NameField(nameState: TextFieldState, error: BudgetNameError?, onDone
     )
   }
 }
-
-@Composable
-private fun BudgetTypeGroup(selected: BudgetType, onSelect: (BudgetType) -> Unit) =
-  PreferenceGroup(title = Strings.budgetCreateType) {
-    Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
-      BudgetType.entries.forEach { type ->
-        RadioOptionRow(isSelected = type == selected, onClick = { onSelect(type) }) {
-          Column(modifier = Modifier.weight(1f), verticalArrangement = spacedBy(Dimens.Small)) {
-            Text(type.title())
-            Text(text = type.hint(), style = typography.bodySmall, color = colors.textTertiary)
-          }
-        }
-      }
-    }
-  }
-
-@Composable
-private fun BudgetType.title(): String =
-  when (this) {
-    Envelope -> Strings.budgetCreateTypeEnvelope
-    Tracking -> Strings.budgetCreateTypeTracking
-  }
-
-@Composable
-private fun BudgetType.hint(): String =
-  when (this) {
-    Envelope -> Strings.budgetCreateTypeEnvelopeHint
-    Tracking -> Strings.budgetCreateTypeTrackingHint
-  }
 
 @Composable
 private fun FormattingGroup(form: NewBudgetForm, onChange: (NewBudgetForm) -> Unit) =

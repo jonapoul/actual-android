@@ -290,6 +290,26 @@ class SearchSettingsViewModelTest {
     }
   }
 
+  @Test
+  fun `Finds the budget type page from either type`() = runTest {
+    val viewModel = buildViewModel(budgetName = "My Budget")
+
+    viewModel.setQuery("tracking")
+
+    viewModel.state.test {
+      assertThat(awaitResults())
+        .containsExactly(
+          SettingsSearchResult(
+            title = "common budget type tracking",
+            kind = Preference,
+            page = BudgetType,
+            path = persistentListOf("common budget type"),
+            budgetName = "My Budget",
+          ),
+        )
+    }
+  }
+
   private suspend fun ReceiveTurbine<SearchSettingsState>.awaitResults():
     List<
       SettingsSearchResult,

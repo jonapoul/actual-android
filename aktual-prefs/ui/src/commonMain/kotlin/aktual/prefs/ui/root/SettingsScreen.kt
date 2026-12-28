@@ -1,6 +1,7 @@
 package aktual.prefs.ui.root
 
 import aktual.budget.model.Amount
+import aktual.budget.model.BudgetType
 import aktual.core.icons.AktualIcons
 import aktual.core.icons.Badge
 import aktual.core.icons.Bug
@@ -9,6 +10,7 @@ import aktual.core.icons.Pylon
 import aktual.core.icons.SearchAlternate
 import aktual.core.icons.SettingsSliderAlternate
 import aktual.core.icons.Tuning
+import aktual.core.icons.Wallet
 import aktual.core.icons.material.Apps
 import aktual.core.icons.material.CalendarViewWeek
 import aktual.core.icons.material.MaterialIcons
@@ -22,6 +24,7 @@ import aktual.core.nav.AdvancedSettingsNavigator
 import aktual.core.nav.AmountSettingsNavigator
 import aktual.core.nav.AppIconSettingsNavigator
 import aktual.core.nav.BackNavigator
+import aktual.core.nav.BudgetTypeSettingsNavigator
 import aktual.core.nav.DateSettingsNavigator
 import aktual.core.nav.DiagnosticsSettingsNavigator
 import aktual.core.nav.ExperimentalSettingsNavigator
@@ -41,6 +44,7 @@ import aktual.core.ui.PreviewWithColors
 import aktual.core.ui.formatted
 import aktual.core.ui.formattedString
 import aktual.prefs.components.PreferenceGroup
+import aktual.prefs.components.label
 import aktual.prefs.ui.SettingsListScaffold
 import aktual.prefs.vm.root.SettingsViewModel
 import aktual.prefs.vm.security.ShouldShowSecuritySettings
@@ -66,6 +70,7 @@ fun SettingsScreen(
   toAppIconSettings: AppIconSettingsNavigator,
   toAmountSettings: AmountSettingsNavigator,
   toDateSettings: DateSettingsNavigator,
+  toBudgetTypeSettings: BudgetTypeSettingsNavigator,
   toUpdateSettings: UpdateSettingsNavigator,
   toDiagnosticsSettings: DiagnosticsSettingsNavigator,
   toAdvancedSettings: AdvancedSettingsNavigator,
@@ -73,8 +78,10 @@ fun SettingsScreen(
   viewModel: SettingsViewModel = metroViewModel<SettingsViewModel>(),
 ) {
   val budgetName by viewModel.budgetName.collectAsStateWithLifecycle()
+  val budgetType by viewModel.budgetType.collectAsStateWithLifecycle()
   SettingsScaffold(
     budgetName = budgetName,
+    budgetType = budgetType,
     showUpdateSettings = viewModel.showUpdateSettings,
     onAction = { action ->
       when (action) {
@@ -89,6 +96,7 @@ fun SettingsScreen(
         NavToAppIconSettings -> toAppIconSettings()
         NavToAmountSettings -> toAmountSettings()
         NavToDateSettings -> toDateSettings()
+        NavToBudgetTypeSettings -> toBudgetTypeSettings()
         NavToUpdateSettings -> toUpdateSettings()
         NavToDiagnosticsSettings -> toDiagnosticsSettings()
         NavToAdvancedSettings -> toAdvancedSettings()
@@ -102,6 +110,7 @@ fun SettingsScreen(
 @Composable
 internal fun SettingsScaffold(
   budgetName: String?,
+  budgetType: BudgetType?,
   showUpdateSettings: Boolean,
   onAction: OnAction<SettingsAction>,
 ) {
@@ -117,7 +126,7 @@ internal fun SettingsScaffold(
       )
     },
   ) {
-    item { BudgetSettingsGroup(budgetName, onAction) }
+    item { BudgetSettingsGroup(budgetName, budgetType, onAction) }
 
     item {
       PreferenceGroup(
@@ -180,7 +189,11 @@ internal fun SettingsScaffold(
 
 // Greyed out with no budget open, since these belong to a budget
 @Composable
-private fun BudgetSettingsGroup(budgetName: String?, onAction: OnAction<SettingsAction>) {
+private fun BudgetSettingsGroup(
+  budgetName: String?,
+  budgetType: BudgetType?,
+  onAction: OnAction<SettingsAction>,
+) {
   val isBudgetOpen = budgetName != null
   PreferenceGroup(
     title =
@@ -207,6 +220,13 @@ private fun BudgetSettingsGroup(budgetName: String?, onAction: OnAction<Settings
       onClick = { onAction(NavToDateSettings) },
     )
     SubSettingsItem(
+      title = Strings.commonBudgetType,
+      subtitle = budgetType?.label(),
+      icon = AktualIcons.Wallet,
+      isEnabled = isBudgetOpen,
+      onClick = { onAction(NavToBudgetTypeSettings) },
+    )
+    SubSettingsItem(
       title = Strings.settingsAdvanced,
       icon = AktualIcons.SettingsSliderAlternate,
       isEnabled = isBudgetOpen,
@@ -230,7 +250,12 @@ private val DatesExample = LocalDate(year = 2026, month = 2, day = 3)
 @Composable
 private fun PreviewSettingsScaffold(@PreviewParameter(ColorParameters::class) colors: Colors) =
   PreviewWithColors(colors) {
-    SettingsScaffold(budgetName = "My Budget", showUpdateSettings = true, onAction = {})
+    SettingsScaffold(
+      budgetName = "My Budget",
+      budgetType = Envelope,
+      showUpdateSettings = true,
+      onAction = {},
+    )
   }
 
 @PortraitPreview
@@ -239,5 +264,10 @@ private fun PreviewSettingsScaffoldNoBudget(
   @PreviewParameter(ColorParameters::class) colors: Colors,
 ) =
   PreviewWithColors(colors) {
-    SettingsScaffold(budgetName = null, showUpdateSettings = false, onAction = {})
+    SettingsScaffold(
+      budgetName = null,
+      budgetType = null,
+      showUpdateSettings = false,
+      onAction = {},
+    )
   }

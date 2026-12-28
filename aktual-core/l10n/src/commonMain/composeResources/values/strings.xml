@@ -138,6 +138,11 @@
   <string name="common_import_budget">Import budget</string>
   <string name="common_create_budget">Create budget</string>
   <string name="common_budget_name">Budget name</string>
+  <string name="common_budget_type">Budget type</string>
+  <string name="common_budget_type_envelope">Envelope budgeting</string>
+  <string name="common_budget_type_envelope_hint">Recommended. Budget only the money you already have. Category balances carry over from month to month.</string>
+  <string name="common_budget_type_tracking">Tracking budgeting</string>
+  <string name="common_budget_type_tracking_hint">Budget against the income you expect. Category balances start again each month.</string>
   <string name="common_synced">Synced</string>
   <string name="common_summary">Summary</string>
   <string name="common_custom">Custom</string>
@@ -959,11 +964,6 @@
   <!-- budget-list -->
   <string name="budget_create_title">New budget</string>
   <string name="budget_create_default_name">My Finances</string>
-  <string name="budget_create_type">Budget type</string>
-  <string name="budget_create_type_envelope">Envelope budgeting</string>
-  <string name="budget_create_type_envelope_hint">Recommended. Budget only the money you already have. Category balances carry over from month to month.</string>
-  <string name="budget_create_type_tracking">Tracking budgeting</string>
-  <string name="budget_create_type_tracking_hint">Budget against the income you expect. Category balances start again each month.</string>
   <string name="budget_create_formatting">Formatting</string>
   <string name="budget_create_formatting_hint">Set from the region of this device. You can change these at any time in the settings.</string>
   <string name="budget_create_sync">Sync with server</string>
@@ -2605,6 +2605,11 @@
   <string name="settings_sample_payee_supermarket">Supermarket</string>
   <string name="settings_sample_category_food">Food</string>
   <string name="settings_sample_category_household">Household</string>
+  <string name="settings_budget_type_desc">How %1$s plans your money.</string>
+  <string name="settings_budget_type_note">Each type keeps its own budgeted amounts. Switching doesn’t delete any, and you can switch back at any time. This changes the budget on all your devices.</string>
+  <string name="settings_budget_type_switch_envelope">Switch to envelope budgeting?</string>
+  <string name="settings_budget_type_switch_tracking">Switch to tracking budgeting?</string>
+  <string name="settings_budget_type_switch">Switch</string>
   <string name="settings_advanced">Advanced</string>
   <string name="settings_advanced_budget_file">Budget file</string>
   <string name="settings_advanced_budget_file_desc">Actual uses these IDs to identify your budget. Tap one to copy it.</string>

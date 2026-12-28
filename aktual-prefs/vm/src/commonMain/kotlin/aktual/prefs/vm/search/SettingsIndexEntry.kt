@@ -2,6 +2,9 @@ package aktual.prefs.vm.search
 
 import aktual.budget.model.SyncedPrefKey.FeatureFlag
 import aktual.core.l10n.Res
+import aktual.core.l10n.common_budget_type
+import aktual.core.l10n.common_budget_type_envelope
+import aktual.core.l10n.common_budget_type_tracking
 import aktual.core.l10n.common_dates
 import aktual.core.l10n.common_transactions
 import aktual.core.l10n.settings_advanced
@@ -157,6 +160,12 @@ internal val SettingsIndex: Map<SettingsPage, SettingsIndexEntry> =
         Res.string.common_dates,
         entry(Res.string.settings_format_dates),
         entry(Res.string.settings_format_first_day),
+      ),
+    SettingsPage.BudgetType to
+      entry(
+        Res.string.common_budget_type,
+        entry(Res.string.common_budget_type_envelope),
+        entry(Res.string.common_budget_type_tracking),
       ),
     SettingsPage.Amounts to
       entry(

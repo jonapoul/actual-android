@@ -1,9 +1,11 @@
 package aktual.prefs.vm.root
 
+import aktual.budget.model.BudgetType
 import aktual.di.AppScope
 import aktual.di.ViewModelContext
 import aktual.di.newScope
 import aktual.prefs.vm.OpenBudgetName
+import aktual.prefs.vm.OpenBudgetType
 import aktual.updates.NightlyUpdates
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 class SettingsViewModel
 internal constructor(
   openBudgetName: OpenBudgetName,
+  openBudgetType: OpenBudgetType,
   nightlyUpdates: NightlyUpdates,
   viewModelContext: ViewModelContext,
 ) : ViewModel(viewModelContext.newScope()) {
@@ -27,4 +30,8 @@ internal constructor(
   // Null when no budget is open, so the budget's settings are hidden
   val budgetName: StateFlow<String?> =
     openBudgetName.observe().stateIn(viewModelScope, Eagerly, initialValue = null)
+
+  // Null when no budget is open
+  val budgetType: StateFlow<BudgetType?> =
+    openBudgetType.observe().stateIn(viewModelScope, Eagerly, initialValue = null)
 }

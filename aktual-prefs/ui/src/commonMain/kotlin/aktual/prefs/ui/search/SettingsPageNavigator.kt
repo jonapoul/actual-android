@@ -4,6 +4,7 @@ import aktual.core.nav.AdvancedSettingsNavRoute
 import aktual.core.nav.AmountSettingsNavRoute
 import aktual.core.nav.AppIconSettingsNavRoute
 import aktual.core.nav.BarSettingsNavRoute
+import aktual.core.nav.BudgetTypeSettingsNavRoute
 import aktual.core.nav.DateSettingsNavRoute
 import aktual.core.nav.DiagnosticsSettingsNavRoute
 import aktual.core.nav.DialogSettingsNavRoute
@@ -36,6 +37,7 @@ internal class SettingsPageNavigator(private val stack: NavStack<NavKey>) {
         Format -> FormatSettingsNavRoute(highlight)
         Amounts -> AmountSettingsNavRoute(highlight)
         Dates -> DateSettingsNavRoute(highlight)
+        BudgetType -> BudgetTypeSettingsNavRoute(highlight)
         Transactions -> TransactionSettingsNavRoute(highlight)
         LauncherIcon -> AppIconSettingsNavRoute(highlight)
         Updates -> UpdateSettingsNavRoute(highlight)
