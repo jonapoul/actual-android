@@ -14,6 +14,7 @@ import kotlinx.datetime.YearMonth
 internal class FakeCategoryAutomations : CategoryAutomations {
   val loaded = MutableStateFlow(LoadedAutomations(emptyList(), isFromNotes = false, emptyList()))
   val saved = mutableListOf<List<Template>>()
+  var failsToPreview = false
   var failsToSave = false
   var token: UndoToken? = UndoToken(emptyList())
 
@@ -26,6 +27,7 @@ internal class FakeCategoryAutomations : CategoryAutomations {
     category: CategoryId,
     templates: List<Template>,
   ): TemplatePreview {
+    if (failsToPreview) error("Can't preview")
     val amounts = templates.map { Amount((it as? Periodic)?.amount ?: 0.0) }
     val total = Amount(amounts.sumOf { it.toLong() })
     return TemplatePreview.Computed(total, amounts, goal = null)

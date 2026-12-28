@@ -180,7 +180,7 @@ internal fun BudgetCategoryScaffold(
         scrollBehavior = hazeState.scrollBehavior,
         navigationIcon = { NavBackIconButton(onClick = onBack) },
         title = {
-          if (state == Loading) {
+          if (state is Loading) {
             ShimmerTitle()
             return@AktualTopAppBar
           }
@@ -236,7 +236,11 @@ internal fun BudgetCategoryScaffold(
       PageBackground()
 
       when (state) {
-        Loading -> ShimmerCategory(modifier = contentModifier)
+        is Loading ->
+          ShimmerCategory(
+            modifier = contentModifier,
+            hasAutomations = state.hasAutomations,
+          )
 
         Failed ->
           FailureScreen(
@@ -247,37 +251,53 @@ internal fun BudgetCategoryScaffold(
           )
 
         is Loaded ->
-          Column(
+          CategoryContent(
             modifier = contentModifier,
-            verticalArrangement = Arrangement.spacedBy(Dimens.ListItemSpacing),
-          ) {
-            state.selectedMonth?.let { selected ->
-              MonthCard(month = selected, isIncome = state.isIncome)
-            }
-
-            state.automations?.let { summary ->
-              AutomationsCard(
-                summary = summary,
-                month = state.selected,
-                onClick = { onEditAutomations(state.selected) },
-              )
-            }
-
-            HistoryCard(state = state, onSelect = onSelect)
-
-            AktualButton(
-              kind = Primary,
-              modifier = Modifier.fillMaxWidth(),
-              text = Strings.commonViewTransactions,
-              onClick = { onViewTransactions(state.selected) },
-            )
-
-            BottomSpacing()
-          }
+            state = state,
+            onSelect = onSelect,
+            onViewTransactions = onViewTransactions,
+            onEditAutomations = onEditAutomations,
+          )
       }
     }
   }
 }
+
+@Composable
+private fun CategoryContent(
+  state: BudgetCategoryState.Loaded,
+  onSelect: (YearMonth) -> Unit,
+  onViewTransactions: (YearMonth) -> Unit,
+  onEditAutomations: (YearMonth) -> Unit,
+  modifier: Modifier = Modifier,
+) =
+  Column(
+    modifier = modifier,
+    verticalArrangement = Arrangement.spacedBy(Dimens.ListItemSpacing),
+  ) {
+    state.selectedMonth?.let { selected ->
+      MonthCard(month = selected, isIncome = state.isIncome)
+    }
+
+    state.automations?.let { summary ->
+      AutomationsCard(
+        summary = summary,
+        month = state.selected,
+        onClick = { onEditAutomations(state.selected) },
+      )
+    }
+
+    HistoryCard(state = state, onSelect = onSelect)
+
+    AktualButton(
+      kind = Primary,
+      modifier = Modifier.fillMaxWidth(),
+      text = Strings.commonViewTransactions,
+      onClick = { onViewTransactions(state.selected) },
+    )
+
+    BottomSpacing()
+  }
 
 @Composable
 private fun CategoryMenu(
@@ -371,7 +391,11 @@ private fun MonthCard(
 }
 
 @Composable
-private fun AutomationsCard(summary: AutomationsSummary, month: YearMonth, onClick: () -> Unit) =
+private fun AutomationsCard(
+  summary: AutomationsSummary,
+  month: YearMonth?,
+  onClick: (() -> Unit)?,
+) =
   CardColumn(modifier = Modifier.fillMaxWidth(), contentPadding = Zero) {
     SettingRow(onClick = onClick) {
       Icon(
@@ -381,25 +405,52 @@ private fun AutomationsCard(summary: AutomationsSummary, month: YearMonth, onCli
       )
       Column(modifier = Modifier.weight(1f)) {
         Text(text = Strings.automationsRow, style = typography.bodyLarge)
-        Text(
-          text = summary.description(month),
-          style = typography.bodyMedium,
-          color = if (summary.hasUnreadableLines) colors.warningText else colors.textTertiary,
-        )
+        AutomationsDescription(summary, month)
       }
     }
   }
 
 @Composable
-private fun AutomationsSummary.description(month: YearMonth): String {
+private fun AutomationsDescription(summary: AutomationsSummary, month: YearMonth?) =
+  when (summary) {
+    Loading ->
+      ShimmerLine(
+        style = typography.bodyMedium,
+        modifier = Modifier.width(176.dp).shimmer(rememberShimmer(Window)),
+      )
+
+    Failed ->
+      Text(
+        text = Strings.automationsFailure,
+        style = typography.bodyMedium,
+        color = colors.errorText,
+      )
+
+    is Ready ->
+      Text(
+        text = summary.description(month),
+        style = typography.bodyMedium,
+        color = if (summary.hasUnreadableLines) colors.warningText else colors.textTertiary,
+      )
+  }
+
+@Composable
+private fun AutomationsSummary.Ready.description(month: YearMonth?): String {
+  val projected = projected
   val count = Plurals.automationsCount(count, count)
   return when {
     hasUnreadableLines -> Strings.automationsRowUnreadable
     this.count == 0 -> Strings.automationsRowNone
     else ->
-      projected?.let { amount ->
-        Strings.automationsRowProjected(count, amount.formattedString(), month.month.stringLong())
-      } ?: count
+      if (projected == null || month == null) {
+        count
+      } else {
+        Strings.automationsRowProjected(
+          count,
+          projected.formattedString(),
+          month.month.stringLong(),
+        )
+      }
   }
 }
 
@@ -565,7 +616,7 @@ private fun HistoryChart(
 
 // Keep in sync with MonthCard, HistoryCard and the button below them
 @Composable
-private fun ShimmerCategory(modifier: Modifier = Modifier) {
+private fun ShimmerCategory(hasAutomations: Boolean, modifier: Modifier = Modifier) {
   val shimmer = rememberShimmer(Window)
   // The labels and titles take the ambient line height, the figures only their own font's
   val ambient = LocalTextStyle.current
@@ -598,6 +649,8 @@ private fun ShimmerCategory(modifier: Modifier = Modifier) {
         }
       }
     }
+
+    if (hasAutomations) AutomationsCard(summary = Loading, month = null, onClick = null)
 
     Column(
       modifier =
@@ -677,7 +730,7 @@ internal val PREVIEW_CATEGORY =
     current = PREVIEW_MONTH,
     history = PREVIEW_HISTORY,
     automations =
-      AutomationsSummary(count = 2, projected = Amount(45_000L), hasUnreadableLines = false),
+      AutomationsSummary.Ready(count = 2, projected = Amount(45_000L), hasUnreadableLines = false),
   )
 
 private class BudgetCategoryStateProvider :
@@ -688,9 +741,13 @@ private class BudgetCategoryStateProvider :
     "Hidden" to PREVIEW_CATEGORY.copy(isHidden = true),
     "No automations" to
       PREVIEW_CATEGORY.copy(
-        automations = AutomationsSummary(count = 0, projected = Zero, hasUnreadableLines = false),
+        automations =
+          AutomationsSummary.Ready(count = 0, projected = Zero, hasUnreadableLines = false),
       ),
-    "Loading" to Loading,
+    "Loading automations" to PREVIEW_CATEGORY.copy(automations = Loading),
+    "Failed automations" to PREVIEW_CATEGORY.copy(automations = Failed),
+    "Loading" to BudgetCategoryState.Loading(hasAutomations = false),
+    "Loading with automations" to BudgetCategoryState.Loading(hasAutomations = true),
     "Failed" to Failed,
   )
 

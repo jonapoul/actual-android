@@ -23,6 +23,7 @@ import assertk.assertions.extracting
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import kotlin.test.Test
@@ -144,7 +145,7 @@ class BudgetCategoryViewModelTest {
   fun `Unknown category fails`() =
     runCategoryTest(category = CategoryId("gone")) { viewModel, _ ->
       viewModel.state.test {
-        assertThat(awaitItem()).isEqualTo(Loading)
+        assertThat(awaitItem()).isEqualTo(BudgetCategoryState.Loading(hasAutomations = false))
         assertThat(awaitItem()).isEqualTo(Failed)
         cancelAndIgnoreRemainingEvents()
       }
@@ -157,12 +158,44 @@ class BudgetCategoryViewModelTest {
 
       automations.loaded.update { it.copy(templates = listOf(monthly(50.0), monthly(25.0))) }
       templates.enable()
-      assertThat(awaitLoaded().automations)
-        .isEqualTo(AutomationsSummary(count = 2, Amount(75.0), hasUnreadableLines = false))
+      assertThat(awaitLoaded().automations).isEqualTo(Loading)
+      val summary = AutomationsSummary.Ready(count = 2, Amount(75.0), hasUnreadableLines = false)
+      assertThat(awaitLoaded().automations).isEqualTo(summary)
 
       automations.loaded.update { it.copy(unreadableLines = listOf("#template oops")) }
-      assertThat(awaitLoaded().automations?.hasUnreadableLines).isEqualTo(true)
+      assertThat(awaitLoaded().automations).isEqualTo(summary.copy(hasUnreadableLines = true))
       cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun `Shows a loading card from the start`() {
+    templates.enable()
+    runCategoryTest { viewModel, _ ->
+      viewModel.state.test {
+        // Never loaded without a card, so nothing below it moves
+        assertThat(awaitItem()).isEqualTo(BudgetCategoryState.Loading(hasAutomations = false))
+        var item = awaitItem()
+        while (item !is Loaded) {
+          assertThat(item).isEqualTo(BudgetCategoryState.Loading(hasAutomations = true))
+          item = awaitItem()
+        }
+        assertThat(item.automations).isNotNull()
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+  }
+
+  @Test
+  fun `Keeps the card when automations fail to load`() {
+    templates.enable()
+    automations.failsToPreview = true
+    runCategoryTest { viewModel, _ ->
+      advanceUntilIdle()
+      viewModel.state.test {
+        assertThat(awaitLoaded().automations).isEqualTo(Failed)
+        cancelAndIgnoreRemainingEvents()
+      }
     }
   }
 
