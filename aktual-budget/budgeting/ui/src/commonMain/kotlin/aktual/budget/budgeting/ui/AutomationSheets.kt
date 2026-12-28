@@ -1,63 +1,45 @@
 package aktual.budget.budgeting.ui
 
 import aktual.budget.budgeting.vm.AutomationItem
+import aktual.budget.budgeting.vm.IncomeCategory
 import aktual.budget.model.Amount
 import aktual.budget.model.Template
-import aktual.budget.model.evaluateAmountInput
-import aktual.budget.model.toInputText
 import aktual.budget.schedules.components.ScheduleDateField
-import aktual.core.icons.AktualIcons
-import aktual.core.icons.Trash
 import aktual.core.l10n.Plurals
 import aktual.core.l10n.Strings
-import aktual.core.ui.AktualButton
 import aktual.core.ui.AktualExposedDropDownMenu
-import aktual.core.ui.AktualIconButton
 import aktual.core.ui.AktualSlidingToggleButton
-import aktual.core.ui.AktualTextField
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.typography
 import aktual.core.ui.Dimens
 import aktual.core.ui.HostedSheet
-import aktual.core.ui.LocalNumberFormatConfig
 import aktual.core.ui.SectionLabel
 import aktual.core.ui.SheetHost
 import aktual.core.ui.SheetPage
-import aktual.core.ui.formattedString
 import aktual.core.ui.stringLong
-import aktual.core.ui.switch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.datetime.DayOfWeek
@@ -73,6 +55,7 @@ internal fun AutomationSheets(
   hasCap: Boolean,
   hasGoal: Boolean,
   draftAmount: Amount?,
+  incomeCategories: ImmutableList<IncomeCategory>,
   onSheet: (AutomationSheet?) -> Unit,
   onAction: (EditAutomationsAction) -> Unit,
 ) =
@@ -81,6 +64,7 @@ internal fun AutomationSheets(
       Add ->
         HostedSheet(onDismiss = host.dismiss) {
           AddAutomationPage(
+            month = month,
             hasCap = hasCap,
             hasGoal = hasGoal,
             onAdd = { onSheet(AutomationSheet.Edit(id = null, it, fromAdd = true)) },
@@ -92,6 +76,7 @@ internal fun AutomationSheets(
           template = sheet.template,
           month = month,
           draftAmount = draftAmount,
+          incomeCategories = incomeCategories,
           onDraft = { onAction(EditAutomationsAction.SetDraft(it)) },
           onDelete = sheet.id?.let { id -> { onAction(EditAutomationsAction.DeleteItem(id)) } },
           onConfirm = { onAction(EditAutomationsAction.Put(sheet.id, it)) },
@@ -108,6 +93,7 @@ internal fun AutomationSheets(
 
 @Composable
 internal fun AddAutomationPage(
+  month: YearMonth,
   hasCap: Boolean,
   hasGoal: Boolean,
   onAdd: (Template) -> Unit,
@@ -118,6 +104,30 @@ internal fun AddAutomationPage(
         template = NewPeriodic,
         title = Strings.automationsFixed,
         message = Strings.automationsFixedMessage,
+        onAdd = onAdd,
+      )
+      TypeRow(
+        template = newBy(month),
+        title = Strings.automationsByTitle,
+        message = Strings.automationsByMessage,
+        onAdd = onAdd,
+      )
+      TypeRow(
+        template = NewPercentage,
+        title = Strings.automationsPercentageTitle,
+        message = Strings.automationsPercentageMessage,
+        onAdd = onAdd,
+      )
+      TypeRow(
+        template = NewAverage,
+        title = Strings.automationsHistory,
+        message = Strings.automationsHistoryMessage,
+        onAdd = onAdd,
+      )
+      TypeRow(
+        template = Template.Remainder(weight = 1.0),
+        title = Strings.automationsRemainder,
+        message = Strings.automationsRemainderMessage,
         onAdd = onAdd,
       )
       TypeRow(
@@ -184,6 +194,7 @@ internal fun EditAutomationPage(
   template: Template,
   month: YearMonth,
   draftAmount: Amount?,
+  incomeCategories: ImmutableList<IncomeCategory>,
   onDraft: (Template?) -> Unit,
   onDelete: (() -> Unit)?,
   onConfirm: (Template) -> Unit,
@@ -239,62 +250,62 @@ internal fun EditAutomationPage(
       }
     }
 
-    // Can't be edited yet, so these never open
-    is By,
-    is Spend,
-    is Simple,
-    is Schedule,
-    is Percentage,
+    is By ->
+      SaveByDatePage(
+        initial = SaveByDate(template),
+        month = month,
+        draftAmount = draftAmount,
+        onDraft = onDraft,
+        onDelete = onDelete,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+      )
+
+    is Spend ->
+      SaveByDatePage(
+        initial = SaveByDate(template),
+        month = month,
+        draftAmount = draftAmount,
+        onDraft = onDraft,
+        onDelete = onDelete,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+      )
+
+    is Percentage ->
+      PercentagePage(
+        template = template,
+        month = month,
+        incomeCategories = incomeCategories,
+        draftAmount = draftAmount,
+        onDraft = onDraft,
+        onDelete = onDelete,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+      )
+
     is Average,
     is WeeklyAverage,
-    is Copy,
-    is Remainder,
+    is Copy ->
+      PastSpendingPage(
+        template = template,
+        month = month,
+        draftAmount = draftAmount,
+        onDraft = onDraft,
+        onDelete = onDelete,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+      )
+
+    is Remainder -> RemainderPage(template, onDelete, onConfirm, onDismiss)
+
+    // Can't be edited yet, so these never open
+    is Simple,
+    is Schedule,
     is Invalid,
     is Unknown -> Unit
   }
 }
-
-// Can't be confirmed while the [result] is null
-@Composable
-private fun EditorPage(
-  title: String,
-  result: Template?,
-  onDelete: (() -> Unit)?,
-  onConfirm: (Template) -> Unit,
-  onDismiss: () -> Unit,
-  content: @Composable ColumnScope.() -> Unit,
-) =
-  HostedSheet(onDismiss = onDismiss) {
-    SheetPage(
-      title = title,
-      titleTrailing =
-        onDelete?.let { delete ->
-          {
-            AktualIconButton(
-              imageVector = AktualIcons.Trash,
-              contentDescription = Strings.automationsDelete,
-              onClick = { dismiss(delete) },
-            )
-          }
-        },
-      buttons = {
-        AktualButton(
-          modifier = Modifier.weight(1f),
-          text = Strings.commonCancel,
-          variant = Secondary,
-          onClick = { close() },
-        )
-        AktualButton(
-          modifier = Modifier.weight(1f),
-          kind = Primary,
-          text = Strings.commonDone,
-          isEnabled = result != null,
-          onClick = { result?.let { dismiss { onConfirm(it) } } },
-        )
-      },
-      content = content,
-    )
-  }
 
 private class FixedForm(
   private val original: Template.Periodic,
@@ -347,10 +358,6 @@ private fun ColumnScope.FixedFields(
   draftAmount: Amount?,
   onDraft: (Template?) -> Unit,
 ) {
-  val result = form.result()
-  val latestOnDraft by rememberUpdatedState(onDraft)
-  SideEffect(result) { latestOnDraft(result) }
-
   Fields {
     TextInput(
       modifier = Modifier.weight(1f),
@@ -384,13 +391,7 @@ private fun ColumnScope.FixedFields(
   PriorityField(form.priority)
   TextInput(label = Strings.automationsNote, state = form.note)
 
-  if (result != null && draftAmount != null) {
-    Text(
-      text =
-        Strings.automationsFixedPreview(draftAmount.formattedString(), month.month.stringLong()),
-      style = typography.bodyMedium,
-    )
-  }
+  DraftPreview(form.result(), month, draftAmount, onDraft)
 }
 
 private class CapForm(
@@ -472,108 +473,17 @@ private fun ColumnScope.CapFields(form: CapForm) {
       color = colors.textTertiary,
     )
   }
-  HoldRow(checked = form.hold, onCheckedChange = { form.hold = it })
+  SwitchRow(
+    title = Strings.automationsCapHold,
+    message = Strings.automationsCapHoldMessage,
+    checked = form.hold,
+    onCheckedChange = { form.hold = it },
+  )
   TextInput(label = Strings.automationsNote, state = form.note)
 }
 
 @Composable
-private fun HoldRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) =
-  Row(
-    modifier =
-      Modifier.fillMaxWidth()
-        .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
-    horizontalArrangement = Arrangement.spacedBy(Dimens.VeryLarge),
-    verticalAlignment = CenterVertically,
-  ) {
-    Column(modifier = Modifier.weight(1f)) {
-      Text(text = Strings.automationsCapHold, style = typography.bodyLarge)
-      Text(
-        text = Strings.automationsCapHoldMessage,
-        style = typography.bodyMedium,
-        color = colors.textTertiary,
-      )
-    }
-    Switch(checked = checked, onCheckedChange = null, colors = colors.switch())
-  }
-
-@Composable
-private fun PriorityField(state: TextFieldState) = Fields {
-  TextInput(
-    modifier = Modifier.width(80.dp),
-    label = Strings.automationsPriority,
-    state = state,
-    keyboardType = Number,
-    isError = state.number() == null,
-  )
-  Text(
-    modifier = Modifier.weight(1f).align(CenterVertically),
-    text = Strings.automationsPriorityNote,
-    style = typography.bodyMedium,
-    color = colors.textTertiary,
-  )
-}
-
-@Composable
-private fun Fields(content: @Composable RowScope.() -> Unit) =
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(Dimens.VeryLarge),
-    content = content,
-  )
-
-@Composable
-private fun Labelled(
-  label: String,
-  modifier: Modifier = Modifier,
-  content: @Composable () -> Unit,
-) =
-  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.Medium)) {
-    Text(text = label, style = typography.labelLarge)
-    content()
-  }
-
-@Composable
-private fun TextInput(
-  label: String,
-  state: TextFieldState,
-  modifier: Modifier = Modifier,
-  keyboardType: KeyboardType = KeyboardType.Text,
-  isError: Boolean = false,
-) =
-  Labelled(label = label, modifier = modifier) {
-    AktualTextField(
-      modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-      state = state,
-      placeholderText = null,
-      singleLine = true,
-      isError = isError,
-      keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-    )
-  }
-
-@Composable
-private fun rememberAmountState(amount: Double): TextFieldState =
-  rememberTextFieldState(Amount(amount).toInputText())
-
-// Whole currency units, as templates store them. Null unless it's more than zero
-@Composable
-@ReadOnlyComposable
-private fun TextFieldState.amount(): Double? =
-  evaluateAmountInput(text.toString(), LocalNumberFormatConfig.current.format)
-    ?.takeIf { it > Zero }
-    ?.toDouble()
-
-// A blank amount hasn't been typed yet, so it isn't marked as wrong
-@Composable
-@ReadOnlyComposable
-private fun TextFieldState.isInvalidAmount(): Boolean = text.isNotBlank() && amount() == null
-
-private fun TextFieldState.number(): Int? = text.toString().trim().toIntOrNull()?.takeIf { it >= 0 }
-
-private fun TextFieldState.note(): String? = text.toString().trim().ifEmpty { null }
-
-@Composable
-private fun Template.PeriodUnit.string(count: Int): String =
+internal fun Template.PeriodUnit.string(count: Int): String =
   when (this) {
     Day -> Plurals.automationsUnitDay(count)
     Week -> Plurals.automationsUnitWeek(count)
@@ -582,7 +492,7 @@ private fun Template.PeriodUnit.string(count: Int): String =
   }
 
 // packages/desktop-client/src/components/budget/goals/reducer.ts
-private const val DEFAULT_PRIORITY = 1
+internal const val DEFAULT_PRIORITY = 1
 
 private val NewPeriodic =
   Template.Periodic(
@@ -597,4 +507,4 @@ private val PERIOD_UNITS = Template.PeriodUnit.entries.toImmutableList()
 
 private val CAP_PERIODS = persistentListOf<Template.LimitPeriod>(Daily, Weekly, Monthly)
 
-private val WEEKDAYS = DayOfWeek.entries.toImmutableList()
+internal val WEEKDAYS = DayOfWeek.entries.toImmutableList()
