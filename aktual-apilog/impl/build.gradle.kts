@@ -46,8 +46,8 @@ kotlin {
 
   sourceSets.named("jvmSharedTest") {
     dependencies {
-      implementation(libs.sqldelight.driver.sqlite)
       implementation(project(":aktual-prefs:impl"))
+      implementation(libs.sqldelight.driver.sqlite)
     }
   }
 }
