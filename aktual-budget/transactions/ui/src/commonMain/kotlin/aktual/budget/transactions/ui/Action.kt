@@ -2,6 +2,7 @@ package aktual.budget.transactions.ui
 
 import aktual.budget.model.AccountId
 import aktual.budget.model.Amount
+import aktual.budget.model.BalanceChartRange
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionOp
 import aktual.budget.model.TagId
@@ -34,6 +35,8 @@ internal sealed interface Action {
   data class SetAlternateRowColours(val enabled: Boolean) : ViewModelAction
 
   data class SetExpandSplits(val enabled: Boolean) : ViewModelAction
+
+  @JvmInline value class SetBalanceChartRange(val range: BalanceChartRange) : ViewModelAction
 
   data class SetAccountOption(val option: AccountOption, val enabled: Boolean) : ViewModelAction
 

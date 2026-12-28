@@ -613,6 +613,14 @@ SELECT IFNULL(SUM(amount), 0) FROM (
   LIMIT -1 OFFSET :offset
 );
 
+-- What each day with transactions adds to the account's balance, oldest first
+dailyTotalsByAccount:
+SELECT vt.date, SUM(vt.amount) AS total
+  FROM v_transactions_internal_alive AS vt
+  WHERE vt.account = :account AND IFNULL(vt.is_child, 0) = 0 AND vt.date IS NOT NULL
+  GROUP BY vt.date
+  ORDER BY vt.date;
+
 balanceFromOffsetByGroup:
 SELECT IFNULL(SUM(amount), 0) FROM (
   SELECT vt.amount

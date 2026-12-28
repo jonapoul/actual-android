@@ -48,9 +48,9 @@ sealed interface SyncedPrefKey {
     UpcomingScheduledTransactionLength("upcomingScheduledTransactionLength"),
   }
 
-  sealed class PerAccount(val keyPrefix: String) : SyncedPrefKey {
+  sealed class PerAccount(val keyPrefix: String, val keySuffix: String = "") : SyncedPrefKey {
     abstract val id: AccountId
-    override val key by lazy { "$keyPrefix-$id" }
+    override val key by lazy { "$keyPrefix-$id$keySuffix" }
 
     /** [Boolean] */
     data class HideCleared(override val id: AccountId) : PerAccount("hide-cleared")
@@ -93,6 +93,10 @@ sealed interface SyncedPrefKey {
     /** [Boolean], the account's cleared and uncleared totals */
     data class ShowExtraBalances(override val id: AccountId) : PerAccount("show-extra-balances")
 
+    /** [Boolean], a chart of the account's balance over time */
+    data class ShowBalanceChart(override val id: AccountId) :
+      PerAccount(BALANCE_CHART_PREFIX, BALANCE_CHART_SUFFIX)
+
     /**
      * Epoch millis the account was last opened, against transaction sort orders. Aktual's own, not
      * upstream's
@@ -122,6 +126,10 @@ sealed interface SyncedPrefKey {
 
     private const val TRANSACTION_TABLE_COLUMNS_KEY = "transaction-table-columns"
 
+    // Upstream calls it a net worth chart, and puts the account's ID in the middle
+    private const val BALANCE_CHART_PREFIX = "show-account"
+    private const val BALANCE_CHART_SUFFIX = "-net-worth-chart"
+
     fun decode(key: String): SyncedPrefKey =
       Global.entries.firstOrNull { it.key == key }
         ?: FeatureFlag.entries.firstOrNull { it.key == key }
@@ -137,15 +145,22 @@ sealed interface SyncedPrefKey {
         ?: fromId(key, "show-extra-balances", PerAccount::ShowExtraBalances)
         ?: fromId(key, NEW_TRANSACTIONS_SEEN_PREFIX, PerAccount::NewTransactionsSeen)
         ?: fromId(key, TRANSACTION_TABLE_COLUMNS_KEY, PerAccount::TransactionTableColumns)
+        ?: fromId(
+          key,
+          BALANCE_CHART_PREFIX,
+          PerAccount::ShowBalanceChart,
+          suffix = BALANCE_CHART_SUFFIX,
+        )
         ?: Other(key)
 
     private fun fromId(
       key: String,
       prefix: String,
       factory: (AccountId) -> PerAccount,
+      suffix: String = "",
     ): PerAccount? =
-      if (key.startsWith(prefix)) {
-        factory(AccountId(key.removePrefix("$prefix-")))
+      if (key.startsWith(prefix) && key.endsWith(suffix)) {
+        factory(AccountId(key.removePrefix("$prefix-").removeSuffix(suffix)))
       } else {
         null
       }

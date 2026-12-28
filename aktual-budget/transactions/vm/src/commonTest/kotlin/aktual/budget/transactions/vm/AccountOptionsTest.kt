@@ -17,9 +17,11 @@ import aktual.budget.transactions.vm.test.insertTransaction
 import aktual.test.assertThatNextEmissionIsEqualTo
 import androidx.lifecycle.viewModelScope
 import androidx.paging.testing.asSnapshot
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.isEqualTo
 import kotlin.test.Test
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.cancel
@@ -98,13 +100,13 @@ internal class AccountOptionsTest : TransactionsViewModelTestBase() {
     viewModel.accountOptions
       .dropWhile { it == null }
       .test {
-        assertThatNextEmissionIsEqualTo(AccountViewOptions(false, false, false))
+        assertThatNextEmissionIsEqualTo(AccountViewOptions(false, false, false, false))
 
         // when
         viewModel.setAccountOption(RunningBalance, enabled = true)
 
         // then
-        assertThatNextEmissionIsEqualTo(AccountViewOptions(true, false, false))
+        assertThatNextEmissionIsEqualTo(AccountViewOptions(false, true, false, false))
       }
     viewModel.showRunningBalance.test { assertThatNextEmissionIsEqualTo(true) }
   }
@@ -160,6 +162,45 @@ internal class AccountOptionsTest : TransactionsViewModelTestBase() {
           ClearedBalances(cleared = 12_345L, uncleared = -2_345L, toLock = 1L),
         )
       }
+  }
+
+  @Test
+  fun `Balance chart shows once it's turned on and follows its range`() = runTest {
+    // given
+    buildViewModel(SpecificAccount(AccountId("a")))
+    transactions.insertTransaction(id = "a", account = "a", category = "a", payee = "a")
+    transactions.insertTransaction(id = "b", account = "b", category = "b", payee = "b")
+
+    viewModel.balanceChart.test {
+      assertThatNextEmissionIsEqualTo(null)
+
+      // when
+      viewModel.setAccountOption(BalanceChart, enabled = true)
+
+      // then
+      val chart = awaitLoadedChart()
+      assertThat(chart.range).isEqualTo(Year)
+      assertThat(chart.history?.points?.last()?.balance).isEqualTo(Amount(123.45))
+
+      // when
+      viewModel.setBalanceChartRange(AllTime)
+
+      // then
+      assertThat(awaitLoadedChart().range).isEqualTo(AllTime)
+
+      // when
+      viewModel.setQuery("argos")
+
+      // then
+      assertThatNextEmissionIsEqualTo(null)
+    }
+    viewModel.clearFilters()
+  }
+
+  private suspend fun ReceiveTurbine<BalanceChartState?>.awaitLoadedChart(): BalanceChartState {
+    var chart = awaitItem()
+    while (chart?.history == null) chart = awaitItem()
+    return chart
   }
 
   @Test

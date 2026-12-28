@@ -382,7 +382,7 @@ fun DateRangeType.string() =
     YearToDate -> Strings.reportsDateTypeYearToDate
     LastYear -> Strings.reportsDateTypeLastYear
     PriorYearToDate -> Strings.reportsDateTypePriorYearToDate
-    AllTime -> Strings.reportsDateTypeAllTime
+    AllTime -> Strings.commonAllTime
     Unknown -> Strings.commonUnknown
   }
 

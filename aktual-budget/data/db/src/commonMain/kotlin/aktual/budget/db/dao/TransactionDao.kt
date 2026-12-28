@@ -104,6 +104,9 @@ data class TransactionDetail(
 // What a split child's editor needs on top of its row
 data class ChildFields(val payee: PayeeId?, val category: CategoryId?, val sortOrder: Long?)
 
+// What an account's transactions on this date add up to
+data class DailyTotal(val date: LocalDate, val total: Long)
+
 // One page of the list, with the balance after each of its rows. top is the balance after its first
 // row, or after the row it would start at if it's empty
 data class TransactionPage(val rows: List<TransactionRow>, val balances: List<Long>, val top: Long)
@@ -240,6 +243,14 @@ class TransactionDao(database: BudgetDatabase) {
       .balanceFromOffsetByGroup(group == Closed, group.offBudget, offset = 0)
       .asFlow()
       .map { it.awaitAsOne() }
+      .distinctUntilChanged()
+
+  // Oldest first, without the days that have no transactions
+  fun observeDailyTotals(account: AccountId): Flow<List<DailyTotal>> =
+    queries
+      .dailyTotalsByAccount(account, ::DailyTotal)
+      .asFlow()
+      .map { it.awaitAsList() }
       .distinctUntilChanged()
 
   fun observeClearedBalances(account: AccountId): Flow<ClearedBalances> =

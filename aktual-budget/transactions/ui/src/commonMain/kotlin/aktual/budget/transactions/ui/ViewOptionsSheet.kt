@@ -105,6 +105,13 @@ private fun AccountOptions(account: AccountViewOptions, onAction: OnAction<Actio
 
   CardColumn(contentPadding = Zero) {
     AccountSwitchRow(
+      text = Strings.transactionsViewBalanceChart,
+      checked = account.showBalanceChart,
+      option = BalanceChart,
+      onAction = onAction,
+    )
+    SettingDivider()
+    AccountSwitchRow(
       text = Strings.transactionsViewRunningBalance,
       checked = account.showRunningBalance,
       option = RunningBalance,
@@ -202,7 +209,13 @@ private class ViewOptionsProvider :
       ViewOptions(
         density = Compact,
         alternateRowColours = true,
-        account = AccountViewOptions(true, hideReconciled = false, showExtraBalances = true),
+        account =
+          AccountViewOptions(
+            showBalanceChart = true,
+            showRunningBalance = true,
+            hideReconciled = false,
+            showExtraBalances = true,
+          ),
       ),
     "Dense" to ViewOptions(Dense, expandSplits = true),
   )

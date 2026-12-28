@@ -9,7 +9,7 @@ internal fun TimeFrameMode.label(): String =
   when (this) {
     SlidingWindow -> Strings.reportsDateConfigLive
     Static -> Strings.reportsDateConfigStatic
-    Full -> Strings.reportsDateTypeAllTime
+    Full -> Strings.commonAllTime
     LastMonth -> Strings.reportsDateTypeLastMonth
     LastYear -> Strings.reportsDateTypeLastYear
     YearToDate -> Strings.reportsDateTypeYearToDate

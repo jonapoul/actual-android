@@ -9,6 +9,8 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /** To help align the content of the PTR box with the content underneath a scaffold's top bar. */
 @Composable
@@ -20,6 +22,8 @@ fun HazedPullToRefreshBox(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   contentAlignment: Alignment = TopStart,
+  // For a top bar that covers more than innerPadding
+  indicatorOffset: Dp = 0.dp,
   content: @Composable BoxScope.(PaddingValues) -> Unit,
 ) {
   val state = rememberPullToRefreshState()
@@ -32,7 +36,9 @@ fun HazedPullToRefreshBox(
     enabled = enabled,
     indicator = {
       PullToRefreshDefaults.Indicator(
-        modifier = Modifier.align(TopCenter).offset(y = innerPadding.calculateTopPadding()),
+        modifier =
+          Modifier.align(TopCenter)
+            .offset(y = innerPadding.calculateTopPadding() + indicatorOffset),
         isRefreshing = isRefreshing,
         state = state,
       )
