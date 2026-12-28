@@ -4,6 +4,7 @@ import aktual.budget.budgeting.domain.BudgetWriter
 import aktual.budget.budgeting.domain.CategoryAutomations
 import aktual.budget.budgeting.domain.CleanupConfig
 import aktual.budget.budgeting.domain.LoadedAutomations
+import aktual.budget.budgeting.domain.NoteSwitch
 import aktual.budget.budgeting.domain.TemplatePreview
 import aktual.budget.budgeting.domain.UndoToken
 import aktual.budget.db.dao.CategoryDao
@@ -32,6 +33,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -73,6 +76,10 @@ internal constructor(
   private val mutableIsSaving = MutableStateFlow(false)
   private val mutableDraft = MutableStateFlow<Template?>(null)
   private var nextId = 0
+
+  // Null unless the note is being reviewed
+  private val mutableReview = MutableStateFlow<NoteReview?>(null)
+  val review: StateFlow<NoteReview?> = mutableReview.asStateFlow()
 
   private val mutableEvents =
     MutableSharedFlow<EditAutomationsEvent>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
@@ -131,12 +138,50 @@ internal constructor(
     viewModelScope.launch {
       runSuspendCatching { automations.save(month, category, templates, cleanup) }
         .onSuccess { token -> mutableEvents.tryEmit(EditAutomationsEvent.Saved(token)) }
-        .onFailure { e ->
-          log.e(TAG, e) { "Failed saving automations for $category" }
-          mutableEvents.tryEmit(SaveFailed)
-        }
+        .onFailure { e -> onSaveFailed(e) }
         .finally { mutableIsSaving.update { false } }
     }
+  }
+
+  // Unsaved changes are included
+  fun reviewNote() {
+    val loaded = state.value as? Loaded ?: return
+    if (!loaded.canSwitchToNotes) return
+    val templates = mutableEntries.value.map { it.template }
+    val cleanup = mutableCleanup.value
+    viewModelScope.launch {
+      runSuspendCatching { automations.toNote(month, category, templates, cleanup) }
+        .onSuccess { [note, skipped] ->
+          mutableReview.update { NoteReview(loaded.categoryName, note, skipped) }
+        }
+        .onFailure { e -> onSaveFailed(e) }
+    }
+  }
+
+  fun cancelReview() = mutableReview.update { null }
+
+  fun switchToNotes(note: String) {
+    if (mutableReview.value?.isSaving != false) return
+    mutableReview.update { it?.copy(isSaving = true, unreadableLines = persistentListOf()) }
+    viewModelScope.launch {
+      runSuspendCatching { automations.switchToNote(month, category, note) }
+        .onSuccess(::onSwitched)
+        .onFailure { e -> onSaveFailed(e) }
+        .finally { mutableReview.update { it?.copy(isSaving = false) } }
+    }
+  }
+
+  private fun onSwitched(result: NoteSwitch) {
+    when (result) {
+      is Switched -> mutableEvents.tryEmit(EditAutomationsEvent.Saved(result.token))
+      is Unreadable ->
+        mutableReview.update { it?.copy(unreadableLines = result.lines.toImmutableList()) }
+    }
+  }
+
+  private fun onSaveFailed(e: Throwable) {
+    log.e(TAG, e) { "Failed saving automations for $category" }
+    mutableEvents.tryEmit(SaveFailed)
   }
 
   // The screen has closed by now, so this outlives the view model

@@ -1031,6 +1031,11 @@
   <string name="cleanup_pool_sends">Sends leftover to %1$s pool</string>
   <string name="cleanup_pool_receives">Receives from %1$s pool</string>
   <string name="cleanup_pool_covers">Covers overspending from %1$s pool</string>
+  <string name="notes_switch">Switch back to notes</string>
+  <string name="notes_switch_warning">Actual plans to remove note templates. Only switch if you need to edit them as text.</string>
+  <string name="notes_switch_message">This category’s automations will become the lines below. Check them, then switch.</string>
+  <string name="notes_switch_note">Category note</string>
+  <string name="notes_switch_confirm">Switch to notes</string>
   <string name="automations_unknown">From a newer version of Actual</string>
 
   <!-- budget-home -->
