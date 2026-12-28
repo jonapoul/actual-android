@@ -1,9 +1,19 @@
 package aktual.budget.budgeting.domain
 
+import aktual.budget.db.TemplateSources
+import aktual.budget.db.dao.BudgetDao
 import aktual.budget.db.dao.CategoryDao
+import aktual.budget.db.dao.CleanupGroupsDao
+import aktual.budget.db.dao.DatabaseTables.CATEGORIES
+import aktual.budget.db.dao.DatabaseTables.NOTES
 import aktual.budget.db.dao.ScheduleDao
 import aktual.budget.model.CategoryId
 import aktual.budget.model.Template
+import aktual.budget.model.TemplateJson
+import aktual.budget.model.localChange
+import aktual.budget.model.messageValue
+import aktual.budget.utils.BudgetSync
+import aktual.core.utils.UuidGenerator
 import aktual.di.BudgetScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.datetime.YearMonth
@@ -11,21 +21,28 @@ import kotlinx.datetime.YearMonth
 @ContributesBinding(BudgetScope::class)
 class CategoryAutomationsImpl
 internal constructor(
+  private val budgetSync: BudgetSync,
+  private val budgetDao: BudgetDao,
   private val categoryDao: CategoryDao,
+  private val cleanupGroupsDao: CleanupGroupsDao,
   private val scheduleDao: ScheduleDao,
   private val dataLoader: TemplateDataLoader,
+  private val uuids: UuidGenerator,
 ) : CategoryAutomations {
   override suspend fun load(category: CategoryId): LoadedAutomations {
-    val source = categoryDao.templateSources().firstOrNull { it.id == category }
-    val templates = source?.templates().orEmpty()
+    val source = source(category)
+    val isFromNotes = source != null && !source.template_settings.isAutomation
     return LoadedAutomations(
       templates =
-        templates.normalise(
-          schedules = scheduleDao.getAll().associate { it.id to it.name },
-          incomeCategories = categoryDao.incomeNames(),
-        ),
-      isFromNotes = source != null && !source.template_settings.isAutomation,
-      unreadableLines = templates.filterIsInstance<Template.Invalid>().map { it.line.trim() },
+        source
+          ?.templates()
+          .orEmpty()
+          .normalise(
+            schedules = scheduleDao.getAll().associate { it.id to it.name },
+            incomeCategories = categoryDao.incomeNames(),
+          ),
+      isFromNotes = isFromNotes,
+      unreadableLines = if (isFromNotes) unreadableLines(source.note.orEmpty()) else emptyList(),
     )
   }
 
@@ -34,4 +51,70 @@ internal constructor(
     category: CategoryId,
     templates: List<Template>,
   ): TemplatePreview = previewTemplates(dataLoader.load(month), category, templates)
+
+  // packages/loot-core/src/server/budget/app.ts setCategoryAutomations()
+  override suspend fun save(
+    month: YearMonth,
+    category: CategoryId,
+    templates: List<Template>,
+  ): UndoToken? {
+    val source = source(category) ?: return null
+    val data = dataLoader.load(month)
+    val batch = BudgetBatch(data.type, budgetDao)
+    val isFromNotes = !source.template_settings.isAutomation
+
+    if (isFromNotes) batch.moveFromNote(source)
+    if (templates != source.goal_def.orEmpty()) {
+      batch.change(
+        localChange(CATEGORIES, category.value, "goal_def", templates.toJson()),
+        previous = source.goal_def.orEmpty().toJson().messageValue(),
+      )
+    }
+    batch.setGoal(data, category, templates)
+
+    val token = batch.send(budgetSync)
+    if (isFromNotes) cleanupGroupsDao.tombstoneOrphans()
+    return token
+  }
+
+  // Undoing goes back to reading the note, so the cleanups stored here don't need undoing
+  private suspend fun BudgetBatch.moveFromNote(source: TemplateSources) {
+    val id = source.id
+    val cleanups = categoryDao.cleanupSources().filter { it.id == id }
+    changes += readCleanupNotes(cleanups, cleanupGroupsDao.getAll(), uuids).changes
+    change(
+      localChange(CATEGORIES, id.value, "template_settings", AUTOMATION_SETTINGS),
+      previous = source.template_settings?.toString().messageValue(),
+    )
+
+    val note = source.note ?: return
+    val stripped = stripDirectives(note)
+    if (stripped != note) {
+      change(localChange(NOTES, id.value, "note", stripped), previous = note.messageValue())
+    }
+  }
+
+  // storeTemplates(), which records the goal without budgeting it. Templates with errors have none
+  private suspend fun BudgetBatch.setGoal(
+    data: TemplateData,
+    id: CategoryId,
+    templates: List<Template>,
+  ) {
+    val category = data.month.categories.firstOrNull { it.id == id } ?: return
+    if (category.isIncome && data.type == Envelope) return
+    val goal = (previewTemplates(data, id, templates) as? Computed)?.goal
+    if (goal != category.goal) setGoal(data.month.month, id, goal)
+  }
+
+  private suspend fun source(category: CategoryId): TemplateSources? =
+    categoryDao.templateSources().firstOrNull { it.id == category }
+
+  private fun List<Template>.toJson(): String? = takeIf {
+    it.isNotEmpty()
+  }
+    ?.let(TemplateJson::encode)
+
+  private companion object {
+    const val AUTOMATION_SETTINGS = """{"source":"ui"}"""
+  }
 }

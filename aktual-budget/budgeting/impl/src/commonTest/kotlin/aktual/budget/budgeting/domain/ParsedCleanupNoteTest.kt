@@ -58,8 +58,10 @@ internal class ParsedCleanupNoteTest {
   }
 
   private fun assertParses(line: String, expected: ParsedCleanup) =
-    assertThat(parseCleanupNote(line)).isEqualTo(ParsedCleanupNote(listOf(expected), emptyList()))
+    assertThat(parseCleanupNote(line))
+      .isEqualTo(ParsedCleanupNote(listOf(expected), emptyList(), listOf(0)))
 
   private fun assertFails(line: String) =
-    assertThat(parseCleanupNote(line)).isEqualTo(ParsedCleanupNote(emptyList(), listOf(line)))
+    assertThat(parseCleanupNote(line))
+      .isEqualTo(ParsedCleanupNote(emptyList(), listOf(line), emptyList()))
 }

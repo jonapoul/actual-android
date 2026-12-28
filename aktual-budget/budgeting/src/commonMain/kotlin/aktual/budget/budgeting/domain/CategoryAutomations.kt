@@ -17,6 +17,17 @@ interface CategoryAutomations {
     category: CategoryId,
     templates: List<Template>,
   ): TemplatePreview
+
+  /**
+   * Stores the templates as the category's automations, and the goal they give [month]. If they
+   * came from its note, the lines they replace are taken out of it, unless some can't be read. Null
+   * if nothing changed.
+   */
+  suspend fun save(
+    month: YearMonth,
+    category: CategoryId,
+    templates: List<Template>,
+  ): UndoToken?
 }
 
 data class LoadedAutomations(

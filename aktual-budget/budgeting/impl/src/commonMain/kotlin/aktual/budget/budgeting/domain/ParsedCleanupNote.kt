@@ -14,17 +14,27 @@ internal sealed interface ParsedCleanup {
 internal data class ParsedCleanupNote(
   val cleanups: List<ParsedCleanup>,
   val failedLines: List<String>,
+  // Lines with a cleanup, as indices into the note
+  val directiveLines: List<Int>,
 )
 
 // packages/loot-core/src/server/budget/cleanup-template-notes.ts parseCleanupNoteLines()
 internal fun parseCleanupNote(note: String): ParsedCleanupNote {
   val cleanups = mutableListOf<ParsedCleanup>()
   val failedLines = mutableListOf<String>()
-  for (line in note.lineSequence().map { it.trim() }.filter(DIRECTIVE::containsMatchIn)) {
+  val directiveLines = mutableListOf<Int>()
+  for ([index, untrimmed] in note.split('\n').withIndex()) {
+    val line = untrimmed.trim()
+    if (!DIRECTIVE.containsMatchIn(line)) continue
     val cleanup = CleanupParser(line).parse()
-    if (cleanup == null) failedLines += line else cleanups += cleanup
+    if (cleanup == null) {
+      failedLines += line
+    } else {
+      cleanups += cleanup
+      directiveLines += index
+    }
   }
-  return ParsedCleanupNote(cleanups, failedLines)
+  return ParsedCleanupNote(cleanups, failedLines, directiveLines)
 }
 
 private val DIRECTIVE = Regex("^#cleanup(\\s|$)", IGNORE_CASE)
