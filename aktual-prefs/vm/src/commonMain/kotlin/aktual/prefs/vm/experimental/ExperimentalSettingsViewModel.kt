@@ -65,6 +65,7 @@ internal constructor(
     // Features Aktual has, so toggling them here does what it says. The rest only sync to upstream
     val Supported =
       setOf<FeatureFlag>(
+        GoalTemplates,
         FormulaMode,
         CurrencySupport,
         BalanceForecastReport,

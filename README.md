@@ -107,7 +107,7 @@ If you try it, please say how it went on [issue 167](https://github.com/jonapoul
 - Envelope and tracking budgets, and switching between them
 - Set, copy and transfer budget amounts, and hold money for next month
 - Create, rename and delete categories and category groups
-- Notes on categories and months
+- Check and apply goal templates and end of month cleanup, turned on in the experimental settings
 
 <table>
   <tr>
@@ -230,7 +230,7 @@ If you try it, please say how it went on [issue 167](https://github.com/jonapoul
 # Not yet supported
 
 - Importing from files (CSV, OFX, QIF) or other apps (YNAB, nYNAB). Importing an Actual budget export works
-- Goal templates
+- Creating or editing goal templates, or editing notes on categories and months. Goal templates made in Actual can be applied
 - Rule action templating and formulas
 - Stable releases. Only nightly builds are available
 
