@@ -855,7 +855,7 @@
   <string name="budgeting_template_overwrite">Overwrite with template</string>
   <string name="budgeting_template_overwrite_group">Overwrite with templates</string>
   <string name="budgeting_cleanup">End of month cleanup</string>
-  <string name="budgeting_cleanup_confirm">This moves leftover money in %1$s, following the #cleanup lines in your category notes. It also covers every overspent category from To Budget, unless its overspending rolls over.</string>
+  <string name="budgeting_cleanup_confirm">This moves leftover money in %1$s, following the cleanup set up for each category. It also covers every overspent category from To Budget, unless its overspending rolls over.</string>
   <string name="budgeting_cleanup_warnings">Some of the cleanup was skipped</string>
   <string name="budgeting_cleanup_warnings_message">Check these and run it again if you need to.</string>
   <string name="budgeting_cleanup_warning_overspent">Overspent, so there is nothing left over to move</string>
@@ -1009,6 +1009,28 @@
   <string name="automations_conflict_percent">These take %1$s of %2$s. The total can’t go over 100%.</string>
   <string name="automations_conflict_percent_previous">These take %1$s of last month’s %2$s. The total can’t go over 100%.</string>
   <string name="automations_conflict_priorities">Schedules and amounts to save by a date have to share the same priority. Change them to match to save.</string>
+  <string name="cleanup_row">Cleanup</string>
+  <string name="cleanup_message">Move leftover money at the end of the month</string>
+  <string name="cleanup_none">Move leftover money between categories at the end of the month. Run it from the budget screen.</string>
+  <string name="cleanup_set_up">Set up</string>
+  <string name="cleanup_remove">Remove cleanup</string>
+  <string name="cleanup_send">Send leftover</string>
+  <string name="cleanup_send_message">Returns what’s left in this category</string>
+  <string name="cleanup_receive">Receive leftover</string>
+  <string name="cleanup_receive_message">Takes a share of what other categories return</string>
+  <string name="cleanup_sends">Sends leftover to To Budget</string>
+  <string name="cleanup_receives">Receives leftover from To Budget</string>
+  <string name="cleanup_pool">%1$s pool</string>
+  <string name="cleanup_pool_add">Add to a pool</string>
+  <string name="cleanup_pool_message">Leftover money in a pool only moves between the categories in it.</string>
+  <string name="cleanup_pool_new">New pool</string>
+  <string name="cleanup_pool_remove">Remove from %1$s pool</string>
+  <string name="cleanup_pool_send">Send leftover to pool</string>
+  <string name="cleanup_pool_receive">Receive from pool</string>
+  <string name="cleanup_pool_overspend">Only enough to cover overspending</string>
+  <string name="cleanup_pool_sends">Sends leftover to %1$s pool</string>
+  <string name="cleanup_pool_receives">Receives from %1$s pool</string>
+  <string name="cleanup_pool_covers">Covers overspending from %1$s pool</string>
   <string name="automations_unknown">From a newer version of Actual</string>
 
   <!-- budget-home -->

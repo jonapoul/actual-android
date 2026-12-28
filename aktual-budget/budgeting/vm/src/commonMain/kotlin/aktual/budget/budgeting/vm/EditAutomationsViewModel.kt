@@ -2,6 +2,7 @@ package aktual.budget.budgeting.vm
 
 import aktual.budget.budgeting.domain.BudgetWriter
 import aktual.budget.budgeting.domain.CategoryAutomations
+import aktual.budget.budgeting.domain.CleanupConfig
 import aktual.budget.budgeting.domain.LoadedAutomations
 import aktual.budget.budgeting.domain.TemplatePreview
 import aktual.budget.budgeting.domain.UndoToken
@@ -68,6 +69,7 @@ internal constructor(
 ) : ViewModel(viewModelContext.newScope()) {
   private val mutableLoad = MutableStateFlow<Load>(Loading)
   private val mutableEntries = MutableStateFlow<List<Entry>>(emptyList())
+  private val mutableCleanup = MutableStateFlow(CleanupConfig())
   private val mutableIsSaving = MutableStateFlow(false)
   private val mutableDraft = MutableStateFlow<Template?>(null)
   private var nextId = 0
@@ -79,8 +81,9 @@ internal constructor(
   // The amounts come with their entries, so a new entry never shows against an old amount
   val state: StateFlow<EditAutomationsState> =
     combine(
-        combine(mutableLoad, mutableEntries, ::Pair).mapLatest { [load, entries] ->
-          buildState(load, entries)
+        combine(mutableLoad, mutableEntries, mutableCleanup, ::Triple).mapLatest {
+          [load, entries, cleanup] ->
+          buildState(load, entries, cleanup)
         },
         mutableIsSaving,
       ) { state, isSaving ->
@@ -111,18 +114,22 @@ internal constructor(
 
   fun delete(id: Int) = mutableEntries.update { entries -> entries.filter { it.id != id } }
 
+  fun setCleanup(cleanup: CleanupConfig) = mutableCleanup.update { cleanup }
+
   fun revert() {
     val ready = mutableLoad.value as? Ready ?: return
     mutableEntries.update { ready.saved }
+    mutableCleanup.update { ready.loaded.cleanup }
   }
 
   fun save() {
     val loaded = state.value as? Loaded ?: return
     if (!loaded.canSave || mutableIsSaving.value) return
     val templates = mutableEntries.value.map { it.template }
+    val cleanup = mutableCleanup.value
     mutableIsSaving.update { true }
     viewModelScope.launch {
-      runSuspendCatching { automations.save(month, category, templates) }
+      runSuspendCatching { automations.save(month, category, templates, cleanup) }
         .onSuccess { token -> mutableEvents.tryEmit(EditAutomationsEvent.Saved(token)) }
         .onFailure { e ->
           log.e(TAG, e) { "Failed saving automations for $category" }
@@ -144,6 +151,7 @@ internal constructor(
     runSuspendCatching(::loadReady)
       .onSuccess { ready ->
         mutableEntries.update { ready.saved }
+        mutableCleanup.update { ready.loaded.cleanup }
         mutableLoad.update { ready }
       }
       .onFailure { e ->
@@ -168,13 +176,17 @@ internal constructor(
     )
   }
 
-  private suspend fun buildState(load: Load, entries: List<Entry>): EditAutomationsState =
+  private suspend fun buildState(
+    load: Load,
+    entries: List<Entry>,
+    cleanup: CleanupConfig,
+  ): EditAutomationsState =
     when (load) {
       Loading -> Loading
       Failed -> Failed
       is Ready ->
         if (load.loaded.unreadableLines.isEmpty()) {
-          buildLoaded(load, entries)
+          buildLoaded(load, entries, cleanup)
         } else {
           EditAutomationsState.Unreadable(load.name, load.loaded.unreadableLines.toImmutableList())
         }
@@ -183,6 +195,7 @@ internal constructor(
   private suspend fun buildLoaded(
     ready: Load.Ready,
     entries: List<Entry>,
+    cleanup: CleanupConfig,
   ): EditAutomationsState.Loaded {
     val templates = entries.map { it.template }
     val preview = preview(templates)
@@ -209,8 +222,10 @@ internal constructor(
       conflict = conflict,
       incomeCategories = ready.sortedIncomeCategories(),
       schedules = ready.schedules,
+      cleanup = cleanup,
+      pools = ready.loaded.pools.toImmutableList(),
       isFromNotes = ready.loaded.isFromNotes,
-      hasChanges = entries != ready.saved,
+      hasChanges = entries != ready.saved || cleanup != ready.loaded.cleanup,
     )
   }
 

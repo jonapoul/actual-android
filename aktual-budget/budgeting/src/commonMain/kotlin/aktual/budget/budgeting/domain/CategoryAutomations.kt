@@ -23,14 +23,15 @@ interface CategoryAutomations {
   ): TemplatePreview
 
   /**
-   * Stores the templates as the category's automations, and the goal they give [month]. If they
-   * came from its note, the lines they replace are taken out of it, unless some can't be read. Null
-   * if nothing changed.
+   * Stores the templates and cleanup as the category's automations, and the goal they give [month].
+   * If they came from its note, the lines they replace are taken out of it, unless some can't be
+   * read. Null if nothing changed.
    */
   suspend fun save(
     month: YearMonth,
     category: CategoryId,
     templates: List<Template>,
+    cleanup: CleanupConfig,
   ): UndoToken?
 }
 
@@ -42,6 +43,9 @@ data class LoadedAutomations(
   val isFromNotes: Boolean,
   // Lines in the note that can't be moved to automations
   val unreadableLines: List<String>,
+  val cleanup: CleanupConfig = CleanupConfig(),
+  // Every pool in the budget
+  val pools: List<CleanupPool> = emptyList(),
 )
 
 sealed interface TemplatePreview {

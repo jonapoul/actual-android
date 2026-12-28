@@ -1,11 +1,14 @@
 package aktual.budget.budgeting.ui
 
 import aktual.budget.budgeting.vm.AutomationItem
+import aktual.budget.budgeting.vm.EditAutomationsState
 import aktual.budget.budgeting.vm.IncomeCategory
 import aktual.budget.model.Amount
 import aktual.budget.model.Template
 import aktual.budget.schedules.components.ScheduleDateField
 import aktual.budget.schedules.domain.Schedule
+import aktual.core.icons.material.MaterialIcons
+import aktual.core.icons.material.SwapHoriz
 import aktual.core.l10n.Plurals
 import aktual.core.l10n.Strings
 import aktual.core.ui.AktualExposedDropDownMenu
@@ -38,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
@@ -52,12 +56,8 @@ import kotlinx.datetime.plus
 @Composable
 internal fun AutomationSheets(
   sheet: AutomationSheet,
-  month: YearMonth,
-  hasCap: Boolean,
-  hasGoal: Boolean,
+  state: EditAutomationsState.Loaded,
   draftAmount: Amount?,
-  incomeCategories: ImmutableList<IncomeCategory>,
-  schedules: ImmutableList<Schedule>,
   onSheet: (AutomationSheet?) -> Unit,
   onAction: (EditAutomationsAction) -> Unit,
 ) =
@@ -66,20 +66,30 @@ internal fun AutomationSheets(
       Add ->
         HostedSheet(onDismiss = host.dismiss) {
           AddAutomationPage(
-            month = month,
-            hasCap = hasCap,
-            hasGoal = hasGoal,
+            month = state.month,
+            hasCap = state.hasCap,
+            hasGoal = state.hasGoal,
+            hasCleanup = state.cleanup.isConfigured,
             onAdd = { onSheet(AutomationSheet.Edit(id = null, it, fromAdd = true)) },
+            onAddCleanup = { onSheet(Cleanup) },
           )
         }
+
+      Cleanup ->
+        CleanupPage(
+          cleanup = state.cleanup,
+          pools = state.pools,
+          onConfirm = { onAction(EditAutomationsAction.SetCleanup(it)) },
+          onDismiss = host.dismiss,
+        )
 
       is Edit ->
         EditAutomationPage(
           template = sheet.template,
-          month = month,
+          month = state.month,
           draftAmount = draftAmount,
-          incomeCategories = incomeCategories,
-          schedules = schedules,
+          incomeCategories = state.incomeCategories,
+          schedules = state.schedules,
           onDraft = { onAction(EditAutomationsAction.SetDraft(it)) },
           onDelete = sheet.id?.let { id -> { onAction(EditAutomationsAction.DeleteItem(id)) } },
           onConfirm = { onAction(EditAutomationsAction.Put(sheet.id, it)) },
@@ -99,7 +109,9 @@ internal fun AddAutomationPage(
   month: YearMonth,
   hasCap: Boolean,
   hasGoal: Boolean,
+  hasCleanup: Boolean,
   onAdd: (Template) -> Unit,
+  onAddCleanup: () -> Unit,
 ) =
   SheetPage(title = Strings.automationsAdd) {
     Column {
@@ -163,6 +175,13 @@ internal fun AddAutomationPage(
         isEnabled = !hasGoal,
         onAdd = onAdd,
       )
+      TypeRow(
+        icon = MaterialIcons.SwapHoriz,
+        title = Strings.budgetingCleanup,
+        message = if (hasCleanup) Strings.automationsAlreadyAdded else Strings.cleanupMessage,
+        isEnabled = !hasCleanup,
+        onClick = onAddCleanup,
+      )
     }
   }
 
@@ -174,17 +193,33 @@ private fun TypeRow(
   onAdd: (Template) -> Unit,
   isEnabled: Boolean = true,
 ) =
+  TypeRow(
+    icon = AutomationItem(id = 0, template).icon(),
+    title = title,
+    message = message,
+    isEnabled = isEnabled,
+    onClick = { onAdd(template) },
+  )
+
+@Composable
+private fun TypeRow(
+  icon: ImageVector,
+  title: String,
+  message: String,
+  isEnabled: Boolean,
+  onClick: () -> Unit,
+) =
   Row(
     modifier =
       Modifier.fillMaxWidth()
         .heightIn(min = 56.dp)
-        .clickable(enabled = isEnabled, role = Button) { onAdd(template) }
+        .clickable(enabled = isEnabled, role = Button, onClick = onClick)
         .padding(horizontal = Dimens.Medium, vertical = Dimens.Medium),
     horizontalArrangement = Arrangement.spacedBy(Dimens.VeryLarge),
     verticalAlignment = CenterVertically,
   ) {
     Icon(
-      imageVector = AutomationItem(id = 0, template).icon(),
+      imageVector = icon,
       contentDescription = null,
       tint = if (isEnabled) colors.accentText else colors.textTertiary,
     )
@@ -228,6 +263,7 @@ internal fun EditAutomationPage(
     }
 
     is LongTermGoal -> GoalPage(template, onDelete, onConfirm, onDismiss)
+
     is By ->
       SaveByDatePage(
         initial = SaveByDate(template),
