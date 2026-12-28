@@ -41,11 +41,13 @@ kotlin {
 
   commonTestDependencies {
     implementation(libs.androidx.datastore.core)
-    implementation(project(":aktual-prefs:impl"))
     implementation(project(":aktual-test"))
   }
 
   sourceSets.named("jvmSharedTest") {
-    dependencies { implementation(libs.sqldelight.driver.sqlite) }
+    dependencies {
+      implementation(libs.sqldelight.driver.sqlite)
+      implementation(project(":aktual-prefs:impl"))
+    }
   }
 }

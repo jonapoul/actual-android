@@ -13,7 +13,9 @@ kotlin {
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.coroutines.test)
     api(libs.kotlinx.datetime)
+    api(libs.metrox.viewmodel)
     api(libs.okio)
+    api(libs.sqldelight.runtime)
     api(libs.turbine)
     api(project(":aktual-apilog"))
     api(project(":aktual-budget:data:db"))
@@ -25,7 +27,6 @@ kotlin {
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.sqldelight.async)
-    implementation(libs.sqldelight.runtime)
   }
 
   sourceSets.named("jvmSharedMain") {

@@ -16,6 +16,7 @@ kotlin {
     api(libs.compose.resources)
     api(libs.kotlinx.coroutines.core)
     api(libs.ktor.core)
+    api(libs.okio)
     api(libs.sqldelight.runtime)
     api(project(":aktual-about:data"))
     api(project(":aktual-api:impl"))

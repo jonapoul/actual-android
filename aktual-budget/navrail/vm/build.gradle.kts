@@ -5,11 +5,11 @@ plugins {
 
 kotlin {
   commonMainDependencies {
+    api(libs.okio)
     api(project(":aktual-budget:schedules"))
     api(project(":aktual-budget:utils"))
     api(project(":aktual-core:nav"))
     api(project(":aktual-prefs"))
-    implementation(libs.okio)
     implementation(project(":aktual-budget:banksync"))
     implementation(project(":aktual-budget:data:db"))
     implementation(project(":aktual-logging"))

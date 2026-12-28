@@ -114,6 +114,10 @@ dependencyAnalysis {
       // Added by the fallbackserializer plugin
       val fallbackSerializer = "dev.jonpoulton.fallbackserializer:runtime"
 
+      onCompileOnly {
+        // Added to every module's tests by the convention plugins. compileOnly doesn't suit iOS
+        exclude(libs.jetbrains.annotations)
+      }
       onIncorrectConfiguration {
         exclude(*conventionDeps)
         exclude(*conventionProjects)

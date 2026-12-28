@@ -6,6 +6,7 @@ kotlin {
     api(libs.kotlinx.coroutines.core)
     api(project(":aktual-about:model"))
     api(project(":aktual-core:ui"))
+    implementation(libs.okio)
     implementation(project(":aktual-core:l10n"))
   }
 }

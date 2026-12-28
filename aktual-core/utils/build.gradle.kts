@@ -13,6 +13,7 @@ kotlin {
   }
 
   commonTestDependencies {
+    implementation(libs.kotlinx.serialization.core)
     implementation(project(":aktual-test"))
   }
 }

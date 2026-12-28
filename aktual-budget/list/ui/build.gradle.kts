@@ -9,6 +9,7 @@ kotlin {
     api(libs.compose.ui)
     api(project(":aktual-budget:list:vm"))
     api(project(":aktual-core:nav"))
+    implementation(libs.okio)
     implementation(libs.shimmer)
     implementation(project(":aktual-account:components"))
     implementation(project(":aktual-budget:sync:components"))
