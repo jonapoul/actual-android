@@ -30,7 +30,7 @@ internal fun SplitPartSheet(
   onDismiss: () -> Unit,
 ) {
   // It's typed with the keypad
-  if (field == EditField.Amount) return
+  if (field == Amount) return
 
   val id = part.part.id
   val toDetails = { onEdit(PartDetails) }
@@ -82,7 +82,13 @@ internal fun SplitPartSheet(
           confirmGoesBack = true,
         )
 
-      else ->
+      // A part has none of the fields after its details here, or types them on its row
+      PartDetails,
+      Amount,
+      Account,
+      Date,
+      BalanceAfter,
+      BalanceToday ->
         HostedSheet(onDismiss = host.dismiss) {
           PartDetailsPage(
             part = part,

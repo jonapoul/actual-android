@@ -97,11 +97,10 @@ class SplitPartSheetTest {
       error = null,
       onAction = { action ->
         actions += action
-        when (action) {
-          is SetPartSchedule ->
-            part = part.copy(part = part.part.copy(schedule = action.schedule), schedule = RENT)
-          is SetPartNotes -> part = part.copy(part = part.part.copy(notes = action.notes))
-          else -> Unit
+        if (action is SetPartSchedule) {
+          part = part.copy(part = part.part.copy(schedule = action.schedule), schedule = RENT)
+        } else if (action is SetPartNotes) {
+          part = part.copy(part = part.part.copy(notes = action.notes))
         }
       },
     )
