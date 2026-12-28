@@ -5,10 +5,17 @@ import aktual.budget.db.BudgetDatabase
 import aktual.budget.db.buildDatabase
 import aktual.budget.db.dao.CategoryDao
 import aktual.budget.db.dao.ScheduleDao
+import aktual.budget.db.schedules.GetAllActive
+import aktual.budget.model.AccountId
 import aktual.budget.model.Amount
 import aktual.budget.model.BudgetId
 import aktual.budget.model.CategoryId
+import aktual.budget.model.Operator
+import aktual.budget.model.PayeeId
+import aktual.budget.model.RuleId
+import aktual.budget.model.ScheduleId
 import aktual.budget.model.Template
+import aktual.budget.schedules.domain.Schedule
 import aktual.di.BudgetCoroutineScope
 import aktual.test.inMemoryDriverFactory
 import aktual.test.isEqualToList
@@ -36,6 +43,7 @@ import kotlinx.datetime.YearMonth
 class EditAutomationsViewModelTest {
   private val automations = FakeCategoryAutomations()
   private val writer = RecordingBudgetWriter()
+  private val schedulesLoader = FakeSchedulesLoader()
 
   @Test
   fun `Loads automations with their amounts and sources`() =
@@ -43,12 +51,14 @@ class EditAutomationsViewModelTest {
       viewModel.state.test {
         val state = awaitLoaded()
         assertThat(state.categoryName).isEqualTo("Food")
-        assertThat(state.projected).isEqualTo(Amount(50.0))
+        assertThat(state.projected).isNull()
         assertThat(state.isFromNotes).isTrue()
         assertThat(state.hasChanges).isFalse()
         assertThat(state.items.map { it.amount }).isEqualToList(Amount(50.0), Zero)
         assertThat(state.items.map { it.source }).containsExactly(null, "Rent")
-        assertThat(state.items.map { it.isEditable }).containsExactly(true, false)
+        assertThat(state.items.map { it.isEditable }).containsExactly(true, true)
+        // There's no such schedule in the database
+        assertThat(state.items.map { it.problem }).isEqualToList(null, MissingSchedule)
       }
     }
 
@@ -160,6 +170,50 @@ class EditAutomationsViewModelTest {
   }
 
   @Test
+  fun `Finds schedules that can't be used`() {
+    val schedules =
+      listOf(
+        schedule("rent", "Rent"),
+        schedule("gym", "Gym", completed = true),
+        schedule("a", "Twice"),
+        schedule("b", "Twice"),
+      )
+    val byId = Template.Schedule(name = "Old name", ScheduleId("rent"), priority = 1)
+    val templates =
+      listOf(
+        rent,
+        byId,
+        byId.copy(scheduleId = ScheduleId("gym")),
+        byId.copy(scheduleId = ScheduleId("gone")),
+        rent.copy(name = "Twice"),
+        rent.copy(name = null),
+        rent.copy(adjustment = 1001.0, adjustmentType = Percent),
+      )
+    val problems =
+      templates.indices.map { templates.problemAt(it, YearMonth(2026, 4), emptyMap(), schedules) }
+    assertThat(problems)
+      .isEqualToList(
+        null,
+        null,
+        MissingSchedule,
+        MissingSchedule,
+        MissingSchedule,
+        MissingSchedule,
+        AdjustmentOutOfRange,
+      )
+  }
+
+  @Test
+  fun `Only offers named schedules that aren't completed`() {
+    val rent = PHONE.copy(id = ScheduleId("rent"), name = "Rent")
+    schedulesLoader.schedules =
+      persistentListOf(PHONE, PHONE.copy(name = null), PHONE.copy(isCompleted = true), rent)
+    runAutomationsTest(monthly(50.0)) { viewModel ->
+      viewModel.state.test { assertThat(awaitLoaded().schedules).isEqualToList(PHONE, rent) }
+    }
+  }
+
+  @Test
   fun `Finds conflicts between automations`() {
     val templates = listOf(percentage(60.0, "salary"), percentage(50.0, "salary"))
     assertThat(templates.findConflict(INCOME) { "Salary" })
@@ -245,7 +299,7 @@ class EditAutomationsViewModelTest {
 
   private fun problems(vararg templates: Template) =
     templates.indices.map {
-      templates.toList().problemAt(it, YearMonth(2026, 4), INCOME)
+      templates.toList().problemAt(it, YearMonth(2026, 4), INCOME, emptyList())
     }
 
   private suspend fun ReceiveTurbine<EditAutomationsState>.awaitLoaded():
@@ -276,6 +330,7 @@ class EditAutomationsViewModelTest {
           writer = writer,
           categoryDao = CategoryDao(database),
           scheduleDao = ScheduleDao(database),
+          schedulesLoader = schedulesLoader,
           calendar = { LocalDate(2026, 4, 15) },
           budgetScope = BudgetCoroutineScope(backgroundScope),
           viewModelContext = unconfinedViewModelContext,
@@ -294,6 +349,44 @@ class EditAutomationsViewModelTest {
       )
     val rent = Template.Schedule(name = "Rent", priority = 1)
     val cap = Template.Cap(500.0, period = Monthly)
+
+    val PHONE =
+      Schedule(
+        id = ScheduleId("phone"),
+        name = "Phone",
+        ruleId = RuleId("phone"),
+        nextDate = LocalDate(2026, 4, 28),
+        isCompleted = false,
+        postsTransaction = false,
+        customUpcomingLength = null,
+        payeeId = PayeeId("fast-net"),
+        payeeName = "Fast Net",
+        accountId = AccountId("current"),
+        accountName = "Current",
+        amount = Amount(-120.0),
+        amountOp = Operator.Is,
+        date = LocalDate(2026, 4, 28),
+        status = Upcoming,
+      )
+
+    fun schedule(id: String, name: String, completed: Boolean = false) =
+      GetAllActive(
+        id = ScheduleId(id),
+        name = name,
+        rule = RuleId(id),
+        custom_upcoming_length = null,
+        next_date = null,
+        completed = completed,
+        posts_transaction = false,
+        tombstone = false,
+        _payee = null,
+        _account = null,
+        _amount = null,
+        _amountOp = null,
+        _date = null,
+        _conditions = null,
+        _actions = null,
+      )
 
     fun percentage(percent: Double, category: String) =
       Template.Percentage(percent, previous = false, category = category, priority = 1)

@@ -5,9 +5,15 @@ import aktual.budget.budgeting.vm.AutomationItem
 import aktual.budget.budgeting.vm.EditAutomationsState
 import aktual.budget.budgeting.vm.EditAutomationsViewModel
 import aktual.budget.budgeting.vm.IncomeCategory
+import aktual.budget.model.AccountId
 import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
+import aktual.budget.model.Operator
+import aktual.budget.model.PayeeId
+import aktual.budget.model.RuleId
+import aktual.budget.model.ScheduleId
 import aktual.budget.model.Template
+import aktual.budget.schedules.domain.Schedule
 import aktual.core.icons.Add
 import aktual.core.icons.AktualIcons
 import aktual.core.icons.Refresh
@@ -94,6 +100,7 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import org.jetbrains.compose.resources.getString
 
@@ -246,6 +253,7 @@ internal fun EditAutomationsScaffold(
           hasGoal = loaded.hasGoal,
           draftAmount = draftAmount,
           incomeCategories = loaded.incomeCategories,
+          schedules = loaded.schedules,
           onSheet = { sheet = it },
           onAction = onAction::invoke,
         )
@@ -462,6 +470,8 @@ private fun ColumnScope.ShimmerAutomations() {
   }
 }
 
+private const val PHONE_BILLS = "Phone bills"
+
 private val PREVIEW_WEEKLY =
   AutomationItem(
     id = 0,
@@ -496,8 +506,8 @@ internal val PREVIEW_AUTOMATIONS_FROM_NOTES =
         PREVIEW_WEEKLY,
         AutomationItem(
           id = 1,
-          template = Template.Schedule(name = "Phone bills", priority = 1),
-          source = "Phone bills",
+          template = Template.Schedule(name = PHONE_BILLS, priority = 1),
+          source = PHONE_BILLS,
           amount = Amount(12_000L),
         ),
         AutomationItem(id = 2, template = Template.LongTermGoal(1_000.0)),
@@ -578,6 +588,57 @@ internal val PREVIEW_AUTOMATIONS_CONFLICT =
     incomeCategories = persistentListOf(PREVIEW_SALARY),
   )
 
+private val PREVIEW_BILLS =
+  Schedule(
+    id = ScheduleId("phone"),
+    name = PHONE_BILLS,
+    ruleId = RuleId("phone"),
+    nextDate = LocalDate(2026, 12, 28),
+    isCompleted = false,
+    postsTransaction = false,
+    customUpcomingLength = null,
+    payeeId = PayeeId("fast-net"),
+    payeeName = "Fast Net",
+    accountId = AccountId("current"),
+    accountName = "Current",
+    amount = Amount(-12_000L),
+    amountOp = Operator.Is,
+    date = LocalDate(2026, 12, 28),
+    status = Upcoming,
+  )
+
+internal val PREVIEW_AUTOMATIONS_SCHEDULES =
+  PREVIEW_AUTOMATIONS.copy(
+    items =
+      persistentListOf(
+        AutomationItem(
+          id = 0,
+          template = Template.Schedule(PHONE_BILLS, ScheduleId("phone"), priority = 1),
+          source = PHONE_BILLS,
+          amount = Amount(12_000L),
+        ),
+        AutomationItem(
+          id = 1,
+          template = Template.Schedule("Gym", ScheduleId("gym"), full = true, priority = 1),
+          source = "Gym",
+          problem = MissingSchedule,
+        ),
+      ),
+    projected = null,
+    schedules =
+      persistentListOf(
+        PREVIEW_BILLS,
+        PREVIEW_BILLS.copy(
+          id = ScheduleId("rent"),
+          name = "Rent",
+          nextDate = LocalDate(2027, 1, 1),
+          payeeName = "Landlord",
+          amount = Amount(-120_000L),
+          status = Scheduled,
+        ),
+      ),
+  )
+
 internal val PREVIEW_AUTOMATIONS_UNREADABLE =
   EditAutomationsState.Unreadable(
     categoryName = "Groceries",
@@ -590,6 +651,7 @@ private class EditAutomationsStateProvider :
     "From notes" to PREVIEW_AUTOMATIONS_FROM_NOTES,
     "Problem" to PREVIEW_AUTOMATIONS_PROBLEM,
     "More types" to PREVIEW_AUTOMATIONS_MORE,
+    "Schedules" to PREVIEW_AUTOMATIONS_SCHEDULES,
     "Conflict" to PREVIEW_AUTOMATIONS_CONFLICT,
     "Empty" to PREVIEW_AUTOMATIONS.copy(items = persistentListOf(), hasChanges = false),
     "Unreadable" to PREVIEW_AUTOMATIONS_UNREADABLE,

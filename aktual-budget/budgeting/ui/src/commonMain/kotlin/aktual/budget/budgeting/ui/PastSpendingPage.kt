@@ -18,8 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastForEach
-import kotlin.math.absoluteValue
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.YearMonth
 
@@ -29,61 +27,39 @@ private enum class PastMode {
   CopyMonth,
 }
 
-private enum class Adjustment(val sign: Int, val type: Template.AdjustmentType?) {
-  NoChange(sign = 0, type = null),
-  IncreasePercent(sign = 1, type = Percent),
-  DecreasePercent(sign = -1, type = Percent),
-  IncreaseAmount(sign = 1, type = Fixed),
-  DecreaseAmount(sign = -1, type = Fixed),
-}
-
 private class PastSpendingForm(
   private val original: Template,
   val months: TextFieldState,
   val weeks: TextFieldState,
-  val percent: TextFieldState,
-  val amount: TextFieldState,
+  val adjustment: AdjustmentForm,
   val priority: TextFieldState,
   val note: TextFieldState,
 ) {
   private var pickedMode by mutableStateOf(original.mode())
   var weekday by mutableStateOf((original as? WeeklyAverage)?.weekday ?: MONDAY)
-  var adjustment by mutableStateOf((original as? Adjustable).toAdjustment())
 
   var mode: PastMode
     get() = pickedMode
     set(value) {
       // Upstream drops fixed amounts here, since a weekly average adds them once a week
-      if (value != pickedMode && adjustment.type == Fixed) adjustment = NoChange
+      if (value != pickedMode) adjustment.dropFixed()
       pickedMode = value
     }
 
   val count: TextFieldState
     get() = if (mode == WeekAverage) weeks else months
 
-  // Null if it's not a number that can be used
-  @Composable
-  fun adjustBy(): Double? =
-    when (adjustment) {
-      NoChange -> null
-      IncreasePercent -> percent.decimal()?.takeIf { it <= MAX_INCREASE }
-      DecreasePercent -> percent.decimal()?.takeIf { it < MAX_DECREASE }
-      IncreaseAmount,
-      DecreaseAmount -> amount.amount()
-    }
-
   @Composable
   fun result(): Template? {
     val count = count.number()?.takeIf { it > 0 }
     val priority = priority.number()
-    val adjustBy = adjustBy()
-    val isMissingAdjustment = mode != CopyMonth && adjustment != NoChange && adjustBy == null
-    if (count == null || priority == null || isMissingAdjustment) return null
-    val signed = adjustBy?.let { it * adjustment.sign }
+    val isValid = mode == CopyMonth || adjustment.isValid()
+    if (count == null || priority == null || !isValid) return null
+    val [adjustBy, type] = adjustment.result()
     val note = note.note()
     return when (mode) {
-      MonthAverage -> Template.Average(count, signed, adjustment.type, priority, note)
-      WeekAverage -> Template.WeeklyAverage(count, weekday, signed, adjustment.type, priority, note)
+      MonthAverage -> Template.Average(count, adjustBy, type, priority, note)
+      WeekAverage -> Template.WeeklyAverage(count, weekday, adjustBy, type, priority, note)
       CopyMonth -> Template.Copy(count, (original as? Copy)?.limit, priority, note)
     }
   }
@@ -110,20 +86,15 @@ internal fun PastSpendingPage(
 
 @Composable
 private fun rememberPastSpendingForm(template: Template.Prioritised): PastSpendingForm {
-  val adjustable = template as? Template.Adjustable
-  val adjustBy = adjustable?.adjustment?.absoluteValue ?: 0.0
-  val isFixed = adjustable?.adjustmentType == Fixed
   val initialMonths =
     (template as? Average)?.numMonths ?: (template as? Copy)?.lookBack ?: DEFAULT_MONTHS
   val initialWeeks = (template as? WeeklyAverage)?.numWeeks ?: DEFAULT_WEEKS
   val months = rememberTextFieldState(initialMonths.toString())
   val weeks = rememberTextFieldState(initialWeeks.toString())
-  val percent =
-    rememberTextFieldState(if (isFixed || adjustBy == 0.0) "" else adjustBy.toPlainText())
-  val amount = rememberAmountState(if (isFixed) adjustBy else 0.0)
+  val adjustment = rememberAdjustmentForm(template as? Adjustable)
   val priority = rememberTextFieldState(template.priority.toString())
   val note = rememberTextFieldState(template.note().orEmpty())
-  return remember { PastSpendingForm(template, months, weeks, percent, amount, priority, note) }
+  return remember { PastSpendingForm(template, months, weeks, adjustment, priority, note) }
 }
 
 @Composable
@@ -164,32 +135,9 @@ private fun ColumnScope.PastSpendingFields(form: PastSpendingForm) {
     }
   }
 
-  if (form.mode != CopyMonth) AdjustmentFields(form)
+  if (form.mode != CopyMonth) AdjustmentFields(form.adjustment)
   PriorityField(form.priority)
   TextInput(label = Strings.automationsNote, state = form.note)
-}
-
-@Composable
-private fun AdjustmentFields(form: PastSpendingForm) = Fields {
-  Labelled(label = Strings.automationsAdjust) {
-    AktualExposedDropDownMenu(
-      value = form.adjustment,
-      onValueChange = { form.adjustment = it },
-      options = ADJUSTMENTS,
-      string = { it.string() },
-    )
-  }
-  if (form.adjustment != NoChange) {
-    val isFixed = form.adjustment.type == Fixed
-    val state = if (isFixed) form.amount else form.percent
-    TextInput(
-      modifier = Modifier.weight(1f),
-      label = if (isFixed) Strings.commonAmount else Strings.automationsPercentagePercent,
-      state = state,
-      keyboardType = Decimal,
-      isError = state.text.isNotBlank() && form.adjustBy() == null,
-    )
-  }
 }
 
 @Composable
@@ -198,16 +146,6 @@ private fun PastMode.string(): String =
     MonthAverage -> Strings.automationsHistoryMonths
     WeekAverage -> Strings.automationsHistoryWeeks
     CopyMonth -> Strings.automationsHistoryCopy
-  }
-
-@Composable
-private fun Adjustment.string(): String =
-  when (this) {
-    NoChange -> Strings.automationsAdjustNone
-    IncreasePercent -> Strings.automationsAdjustIncreasePercent
-    DecreasePercent -> Strings.automationsAdjustDecreasePercent
-    IncreaseAmount -> Strings.automationsAdjustIncreaseAmount
-    DecreaseAmount -> Strings.automationsAdjustDecreaseAmount
   }
 
 private fun Template.mode(): PastMode =
@@ -234,23 +172,9 @@ private fun Template.note(): String? =
     ?: (this as? WeeklyAverage)?.description
     ?: (this as? Copy)?.description
 
-private fun Template.Adjustable?.toAdjustment(): Adjustment {
-  val value = this?.adjustment ?: 0.0
-  val isFixed = this?.adjustmentType == Fixed
-  return when {
-    value == 0.0 -> NoChange
-    value > 0 -> if (isFixed) IncreaseAmount else IncreasePercent
-    else -> if (isFixed) DecreaseAmount else DecreasePercent
-  }
-}
-
 internal val NewAverage = Template.Average(numMonths = DEFAULT_MONTHS, priority = DEFAULT_PRIORITY)
 
 private const val DEFAULT_MONTHS = 3
 private const val DEFAULT_WEEKS = 12
 
 // Percentages, from validateAutomation.ts upstream
-private const val MAX_INCREASE = 1000.0
-private const val MAX_DECREASE = 100.0
-
-private val ADJUSTMENTS = Adjustment.entries.toImmutableList()
