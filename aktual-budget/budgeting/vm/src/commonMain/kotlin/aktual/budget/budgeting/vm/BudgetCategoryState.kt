@@ -26,11 +26,21 @@ sealed interface BudgetCategoryState {
     val current: YearMonth,
     // Oldest first, up to twelve months ending at the month the screen opened on
     val history: ImmutableList<CategoryHistoryMonth>,
+    // Null if goal templates are off, or the category can't have them
+    val automations: AutomationsSummary? = null,
   ) : BudgetCategoryState {
     val selectedMonth: CategoryHistoryMonth?
       get() = history.firstOrNull { it.month == selected }
   }
 }
+
+@Immutable
+data class AutomationsSummary(
+  val count: Int,
+  // What they'd budget in the selected month with unlimited funds. Null if they have errors
+  val projected: Amount?,
+  val hasUnreadableLines: Boolean,
+)
 
 // Amounts keep their transaction sign, so spending is negative
 @Immutable

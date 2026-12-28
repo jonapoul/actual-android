@@ -40,6 +40,8 @@ flowchart TD
   subgraph budgetNavRail["Budget Nav Rail"]
     home["Home"]
     budget["Budget"]
+    budgetCategory["Budget Category"]
+    editAutomations["Edit Automations"]
     reorderCategories["Reorder Categories"]
     transactions["Transactions"]
     accountTransactions["Account Transactions"]
@@ -184,6 +186,9 @@ flowchart TD
 
   budget --review uncategorised--> uncategorisedTransactions
   budget --reorder categories--> reorderCategories
+  budget --tap category--> budgetCategory
+  budgetCategory --budget automations--> editAutomations
+  budgetCategory --view transactions--> transactions
 
   transactions --tap transaction--> transaction
   accountTransactions --tap transaction--> transaction

@@ -85,7 +85,7 @@ private fun ReportItem(title: String, text: String) =
   }
 
 @Composable
-private fun TemplateError.message(): String =
+internal fun TemplateError.message(): String =
   when (this) {
     is Unreadable -> Strings.budgetingTemplateErrorUnreadable(line.trim())
     Unsupported -> Strings.budgetingTemplateErrorUnsupported

@@ -32,6 +32,7 @@ import aktual.test.inMemoryDriverFactory
 import aktual.test.isEqualToList
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.use
+import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsOnly
 import assertk.assertions.isEmpty
@@ -84,6 +85,17 @@ internal class CategoryAutomationsTest {
     )
     assertThat(automations.load(CAT1))
       .isEqualTo(LoadedAutomations(stored, isFromNotes = false, unreadableLines = emptyList()))
+  }
+
+  @Test
+  fun `Observes notes turning into automations`() = runAutomationsTest {
+    automations.observe(CAT1).test {
+      assertThat(awaitItem().templates).isEmpty()
+
+      automations.save(FEB, CAT1, listOf(monthly))
+      assertThat(expectMostRecentItem())
+        .isEqualTo(LoadedAutomations(listOf(monthly), isFromNotes = false, emptyList()))
+    }
   }
 
   @Test

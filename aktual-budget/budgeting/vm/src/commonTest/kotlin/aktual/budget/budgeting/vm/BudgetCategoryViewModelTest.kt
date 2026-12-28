@@ -8,6 +8,7 @@ import aktual.budget.db.dao.PreferencesDao
 import aktual.budget.model.Amount
 import aktual.budget.model.BudgetId
 import aktual.budget.model.CategoryId
+import aktual.budget.model.Template
 import aktual.test.TestCalendar
 import aktual.test.TestCoroutineContexts
 import aktual.test.inMemoryDriverFactory
@@ -22,9 +23,11 @@ import assertk.assertions.extracting
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import kotlin.test.Test
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -35,6 +38,8 @@ import kotlinx.datetime.YearMonth
 class BudgetCategoryViewModelTest {
   private val calendar = TestCalendar(LocalDate(2026, 4, 15))
   private val writer = RecordingBudgetWriter()
+  private val automations = FakeCategoryAutomations()
+  private val templates = FakeTemplateRunner()
 
   @Test
   fun `History matches each month's budget`() = runCategoryTest { viewModel, calculator ->
@@ -145,6 +150,36 @@ class BudgetCategoryViewModelTest {
       }
     }
 
+  @Test
+  fun `Summarises automations while goal templates are on`() = runCategoryTest { viewModel, _ ->
+    viewModel.state.test {
+      assertThat(awaitLoaded().automations).isNull()
+
+      automations.loaded.update { it.copy(templates = listOf(monthly(50.0), monthly(25.0))) }
+      templates.enable()
+      assertThat(awaitLoaded().automations)
+        .isEqualTo(AutomationsSummary(count = 2, Amount(75.0), hasUnreadableLines = false))
+
+      automations.loaded.update { it.copy(unreadableLines = listOf("#template oops")) }
+      assertThat(awaitLoaded().automations?.hasUnreadableLines).isEqualTo(true)
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun `Income has no automations in an envelope budget`() =
+    runCategoryTest(category = CategoryId("salary")) { viewModel, _ ->
+      templates.enable()
+      advanceUntilIdle()
+      viewModel.state.test {
+        assertThat(awaitLoaded().automations).isNull()
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  private fun monthly(amount: Double) =
+    Template.Periodic(amount, Template.Period(Month, amount = 1), priority = 1)
+
   private suspend fun ReceiveTurbine<BudgetCategoryState>.awaitLoaded():
     BudgetCategoryState.Loaded {
     var item = awaitItem()
@@ -164,11 +199,13 @@ class BudgetCategoryViewModelTest {
       val calculator = database.calculator(this)
       action(
         BudgetCategoryViewModel(
-          category,
-          APRIL,
-          calculator,
-          writer,
-          calendar,
+          category = category,
+          month = APRIL,
+          calculator = calculator,
+          writer = writer,
+          automations = automations,
+          templates = templates,
+          calendar = calendar,
           viewModelContext = viewModelContext,
         ),
         calculator,

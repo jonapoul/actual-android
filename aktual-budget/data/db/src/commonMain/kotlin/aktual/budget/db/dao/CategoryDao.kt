@@ -14,6 +14,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 @Inject
@@ -67,6 +68,9 @@ class CategoryDao(database: BudgetDatabase) {
   suspend fun templateSources(): List<TemplateSources> = queries.withResult {
     templateSources().awaitAsList()
   }
+
+  fun observeTemplateSources(): Flow<List<TemplateSources>> =
+    queries.templateSources().asFlow().map { it.awaitAsList() }.distinctUntilChanged()
 
   suspend fun cleanupSources(): List<CleanupSources> = queries.withResult {
     cleanupSources().awaitAsList()

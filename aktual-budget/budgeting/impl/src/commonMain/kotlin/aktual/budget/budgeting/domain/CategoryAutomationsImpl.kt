@@ -16,6 +16,9 @@ import aktual.budget.utils.BudgetSync
 import aktual.core.utils.UuidGenerator
 import aktual.di.BudgetScope
 import dev.zacsweers.metro.ContributesBinding
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.YearMonth
 
 @ContributesBinding(BudgetScope::class)
@@ -29,8 +32,16 @@ internal constructor(
   private val dataLoader: TemplateDataLoader,
   private val uuids: UuidGenerator,
 ) : CategoryAutomations {
-  override suspend fun load(category: CategoryId): LoadedAutomations {
-    val source = source(category)
+  override suspend fun load(category: CategoryId): LoadedAutomations = load(source(category))
+
+  override fun observe(category: CategoryId): Flow<LoadedAutomations> =
+    categoryDao
+      .observeTemplateSources()
+      .map { sources -> sources.firstOrNull { it.id == category } }
+      .distinctUntilChanged()
+      .map(::load)
+
+  private suspend fun load(source: TemplateSources?): LoadedAutomations {
     val isFromNotes = source != null && !source.template_settings.isAutomation
     return LoadedAutomations(
       templates =

@@ -34,6 +34,11 @@ import kotlinx.serialization.Serializable
 data class BudgetCategoryNavRoute(val category: CategoryId, val month: YearMonth) :
   BudgetNavKey.Budget
 
+// One category's goal templates, with their amounts for the month
+@Serializable
+data class EditAutomationsNavRoute(val category: CategoryId, val month: YearMonth) :
+  BudgetNavKey.Budget
+
 // Dragging categories and groups into a new order on the budget page
 @Serializable data object ReorderCategoriesNavRoute : BudgetNavKey.Budget
 

@@ -40,6 +40,7 @@ class ReadmeScreenshots {
         onBack = {},
         onSelect = {},
         onViewTransactions = {},
+        onEditAutomations = {},
         onHide = {},
         onRename = {},
         onDelete = {},

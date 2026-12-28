@@ -1,0 +1,249 @@
+package aktual.budget.budgeting.vm
+
+import aktual.budget.budgeting.domain.BudgetWriter
+import aktual.budget.budgeting.domain.CategoryAutomations
+import aktual.budget.budgeting.domain.LoadedAutomations
+import aktual.budget.budgeting.domain.TemplatePreview
+import aktual.budget.budgeting.domain.UndoToken
+import aktual.budget.db.dao.CategoryDao
+import aktual.budget.db.dao.ScheduleDao
+import aktual.budget.model.Amount
+import aktual.budget.model.CategoryId
+import aktual.budget.model.ScheduleId
+import aktual.budget.model.Template
+import aktual.core.utils.finally
+import aktual.core.utils.runSuspendCatching
+import aktual.di.BudgetCoroutineScope
+import aktual.di.BudgetScope
+import aktual.di.ViewModelContext
+import aktual.di.newScope
+import aktual.log
+import androidx.compose.runtime.Stable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.datetime.YearMonth
+
+/**
+ * Edits one category's goal templates, as upstream's budget automations modal does
+ * (packages/desktop-client/src/components/modals/BudgetAutomationsModal). Nothing is stored until
+ * it's saved.
+ */
+@Stable
+@AssistedInject
+class EditAutomationsViewModel
+internal constructor(
+  @Assisted private val category: CategoryId,
+  @Assisted private val month: YearMonth,
+  private val automations: CategoryAutomations,
+  private val writer: BudgetWriter,
+  private val categoryDao: CategoryDao,
+  private val scheduleDao: ScheduleDao,
+  private val budgetScope: BudgetCoroutineScope,
+  viewModelContext: ViewModelContext,
+) : ViewModel(viewModelContext.newScope()) {
+  private val mutableLoad = MutableStateFlow<Load>(Loading)
+  private val mutableEntries = MutableStateFlow<List<Entry>>(emptyList())
+  private val mutableIsSaving = MutableStateFlow(false)
+  private val mutableDraft = MutableStateFlow<Template?>(null)
+  private var nextId = 0
+
+  private val mutableEvents =
+    MutableSharedFlow<EditAutomationsEvent>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
+  val events: SharedFlow<EditAutomationsEvent> = mutableEvents.asSharedFlow()
+
+  // The amounts come with their entries, so a new entry never shows against an old amount
+  val state: StateFlow<EditAutomationsState> =
+    combine(
+        combine(mutableLoad, mutableEntries, ::Pair).mapLatest { [load, entries] ->
+          buildState(load, entries)
+        },
+        mutableIsSaving,
+      ) { state, isSaving ->
+        if (state is Loaded) state.copy(isSaving = isSaving) else state
+      }
+      .stateIn(viewModelScope, Eagerly, Loading)
+
+  // What the automation being edited would budget by itself
+  val draftAmount: StateFlow<Amount?> =
+    mutableDraft
+      .mapLatest { draft -> draft?.let { (preview(listOf(it)) as? Computed)?.budgeted } }
+      .stateIn(viewModelScope, Eagerly, null)
+
+  init {
+    viewModelScope.launch { load() }
+  }
+
+  fun setDraft(template: Template?) = mutableDraft.update { template }
+
+  // Adds it when there's no ID
+  fun put(id: Int?, template: Template) = mutableEntries.update { entries ->
+    if (id == null) {
+      entries + Entry(nextId++, template)
+    } else {
+      entries.map { if (it.id == id) it.copy(template = template) else it }
+    }
+  }
+
+  fun delete(id: Int) = mutableEntries.update { entries -> entries.filter { it.id != id } }
+
+  fun revert() {
+    val ready = mutableLoad.value as? Ready ?: return
+    mutableEntries.update { ready.saved }
+  }
+
+  fun save() {
+    val loaded = state.value as? Loaded ?: return
+    if (!loaded.canSave || mutableIsSaving.value) return
+    val templates = mutableEntries.value.map { it.template }
+    mutableIsSaving.update { true }
+    viewModelScope.launch {
+      runSuspendCatching { automations.save(month, category, templates) }
+        .onSuccess { token -> mutableEvents.tryEmit(EditAutomationsEvent.Saved(token)) }
+        .onFailure { e ->
+          log.e(TAG, e) { "Failed saving automations for $category" }
+          mutableEvents.tryEmit(SaveFailed)
+        }
+        .finally { mutableIsSaving.update { false } }
+    }
+  }
+
+  // The screen has closed by now, so this outlives the view model
+  fun undo(token: UndoToken) {
+    budgetScope.launch {
+      runSuspendCatching { writer.undo(token) }
+        .onFailure { e -> log.e(TAG, e) { "Failed undoing automations for $category" } }
+    }
+  }
+
+  private suspend fun load() {
+    runSuspendCatching(::loadReady)
+      .onSuccess { ready ->
+        mutableEntries.update { ready.saved }
+        mutableLoad.update { ready }
+      }
+      .onFailure { e ->
+        log.e(TAG, e) { "Failed loading automations for $category" }
+        mutableLoad.update { Failed }
+      }
+  }
+
+  private suspend fun loadReady(): Load.Ready {
+    val loaded = automations.load(category)
+    return Load.Ready(
+      name = categoryDao.name(category).orEmpty(),
+      loaded = loaded,
+      saved = loaded.templates.map { Entry(nextId++, it) },
+      schedules = scheduleDao.getAll().associate { it.id to it.name },
+      incomeCategories = categoryDao.incomeNames(),
+    )
+  }
+
+  private suspend fun buildState(load: Load, entries: List<Entry>): EditAutomationsState =
+    when (load) {
+      Loading -> Loading
+      Failed -> Failed
+      is Ready ->
+        if (load.loaded.unreadableLines.isEmpty()) {
+          buildLoaded(load, entries)
+        } else {
+          EditAutomationsState.Unreadable(load.name, load.loaded.unreadableLines.toImmutableList())
+        }
+    }
+
+  private suspend fun buildLoaded(
+    ready: Load.Ready,
+    entries: List<Entry>,
+  ): EditAutomationsState.Loaded {
+    val templates = entries.map { it.template }
+    val preview = preview(templates)
+    val computed = preview as? Computed
+    val items = entries.mapIndexed { index, [id, template] ->
+      AutomationItem(
+        id = id,
+        template = template,
+        source = ready.sourceOf(template),
+        amount = computed?.perTemplate?.getOrNull(index),
+        problem = templates.problemAt(index),
+      )
+    }
+    return EditAutomationsState.Loaded(
+      categoryName = ready.name,
+      month = month,
+      items = items.toImmutableList(),
+      projected = computed?.budgeted?.takeIf { items.all { item -> item.problem == null } },
+      previewError = (preview as? Failed)?.error,
+      isFromNotes = ready.loaded.isFromNotes,
+      hasChanges = entries != ready.saved,
+    )
+  }
+
+  private suspend fun preview(templates: List<Template>): TemplatePreview? = runSuspendCatching {
+    automations.preview(month, category, templates)
+  }
+    .onFailure { e -> log.e(TAG, e) { "Failed previewing automations for $category" } }
+    .getOrNull()
+
+  private data class Entry(val id: Int, val template: Template)
+
+  private sealed interface Load {
+    data object Loading : Load
+
+    data object Failed : Load
+
+    data class Ready(
+      val name: String,
+      val loaded: LoadedAutomations,
+      val saved: List<Entry>,
+      val schedules: Map<ScheduleId, String?>,
+      val incomeCategories: Map<CategoryId, String?>,
+    ) : Load {
+      fun sourceOf(template: Template): String? =
+        when (template) {
+          is Schedule -> template.scheduleId?.let(schedules::get) ?: template.name
+          is Percentage -> incomeCategories[CategoryId(template.category)] ?: template.category
+          is Periodic,
+          is By,
+          is Spend,
+          is Simple,
+          is Average,
+          is WeeklyAverage,
+          is Copy,
+          is Remainder,
+          is Refill,
+          is Cap,
+          is LongTermGoal,
+          is Invalid,
+          is Unknown -> null
+        }
+    }
+  }
+
+  @AssistedFactory
+  @ManualViewModelAssistedFactoryKey
+  @ContributesIntoMap(BudgetScope::class)
+  interface Factory : ManualViewModelAssistedFactory {
+    fun create(category: CategoryId, month: YearMonth): EditAutomationsViewModel
+  }
+
+  private companion object {
+    const val TAG = "EditAutomationsViewModel"
+  }
+}
