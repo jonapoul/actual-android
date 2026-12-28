@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.isEqualTo
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
@@ -65,6 +66,20 @@ class BudgetCategoryScaffoldTest {
     }
 
   @Test
+  fun `Nothing moves when the automations load`() {
+    var loadingTop = 0f
+    runCategoryTest(PREVIEW_CATEGORY.copy(automations = Loading)) {
+      onNodeWithText("Budget automations").assertExists()
+      loadingTop = topOf("History")
+    }
+    runCategoryTest(PREVIEW_CATEGORY) { assertThat(topOf("History")).isEqualTo(loadingTop) }
+    runCategoryTest(PREVIEW_CATEGORY.copy(automations = Failed)) {
+      onNodeWithText("Couldn’t load automations").assertExists()
+      assertThat(topOf("History")).isEqualTo(loadingTop)
+    }
+  }
+
+  @Test
   fun `No automations row when goal templates are off`() =
     runCategoryTest(PREVIEW_CATEGORY.copy(automations = null)) {
       onNodeWithText("Budget automations").assertDoesNotExist()
@@ -72,6 +87,8 @@ class BudgetCategoryScaffoldTest {
 
   private fun runCategoryTest(state: BudgetCategoryState, test: ComposeUiTest.() -> Unit) =
     runComposeUiTest {
+      // The shimmer never stops, so waiting for it to would hang
+      mainClock.autoAdvance = (state as? Loaded)?.automations != Loading
       setPreviewContent {
         BudgetCategoryScaffold(
           state = state,
@@ -86,4 +103,7 @@ class BudgetCategoryScaffoldTest {
       }
       test()
     }
+
+  private fun ComposeUiTest.topOf(text: String): Float =
+    onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
 }

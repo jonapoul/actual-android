@@ -77,41 +77,28 @@ internal constructor(
       .flatMapLatest { range -> calculator.observeRange(range) }
       .shareIn(viewModelScope, Eagerly, replay = 1)
 
-  // Previewed again when the budget changes, since some templates depend on it
+  // Null while goal templates are off
   private val summary: Flow<AutomationsSummary?> =
     templates
       .observeEnabled()
-      .flatMapLatest { isEnabled ->
-        if (isEnabled) {
-          combine(automations.observe(category), selected, months) { loaded, selected, _ ->
-              loaded to selected
-            }
-            .mapLatest { [loaded, selected] -> summarise(loaded, selected) }
-        } else {
-          flowOf(null)
-        }
-      }
-      .catch { e ->
-        log.e(TAG, e) { "Failed loading $category automations" }
-        emit(null)
-      }
-      .onStart { emit(null) }
+      .flatMapLatest { isEnabled -> if (isEnabled) observeSummary() else flowOf(null) }
       .distinctUntilChanged()
 
   val state: StateFlow<BudgetCategoryState> =
     combine(
-        months,
+        months.onStart<List<BudgetMonth>?> { emit(null) },
         selected,
         calendar.observeToday().map { it.yearMonth }.distinctUntilChanged(),
         summary,
       ) { months, selected, current, summary ->
-        months.toState(selected, current, summary)
+        months?.toState(selected, current, summary)
+          ?: BudgetCategoryState.Loading(hasAutomations = summary != null)
       }
       .catch { e ->
         log.e(TAG, e) { "Failed loading $category history" }
         emit(Failed)
       }
-      .stateIn(viewModelScope, Eagerly, Loading)
+      .stateIn(viewModelScope, Eagerly, BudgetCategoryState.Loading(hasAutomations = false))
 
   // Only months in the history can be picked
   fun select(month: YearMonth) {
@@ -127,12 +114,24 @@ internal constructor(
     }
   }
 
+  // Previewed again when the budget changes, since some templates depend on it
+  private fun observeSummary(): Flow<AutomationsSummary> =
+    combine(automations.observe(category), selected, months) { loaded, selected, _ ->
+        loaded to selected
+      }
+      .mapLatest<_, AutomationsSummary> { [loaded, selected] -> summarise(loaded, selected) }
+      .onStart { emit(Loading) }
+      .catch { e ->
+        log.e(TAG, e) { "Failed loading $category automations" }
+        emit(Failed)
+      }
+
   private suspend fun summarise(
     loaded: LoadedAutomations,
     month: YearMonth,
-  ): AutomationsSummary {
+  ): AutomationsSummary.Ready {
     val preview = automations.preview(month, category, loaded.templates)
-    return AutomationsSummary(
+    return AutomationsSummary.Ready(
       count = loaded.templates.size,
       projected = (preview as? Computed)?.budgeted,
       hasUnreadableLines = loaded.unreadableLines.isNotEmpty(),

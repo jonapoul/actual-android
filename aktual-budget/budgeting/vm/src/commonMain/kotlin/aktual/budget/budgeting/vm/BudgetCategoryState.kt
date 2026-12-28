@@ -9,7 +9,8 @@ import kotlinx.datetime.YearMonth
 
 @Immutable
 sealed interface BudgetCategoryState {
-  data object Loading : BudgetCategoryState
+  // [hasAutomations] leaves room for their card, once goal templates are known to be on
+  data class Loading(val hasAutomations: Boolean) : BudgetCategoryState
 
   // Deleted, or the budget failed to load
   data object Failed : BudgetCategoryState
@@ -35,12 +36,18 @@ sealed interface BudgetCategoryState {
 }
 
 @Immutable
-data class AutomationsSummary(
-  val count: Int,
-  // What they'd budget in the selected month with unlimited funds. Null if they have errors
-  val projected: Amount?,
-  val hasUnreadableLines: Boolean,
-)
+sealed interface AutomationsSummary {
+  data object Loading : AutomationsSummary
+
+  data object Failed : AutomationsSummary
+
+  data class Ready(
+    val count: Int,
+    // What they'd budget in the selected month with unlimited funds. Null if they have errors
+    val projected: Amount?,
+    val hasUnreadableLines: Boolean,
+  ) : AutomationsSummary
+}
 
 // Amounts keep their transaction sign, so spending is negative
 @Immutable
