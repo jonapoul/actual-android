@@ -282,8 +282,8 @@ private fun BalancePlot(
           val area =
             Path().apply {
               addPath(line)
-              lineTo(size.width - inset, size.height)
-              lineTo(inset, size.height)
+              lineTo(size.width - inset, plot.areaY)
+              lineTo(inset, plot.areaY)
               close()
             }
           val stroke = Stroke(width = LineWidth.toPx(), join = Round)
@@ -342,6 +342,9 @@ private class Plot(
   // Only when the balance crosses it
   val zeroY: Float? = if (min < 0L && max > 0L) y(0L) else null
 
+  // The area is shaded from the line towards zero, so it hangs from the top for a debt
+  val areaY: Float = zeroY ?: if (min < 0L) 0f else size.height
+
   fun offset(index: Int) = Offset(x(index), y(points[index].balance.toLong()))
 
   // A stepped line holds each balance until the next one, as daily balances do
@@ -392,6 +395,7 @@ private class BalanceChartProvider :
     "Loading" to BalanceChartState(Year, history = null),
     "Rising" to BalanceChartState(Year, previewHistory(120.0, 900.0, 400.0, 2100.0, 3412.60)),
     "Falling" to BalanceChartState(AllTime, previewHistory(3000.0, 2100.0, 2500.0, 800.0)),
+    "Debt" to BalanceChartState(Year, previewHistory(-9000.0, -8200.0, -7900.0, -6400.0)),
     "Crossing zero" to BalanceChartState(Year, previewHistory(-900.0, -400.0, 100.0, 650.0)),
     "Daily" to
       BalanceChartState(
