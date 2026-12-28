@@ -90,6 +90,7 @@ internal constructor(
       Format,
       Amounts,
       Dates,
+      BudgetType,
       Transactions,
       LauncherIcon,
       TrustedCertificates,
