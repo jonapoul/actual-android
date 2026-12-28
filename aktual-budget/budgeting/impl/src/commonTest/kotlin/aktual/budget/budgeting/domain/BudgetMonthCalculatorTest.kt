@@ -126,6 +126,21 @@ internal class BudgetMonthCalculatorTest {
   }
 
   @Test
+  fun `Switching budget type updates the month`() = runCalculatorTest { calculator, database ->
+    val preferences = database.preferences(this)
+    calculator.observe(YearMonth(2026, 4)).test {
+      assertThatNextEmission().isInstanceOf<BudgetMonth.Envelope>()
+
+      preferences[SyncedPrefKey.Global.BudgetType] = "tracking"
+      assertThatNextEmission().isInstanceOf<BudgetMonth.Tracking>()
+
+      preferences[SyncedPrefKey.Global.BudgetType] = "envelope"
+      assertThatNextEmission().isInstanceOf<BudgetMonth.Envelope>()
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
   fun `Envelope range matches each month on its own`() = runCalculatorTest { calculator, _ ->
     assertRangeMatchesMonths(calculator)
   }

@@ -1,5 +1,6 @@
 package aktual.prefs.vm
 
+import aktual.budget.model.BudgetType
 import aktual.budget.model.DbMetadataKey.Companion.BudgetName
 import aktual.budget.model.SyncedPrefKey.FeatureFlag
 import aktual.core.utils.flatMapLatestNotNull
@@ -7,6 +8,7 @@ import aktual.di.AppScope
 import aktual.di.BudgetScope
 import aktual.di.RunLevelState
 import aktual.prefs.BudgetFeatureFlags
+import aktual.prefs.BudgetTypePreferences
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Inject
@@ -61,6 +63,31 @@ class OpenBudgetFlagsImpl internal constructor(private val runLevelState: RunLev
           val values = FeatureFlag.entries.map { flag -> flags[flag].asFlow().map { flag to it } }
           combine(values) { pairs -> pairs.filter { it.second }.map { it.first }.toSet() }
         }
+      }
+      .distinctUntilChanged()
+}
+
+// The open budget's type, or null when none is open
+fun interface OpenBudgetType {
+  fun observe(): Flow<BudgetType?>
+}
+
+/** Gives code outside the budget graph, like [OpenBudgetTypeImpl], the open budget's type */
+@ContributesTo(BudgetScope::class)
+interface BudgetTypePreferencesGraph {
+  val budgetTypePreferences: BudgetTypePreferences
+}
+
+@Inject
+@ContributesBinding(AppScope::class)
+class OpenBudgetTypeImpl internal constructor(private val runLevelState: RunLevelState) :
+  OpenBudgetType {
+  override fun observe(): Flow<BudgetType?> =
+    runLevelState
+      .budget()
+      .flatMapLatest { graph ->
+        val preferences = (graph as? BudgetTypePreferencesGraph)?.budgetTypePreferences
+        preferences?.budgetType?.asFlow() ?: flowOf(null)
       }
       .distinctUntilChanged()
 }

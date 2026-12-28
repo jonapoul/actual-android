@@ -54,6 +54,7 @@ import aktual.prefs.vm.advanced.AdvancedSettingsViewModel
 import aktual.prefs.vm.amounts.AmountSettingsViewModel
 import aktual.prefs.vm.appicon.AppIconSettingsViewModel
 import aktual.prefs.vm.bars.BarSettingsViewModel
+import aktual.prefs.vm.budgettype.BudgetTypeSettingsViewModel
 import aktual.prefs.vm.certificates.TrustedCertificatesSettingsViewModel
 import aktual.prefs.vm.dates.DateSettingsViewModel
 import aktual.prefs.vm.diagnostics.DiagnosticsSettingsViewModel
@@ -249,6 +250,8 @@ abstract class ViewModelSmokeTest<G : TestAppGraph> {
   @Test fun dialogSettings() = testVm<DialogSettingsViewModel>()
 
   @Test fun dateSettings() = testVm<DateSettingsViewModel>()
+
+  @Test fun budgetTypeSettings() = testVm<BudgetTypeSettingsViewModel>()
 
   @Test fun advancedSettings() = testVm<AdvancedSettingsViewModel>()
 

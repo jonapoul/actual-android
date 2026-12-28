@@ -79,6 +79,11 @@ class DateSettingsNavigator(private val stack: NavStack<NavKey>) {
 }
 
 @Immutable
+class BudgetTypeSettingsNavigator(private val stack: NavStack<NavKey>) {
+  operator fun invoke() = stack.push(BudgetTypeSettingsNavRoute())
+}
+
+@Immutable
 class TransactionSettingsNavigator(private val stack: NavStack<NavKey>) {
   operator fun invoke(highlight: SettingsHighlight? = null) =
     stack.push(TransactionSettingsNavRoute(highlight))

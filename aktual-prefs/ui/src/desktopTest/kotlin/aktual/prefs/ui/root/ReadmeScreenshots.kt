@@ -9,6 +9,11 @@ class ReadmeScreenshots {
   @Test
   fun settings() =
     readmeScreenshot("feature_settings", budgetName = Demo.BUDGET_NAME, colors = DarkColors) {
-      SettingsScaffold(budgetName = Demo.BUDGET_NAME, showUpdateSettings = true, onAction = {})
+      SettingsScaffold(
+        budgetName = Demo.BUDGET_NAME,
+        budgetType = Envelope,
+        showUpdateSettings = true,
+        onAction = {},
+      )
     }
 }

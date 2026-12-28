@@ -23,6 +23,7 @@ enum class SettingsPage {
   Format,
   Amounts,
   Dates,
+  BudgetType,
   Transactions,
   LauncherIcon,
   Updates,
@@ -32,7 +33,8 @@ enum class SettingsPage {
 }
 
 // Pages holding the open budget's synced settings rather than this device's
-val BudgetSettingsPages: Set<SettingsPage> = setOf(Amounts, Dates, Advanced, Experimental)
+val BudgetSettingsPages: Set<SettingsPage> =
+  setOf(Amounts, Dates, BudgetType, Advanced, Experimental)
 
 enum class SettingsSearchKind {
   Page,

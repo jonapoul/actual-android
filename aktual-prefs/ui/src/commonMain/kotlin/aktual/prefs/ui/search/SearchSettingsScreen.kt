@@ -7,6 +7,7 @@ import aktual.core.icons.CloudDownload
 import aktual.core.icons.Pylon
 import aktual.core.icons.SettingsSliderAlternate
 import aktual.core.icons.Tuning
+import aktual.core.icons.Wallet
 import aktual.core.icons.material.Apps
 import aktual.core.icons.material.BlurOn
 import aktual.core.icons.material.CalendarViewWeek
@@ -252,6 +253,7 @@ private fun SettingsPage.icon(): ImageVector =
     Format -> MaterialIcons.Numbers
     Amounts -> MaterialIcons.Speed125
     Dates -> MaterialIcons.CalendarViewWeek
+    BudgetType -> AktualIcons.Wallet
     Transactions -> MaterialIcons.ReceiptLong
     Bars -> MaterialIcons.BlurOn
     SettingsPage.Dialogs -> MaterialIcons.Dialogs

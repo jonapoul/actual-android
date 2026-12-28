@@ -8,7 +8,9 @@ Settings that upstream syncs with the budget (its `SyncedPrefs`: currency, numbe
 
 Upstream's experimental feature flags (`SyncedPrefKey.FeatureFlag`, stored as `flags.<name>`) are synced the same way, through `BudgetFeatureFlags`. `ExperimentalSettingsViewModel` lists the flags Aktual supports in `Supported`; the rest show their synced value but can't be toggled. Add a flag there once Aktual implements it, and gate the feature on it like upstream does. Report flags are mapped by `WidgetType.featureFlag` (`aktual-budget:reports:vm`): `ChartDataLoader.load` shows a disabled card for those reports while their flag is off, the add report screen hides them, and `FormulaReportViewModel` checks its flag itself. `CurrencySupport` hides the currency group in `AmountSettingsViewModel`, but the stored currency still applies everywhere.
 
-Tests can use the in-memory fakes in `aktual-test` rather than writing new ones: `InMemoryPreference`, `InMemoryNullablePreference`, `FakeBudgetFormatPreferences`, `FakeSecurityPreferences` and `FakeBudgetFeatureFlags`.
+The budget type (envelope or tracking) is synced the same way through `BudgetTypePreferences`, and `BudgetTypeSettingsViewModel` asks before switching. The root screen, which is in `AppScope`, shows the current type through `OpenBudgetType`. `BudgetTypeGroup` in `components` is shared with the create budget screen.
+
+Tests can use the in-memory fakes in `aktual-test` rather than writing new ones: `InMemoryPreference`, `InMemoryNullablePreference`, `FakeBudgetFormatPreferences`, `FakeBudgetTypePreferences`, `FakeSecurityPreferences` and `FakeBudgetFeatureFlags`.
 
 The experimental page is in settings search as `SettingsPage.Experimental`, a budget page. `SettingsIndex` lists every flag by the same title the screen shows (`FeatureFlag.title` there must match `ExperimentalSettingsScreen`), so a new flag needs a title in both places. An index entry with a `flag` only shows in search, with everything in it, while the open budget has that flag on, read through `OpenBudgetFlags`. The currency group uses it for `CurrencySupport`, and `GoalTemplatesUi` for `GoalTemplates`.
 
@@ -22,7 +24,7 @@ The advanced page (`AdvancedSettingsViewModel`, a budget page) follows upstream'
 
 1. **Feed a config (if needed).** If the pref contributes to a config object (e.g. `BlurConfig`, `FormatConfig`), update the corresponding use case in `aktual-app/nav/src/commonMain/.../UseCases.kt`.
 
-1. **Add to state.** Each settings screen has its own `*SettingsState` under `aktual-prefs/vm/.../<screen>/` (`systemui`, `bars`, `dialogs`, `security`, `format`, `amounts`, `dates`, `transactions`, `theme`, `updates`). Add a field using the appropriate wrapper:
+1. **Add to state.** Each settings screen has its own `*SettingsState` under `aktual-prefs/vm/.../<screen>/` (`systemui`, `bars`, `dialogs`, `security`, `format`, `amounts`, `dates`, `budgettype`, `transactions`, `theme`, `updates`). Add a field using the appropriate wrapper:
    - `BooleanPreference` - toggle
    - `SliderPreference` - float slider with a `range` (see the factories in `SharedModels.kt`)
    - `ListPreference<T>` - enum dropdown

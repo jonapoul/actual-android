@@ -37,6 +37,9 @@ data class DiagnosticsSettingsNavRoute(val highlight: SettingsHighlight? = null)
 @Serializable data class DateSettingsNavRoute(val highlight: SettingsHighlight? = null) : NavKey
 
 @Serializable
+data class BudgetTypeSettingsNavRoute(val highlight: SettingsHighlight? = null) : NavKey
+
+@Serializable
 data class TransactionSettingsNavRoute(val highlight: SettingsHighlight? = null) : NavKey
 
 @Serializable data class AdvancedSettingsNavRoute(val highlight: SettingsHighlight? = null) : NavKey

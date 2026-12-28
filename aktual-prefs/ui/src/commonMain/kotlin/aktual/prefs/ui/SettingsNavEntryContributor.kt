@@ -10,6 +10,8 @@ import aktual.core.nav.AppIconSettingsNavigator
 import aktual.core.nav.BackNavigator
 import aktual.core.nav.BarSettingsNavRoute
 import aktual.core.nav.BarSettingsNavigator
+import aktual.core.nav.BudgetTypeSettingsNavRoute
+import aktual.core.nav.BudgetTypeSettingsNavigator
 import aktual.core.nav.DateSettingsNavRoute
 import aktual.core.nav.DateSettingsNavigator
 import aktual.core.nav.DiagnosticsSettingsNavRoute
@@ -46,6 +48,7 @@ import aktual.prefs.ui.advanced.AdvancedSettingsScreen
 import aktual.prefs.ui.amounts.AmountSettingsScreen
 import aktual.prefs.ui.appicon.AppIconSettingsScreen
 import aktual.prefs.ui.bars.BarSettingsScreen
+import aktual.prefs.ui.budgettype.BudgetTypeSettingsScreen
 import aktual.prefs.ui.certificates.TrustedCertificatesSettingsScreen
 import aktual.prefs.ui.dates.DateSettingsScreen
 import aktual.prefs.ui.diagnostics.DiagnosticsSettingsScreen
@@ -82,6 +85,7 @@ class SettingsNavEntryContributor : NavEntryContributor {
         toAppIconSettings = AppIconSettingsNavigator(stack),
         toAmountSettings = AmountSettingsNavigator(stack),
         toDateSettings = DateSettingsNavigator(stack),
+        toBudgetTypeSettings = BudgetTypeSettingsNavigator(stack),
         toUpdateSettings = UpdateSettingsNavigator(stack),
         toDiagnosticsSettings = DiagnosticsSettingsNavigator(stack),
         toAdvancedSettings = AdvancedSettingsNavigator(stack),
@@ -108,6 +112,10 @@ class SettingsNavEntryContributor : NavEntryContributor {
 
     entry<DateSettingsNavRoute> { route ->
       DateSettingsScreen(BackNavigator(stack), route.highlight)
+    }
+
+    entry<BudgetTypeSettingsNavRoute> { route ->
+      BudgetTypeSettingsScreen(BackNavigator(stack), route.highlight)
     }
 
     entry<TransactionSettingsNavRoute> { route ->

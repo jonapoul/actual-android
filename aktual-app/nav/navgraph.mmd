@@ -20,6 +20,7 @@ flowchart TD
   formatSettings["Format Settings"]
   amountSettings["Amount Settings"]
   dateSettings["Date Settings"]
+  budgetTypeSettings["Budget Type Settings"]
   barSettings["Bar Settings"]
   dialogSettings["Dialog Settings"]
   appIconSettings["App Icon Settings"]
@@ -118,6 +119,8 @@ flowchart TD
   settings --tap amounts, budget open--> amountSettings
   settings --tap dates, budget open--> dateSettings
   searchSettings --tap result--> dateSettings
+  settings --tap budget type, budget open--> budgetTypeSettings
+  searchSettings --tap result--> budgetTypeSettings
   searchSettings --tap result--> transactionSettings
   searchSettings --tap result--> appIconSettings
   settings --tap updates, android release--> updateSettings
