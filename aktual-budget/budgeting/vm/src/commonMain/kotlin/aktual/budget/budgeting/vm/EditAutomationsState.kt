@@ -1,5 +1,7 @@
 package aktual.budget.budgeting.vm
 
+import aktual.budget.budgeting.domain.CleanupConfig
+import aktual.budget.budgeting.domain.CleanupPool
 import aktual.budget.budgeting.domain.TemplateError
 import aktual.budget.budgeting.domain.UndoToken
 import aktual.budget.model.Amount
@@ -33,12 +35,17 @@ sealed interface EditAutomationsState {
     val incomeCategories: ImmutableList<IncomeCategory> = persistentListOf(),
     // To link to, soonest first. Completed and unnamed ones can't be, as upstream
     val schedules: ImmutableList<Schedule> = persistentListOf(),
+    val cleanup: CleanupConfig = CleanupConfig(),
+    val pools: ImmutableList<CleanupPool> = persistentListOf(),
     val isFromNotes: Boolean,
     val hasChanges: Boolean,
     val isSaving: Boolean = false,
   ) : EditAutomationsState {
     val canSave: Boolean
       get() = hasChanges && !isSaving && conflict == null && items.none { it.isBlocked }
+
+    val isEmpty: Boolean
+      get() = items.isEmpty() && !cleanup.isConfigured
 
     val hasCap: Boolean
       get() = items.any { it.template is Cap }

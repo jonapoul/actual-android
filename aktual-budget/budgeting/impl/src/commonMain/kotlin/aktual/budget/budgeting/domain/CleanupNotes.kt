@@ -46,8 +46,7 @@ internal fun readCleanupNotes(
         parsed.cleanups.map(resolver::template)
       }
     if (current != stored) {
-      val json = current.takeIf { it.isNotEmpty() }?.let(CleanupTemplateJson::encode)
-      categoryChanges += localChange(CATEGORIES, source.id.value, "cleanup_def", json)
+      categoryChanges += localChange(CATEGORIES, source.id.value, "cleanup_def", current.toJson())
     }
     if (current.isNotEmpty()) templates[source.id] = current
   }
@@ -55,8 +54,17 @@ internal fun readCleanupNotes(
   return CleanupNotes(templates, resolver.names, failedLines, resolver.changes + categoryChanges)
 }
 
+// Null when there aren't any, as upstream
+internal fun List<CleanupTemplate>.toJson(): String? = takeIf {
+  it.isNotEmpty()
+}
+  ?.let(CleanupTemplateJson::encode)
+
 // packages/loot-core/src/server/budget/cleanup-groups.ts resolveCleanupGroup(). Names ignore case
-private class CleanupGroupResolver(groups: List<Cleanup_groups>, private val uuids: UuidGenerator) {
+internal class CleanupGroupResolver(
+  groups: List<Cleanup_groups>,
+  private val uuids: UuidGenerator,
+) {
   val changes = mutableListOf<LocalChange>()
   val names = groups.associateTo(mutableMapOf()) { it.id to it.name }
 

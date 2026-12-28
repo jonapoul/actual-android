@@ -1,6 +1,8 @@
 package aktual.budget.budgeting.vm
 
-import aktual.budget.budgeting.domain.LoadedAutomations
+import aktual.budget.budgeting.domain.CleanupConfig
+import aktual.budget.budgeting.domain.CleanupPool
+import aktual.budget.budgeting.domain.CleanupScope
 import aktual.budget.db.BudgetDatabase
 import aktual.budget.db.buildDatabase
 import aktual.budget.db.dao.CategoryDao
@@ -277,6 +279,36 @@ class EditAutomationsViewModelTest {
     }
 
   @Test
+  fun `Edits the cleanup`() {
+    val sends = CleanupConfig(toBudget = CleanupScope(sends = true))
+    automations.loaded.update {
+      it.copy(cleanup = sends, pools = listOf(CleanupPool("Food", categories = 2)))
+    }
+    runAutomationsTest { viewModel ->
+      viewModel.state.test {
+        val original = awaitLoaded()
+        assertThat(original.isEmpty).isFalse()
+        assertThat(original.cleanup).isEqualTo(sends)
+        assertThat(original.pools).isEqualToList(CleanupPool("Food", categories = 2))
+
+        viewModel.setCleanup(CleanupConfig())
+        val removed = awaitLoaded()
+        assertThat(removed.isEmpty).isTrue()
+        assertThat(removed.canSave).isTrue()
+
+        viewModel.revert()
+        assertThat(awaitLoaded()).isEqualTo(original)
+
+        viewModel.setCleanup(CleanupConfig())
+        awaitLoaded()
+        viewModel.save()
+        assertThat(automations.savedCleanup).isEqualTo(CleanupConfig())
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+  }
+
+  @Test
   fun `Unreadable note lines can't be edited`() {
     automations.loaded.update { it.copy(unreadableLines = listOf("#template oops")) }
     runAutomationsTest(isFromNotes = true) { viewModel ->
@@ -316,7 +348,7 @@ class EditAutomationsViewModelTest {
     action: suspend TestScope.(EditAutomationsViewModel) -> Unit,
   ) = runTest {
     automations.loaded.update {
-      LoadedAutomations(templates.toList(), isFromNotes, it.unreadableLines)
+      it.copy(templates = templates.toList(), isFromNotes = isFromNotes)
     }
     val driver = inMemoryDriverFactory().create(BudgetId("abc-123"), server = null)
     driver.use {

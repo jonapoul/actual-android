@@ -38,9 +38,11 @@ import assertk.assertions.containsOnly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.time.Clock
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -146,6 +148,47 @@ internal class CategoryAutomationsTest {
   }
 
   @Test
+  fun `Reads cleanups and pools from notes and automations`() = runAutomationsTest {
+    note("#cleanup source\n#cleanup Food sink 2")
+    run("INSERT INTO notes(id, note) VALUES ('income', '#cleanup Food')")
+
+    val loaded = automations.load(CAT1)
+    assertThat(loaded.cleanup)
+      .isEqualTo(
+        CleanupConfig(
+          toBudget = CleanupScope(sends = true),
+          pools = persistentListOf(PoolCleanup("Food", CleanupScope(receives = true, weight = 2))),
+        ),
+      )
+    // Nothing is stored by reading them
+    assertThat(groups()).isEmpty()
+    assertThat(automations.load(INCOME).cleanup.pools.single().scope.onlyOverspending).isTrue()
+
+    automations.save(FEB, CAT1, emptyList())
+    assertThat(automations.load(CAT1).cleanup).isEqualTo(loaded.cleanup)
+  }
+
+  @Test
+  fun `Changes the cleanup and undoes it`() = runAutomationsTest {
+    val sends = CleanupConfig(toBudget = CleanupScope(sends = true))
+    automations.save(FEB, CAT1, emptyList(), sends)
+    assertThat(cleanups()).isEqualToList(CleanupTemplate.Source(groupId = null))
+
+    val pool = PoolCleanup("Food", CleanupScope(receives = true, onlyOverspending = true))
+    val pooled = CleanupConfig(pools = persistentListOf(pool))
+    val token = automations.save(FEB, CAT1, emptyList(), pooled)
+    assertThat(cleanups()).isEqualToList(CleanupTemplate.Overspend(groups().single().id))
+    assertThat(automations.load(CAT1).cleanup).isEqualTo(pooled)
+    assertThat(automations.load(CAT1).pools).isEqualToList(CleanupPool("Food", categories = 1))
+
+    invoke(requireNotNull(token).changes)
+    assertThat(cleanups()).isEqualToList(CleanupTemplate.Source(groupId = null))
+
+    automations.save(FEB, CAT1, emptyList(), CleanupConfig())
+    assertThat(cleanups()).isEmpty()
+  }
+
+  @Test
   fun `Saving automations leaves the note and cleanups alone`() = runAutomationsTest {
     automations.save(FEB, CAT1, listOf(monthly))
     note("#template 50\n#cleanup source")
@@ -226,6 +269,13 @@ internal class CategoryAutomationsTest {
     }
 
     override fun schedule() = Unit
+
+    // Without changing the cleanup
+    suspend fun CategoryAutomations.save(
+      month: YearMonth,
+      category: CategoryId,
+      templates: List<Template>,
+    ) = save(month, category, templates, load(category).cleanup)
 
     suspend fun source(): TemplateSources? =
       categoryDao.templateSources().firstOrNull { it.id == CAT1 }

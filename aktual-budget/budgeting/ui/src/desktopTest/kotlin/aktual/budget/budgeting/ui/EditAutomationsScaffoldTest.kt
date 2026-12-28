@@ -1,5 +1,8 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.budgeting.domain.CleanupConfig
+import aktual.budget.budgeting.domain.CleanupScope
+import aktual.budget.budgeting.domain.PoolCleanup
 import aktual.budget.budgeting.vm.AutomationItem
 import aktual.budget.budgeting.vm.EditAutomationsState
 import aktual.budget.model.ScheduleId
@@ -154,6 +157,42 @@ class EditAutomationsScaffoldTest {
       onNodeWithText("This month has passed, so it no longer budgets anything").assertExists()
     }
   }
+
+  @Test
+  fun `Edits a cleanup and its pool`() =
+    runAutomationsTest(PREVIEW_AUTOMATIONS_CLEANUP) {
+      onNodeWithText("Sends leftover to To Budget\nReceives from Food pool")
+        .performScrollTo()
+        .performClick()
+      onNodeWithText("Send leftover").performClick()
+      type("Weight", "0")
+      onNodeWithText("Done").assertIsNotEnabled()
+      onNodeWithText("Only enough to cover overspending").performScrollTo().performClick()
+      onNodeWithText("Done").performScrollTo().performClick()
+      waitForIdle()
+
+      val scope = CleanupScope(receives = true, onlyOverspending = true)
+      val edited = CleanupConfig(pools = persistentListOf(PoolCleanup("Food", scope)))
+      assertThat(actions).contains(EditAutomationsAction.SetCleanup(edited))
+    }
+
+  @Test
+  fun `Sets up a cleanup with a new pool`() =
+    runAutomationsTest(PREVIEW_AUTOMATIONS) {
+      onNodeWithText("Set up").performScrollTo().performClick()
+      onNodeWithText("Add to a pool").performClick()
+      type("New pool", "Bills")
+      onNodeWithText("Create").performClick()
+      onNodeWithText("Send leftover to pool").performClick()
+      onNodeWithText("Done").performScrollTo().performClick()
+      waitForIdle()
+
+      val pool = PoolCleanup("Bills", CleanupScope(sends = true))
+      assertThat(actions)
+        .contains(
+          EditAutomationsAction.SetCleanup(CleanupConfig(pools = persistentListOf(pool))),
+        )
+    }
 
   @Test
   fun `Types without an editor don't open`() {

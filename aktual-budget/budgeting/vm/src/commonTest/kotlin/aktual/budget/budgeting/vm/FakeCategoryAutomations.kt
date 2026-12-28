@@ -1,6 +1,7 @@
 package aktual.budget.budgeting.vm
 
 import aktual.budget.budgeting.domain.CategoryAutomations
+import aktual.budget.budgeting.domain.CleanupConfig
 import aktual.budget.budgeting.domain.LoadedAutomations
 import aktual.budget.budgeting.domain.TemplatePreview
 import aktual.budget.budgeting.domain.UndoToken
@@ -14,6 +15,7 @@ import kotlinx.datetime.YearMonth
 internal class FakeCategoryAutomations : CategoryAutomations {
   val loaded = MutableStateFlow(LoadedAutomations(emptyList(), isFromNotes = false, emptyList()))
   val saved = mutableListOf<List<Template>>()
+  var savedCleanup: CleanupConfig? = null
   var failsToPreview = false
   var failsToSave = false
   var token: UndoToken? = UndoToken(emptyList())
@@ -37,9 +39,11 @@ internal class FakeCategoryAutomations : CategoryAutomations {
     month: YearMonth,
     category: CategoryId,
     templates: List<Template>,
+    cleanup: CleanupConfig,
   ): UndoToken? {
     if (failsToSave) error("Can't save")
     saved.add(templates)
+    savedCleanup = cleanup
     return token
   }
 }

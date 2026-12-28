@@ -43,6 +43,7 @@ internal constructor(
 
   private suspend fun load(source: TemplateSources?): LoadedAutomations {
     val isFromNotes = source != null && !source.template_settings.isAutomation
+    val cleanups = readCleanups()
     return LoadedAutomations(
       templates =
         source
@@ -54,6 +55,8 @@ internal constructor(
           ),
       isFromNotes = isFromNotes,
       unreadableLines = if (isFromNotes) unreadableLines(source.note.orEmpty()) else emptyList(),
+      cleanup = cleanups.templates[source?.id].orEmpty().toConfig(cleanups.groupNames),
+      pools = cleanups.pools(),
     )
   }
 
@@ -68,6 +71,7 @@ internal constructor(
     month: YearMonth,
     category: CategoryId,
     templates: List<Template>,
+    cleanup: CleanupConfig,
   ): UndoToken? {
     val source = source(category) ?: return null
     val data = dataLoader.load(month)
@@ -75,6 +79,7 @@ internal constructor(
     val isFromNotes = !source.template_settings.isAutomation
 
     if (isFromNotes) batch.moveFromNote(source)
+    batch.setCleanup(category, cleanup)
     if (templates != source.goal_def.orEmpty()) {
       batch.change(
         localChange(CATEGORIES, category.value, "goal_def", templates.toJson()),
@@ -88,11 +93,37 @@ internal constructor(
     return token
   }
 
-  // Undoing goes back to reading the note, so the cleanups stored here don't need undoing
-  private suspend fun BudgetBatch.moveFromNote(source: TemplateSources) {
+  // Every category's, without storing what the notes say
+  private suspend fun readCleanups(): CleanupNotes =
+    readCleanupNotes(categoryDao.cleanupSources(), cleanupGroupsDao.getAll(), uuids)
+
+  // What can't be edited, like two shares of the same group, is only lost once the cleanup changes
+  private suspend fun BudgetBatch.setCleanup(id: CategoryId, cleanup: CleanupConfig) {
+    val source = categoryDao.cleanupSources().firstOrNull { it.id == id } ?: return
+    val stored = source.cleanup_def.orEmpty()
+    val resolver = CleanupGroupResolver(cleanupGroupsDao.getAll(), uuids)
+    val current =
+      if (source.template_settings.isAutomation) {
+        stored
+      } else {
+        parseCleanupNote(source.note.orEmpty()).cleanups.map(resolver::template)
+      }
+    val updated =
+      if (cleanup == current.toConfig(resolver.names)) {
+        current
+      } else {
+        cleanup.toCleanups().map(resolver::template)
+      }
+    if (updated == stored) return
+    changes += resolver.changes
+    change(
+      localChange(CATEGORIES, id.value, "cleanup_def", updated.toJson()),
+      previous = stored.toJson().messageValue(),
+    )
+  }
+
+  private fun BudgetBatch.moveFromNote(source: TemplateSources) {
     val id = source.id
-    val cleanups = categoryDao.cleanupSources().filter { it.id == id }
-    changes += readCleanupNotes(cleanups, cleanupGroupsDao.getAll(), uuids).changes
     change(
       localChange(CATEGORIES, id.value, "template_settings", AUTOMATION_SETTINGS),
       previous = source.template_settings?.toString().messageValue(),

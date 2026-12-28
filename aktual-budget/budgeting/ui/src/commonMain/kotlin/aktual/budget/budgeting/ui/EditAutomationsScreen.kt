@@ -1,5 +1,9 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.budgeting.domain.CleanupConfig
+import aktual.budget.budgeting.domain.CleanupPool
+import aktual.budget.budgeting.domain.CleanupScope
+import aktual.budget.budgeting.domain.PoolCleanup
 import aktual.budget.budgeting.vm.AutomationConflict
 import aktual.budget.budgeting.vm.AutomationItem
 import aktual.budget.budgeting.vm.EditAutomationsState
@@ -17,6 +21,8 @@ import aktual.budget.schedules.domain.Schedule
 import aktual.core.icons.Add
 import aktual.core.icons.AktualIcons
 import aktual.core.icons.Refresh
+import aktual.core.icons.material.MaterialIcons
+import aktual.core.icons.material.SwapHoriz
 import aktual.core.l10n.Res
 import aktual.core.l10n.Strings
 import aktual.core.l10n.automations_save_failed
@@ -147,6 +153,7 @@ internal fun EditAutomationsScreen(
         Revert -> viewModel.revert()
         is Put -> viewModel.put(action.id, action.template)
         is DeleteItem -> viewModel.delete(action.id)
+        is SetCleanup -> viewModel.setCleanup(action.cleanup)
         is SetDraft -> viewModel.setDraft(action.template)
       }
     },
@@ -207,7 +214,7 @@ internal fun EditAutomationsScaffold(
             action = null,
           )
 
-        is Loaded if state.items.isEmpty() ->
+        is Loaded if state.isEmpty ->
           NoAutomations(
             modifier = Modifier.padding(innerPadding),
             onAdd = { sheet = Add },
@@ -248,12 +255,8 @@ internal fun EditAutomationsScaffold(
       sheet?.let { current ->
         AutomationSheets(
           sheet = current,
-          month = loaded?.month ?: return@let,
-          hasCap = loaded.hasCap,
-          hasGoal = loaded.hasGoal,
+          state = loaded ?: return@let,
           draftAmount = draftAmount,
-          incomeCategories = loaded.incomeCategories,
-          schedules = loaded.schedules,
           onSheet = { sheet = it },
           onAction = onAction::invoke,
         )
@@ -361,6 +364,51 @@ private fun ColumnScope.LoadedContent(
       text = Strings.automationsLimits,
     )
     ItemsCard(limits, state.hasCap, onSheet)
+  }
+  CleanupSection(state.cleanup, onEdit = { onSheet(Cleanup) })
+}
+
+@Composable
+private fun ColumnScope.CleanupSection(cleanup: CleanupConfig, onEdit: () -> Unit) {
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(top = Dimens.Large),
+    verticalAlignment = CenterVertically,
+  ) {
+    SectionLabel(modifier = Modifier.weight(1f), text = Strings.budgetingCleanup)
+    if (!cleanup.isConfigured) {
+      AktualButton(
+        text = Strings.cleanupSetUp,
+        kind = Primary,
+        variant = Secondary,
+        onClick = onEdit,
+      )
+    }
+  }
+  if (cleanup.isConfigured) {
+    CardColumn(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues()) {
+      SettingRow(onClick = onEdit) {
+        Icon(
+          imageVector = MaterialIcons.SwapHoriz,
+          contentDescription = null,
+          tint = colors.textTertiary,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+          Text(text = Strings.cleanupRow, style = typography.bodyLarge)
+          Text(
+            text = cleanup.description(),
+            style = typography.bodyMedium,
+            color = colors.textTertiary,
+          )
+        }
+      }
+    }
+  } else {
+    Text(
+      modifier = Modifier.padding(horizontal = Dimens.Medium),
+      text = Strings.cleanupNone,
+      style = typography.bodyMedium,
+      color = colors.textTertiary,
+    )
   }
 }
 
@@ -639,6 +687,16 @@ internal val PREVIEW_AUTOMATIONS_SCHEDULES =
       ),
   )
 
+internal val PREVIEW_AUTOMATIONS_CLEANUP =
+  PREVIEW_AUTOMATIONS.copy(
+    cleanup =
+      CleanupConfig(
+        toBudget = CleanupScope(sends = true),
+        pools = persistentListOf(PoolCleanup("Food", CleanupScope(receives = true, weight = 2))),
+      ),
+    pools = persistentListOf(CleanupPool("Food", categories = 3), CleanupPool("Fun", 1)),
+  )
+
 internal val PREVIEW_AUTOMATIONS_UNREADABLE =
   EditAutomationsState.Unreadable(
     categoryName = "Groceries",
@@ -652,6 +710,7 @@ private class EditAutomationsStateProvider :
     "Problem" to PREVIEW_AUTOMATIONS_PROBLEM,
     "More types" to PREVIEW_AUTOMATIONS_MORE,
     "Schedules" to PREVIEW_AUTOMATIONS_SCHEDULES,
+    "Cleanup" to PREVIEW_AUTOMATIONS_CLEANUP,
     "Conflict" to PREVIEW_AUTOMATIONS_CONFLICT,
     "Empty" to PREVIEW_AUTOMATIONS.copy(items = persistentListOf(), hasChanges = false),
     "Unreadable" to PREVIEW_AUTOMATIONS_UNREADABLE,
