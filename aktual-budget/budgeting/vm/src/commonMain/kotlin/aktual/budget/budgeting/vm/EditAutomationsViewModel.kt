@@ -7,10 +7,12 @@ import aktual.budget.budgeting.domain.TemplatePreview
 import aktual.budget.budgeting.domain.UndoToken
 import aktual.budget.db.dao.CategoryDao
 import aktual.budget.db.dao.ScheduleDao
+import aktual.budget.db.schedules.GetAllActive
 import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
-import aktual.budget.model.ScheduleId
 import aktual.budget.model.Template
+import aktual.budget.schedules.domain.Schedule
+import aktual.budget.schedules.domain.SchedulesLoader
 import aktual.core.utils.Calendar
 import aktual.core.utils.finally
 import aktual.core.utils.runSuspendCatching
@@ -28,6 +30,7 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -58,6 +61,7 @@ internal constructor(
   private val writer: BudgetWriter,
   private val categoryDao: CategoryDao,
   private val scheduleDao: ScheduleDao,
+  private val schedulesLoader: SchedulesLoader,
   private val calendar: Calendar,
   private val budgetScope: BudgetCoroutineScope,
   viewModelContext: ViewModelContext,
@@ -154,7 +158,12 @@ internal constructor(
       name = categoryDao.name(category).orEmpty(),
       loaded = loaded,
       saved = loaded.templates.map { Entry(nextId++, it) },
-      schedules = scheduleDao.getAll().associate { it.id to it.name },
+      allSchedules = scheduleDao.getAll(),
+      schedules =
+        schedulesLoader
+          .load()
+          .filter { !it.isCompleted && !it.name.isNullOrEmpty() }
+          .toImmutableList(),
       incomeCategories = categoryDao.incomeNames(),
     )
   }
@@ -186,7 +195,7 @@ internal constructor(
         template = template,
         source = ready.sourceOf(template),
         amount = computed?.perTemplate?.getOrNull(index),
-        problem = templates.problemAt(index, today, ready.incomeCategories),
+        problem = templates.problemAt(index, today, ready.incomeCategories, ready.allSchedules),
       )
     }
     return EditAutomationsState.Loaded(
@@ -199,6 +208,7 @@ internal constructor(
       previewError = (preview as? Failed)?.error?.takeIf { conflict == null },
       conflict = conflict,
       incomeCategories = ready.sortedIncomeCategories(),
+      schedules = ready.schedules,
       isFromNotes = ready.loaded.isFromNotes,
       hasChanges = entries != ready.saved,
     )
@@ -221,7 +231,9 @@ internal constructor(
       val name: String,
       val loaded: LoadedAutomations,
       val saved: List<Entry>,
-      val schedules: Map<ScheduleId, String?>,
+      // The ones that can be linked to have more details
+      val allSchedules: List<GetAllActive>,
+      val schedules: ImmutableList<Schedule>,
       val incomeCategories: Map<CategoryId, String?>,
     ) : Load {
       fun sortedIncomeCategories() =
@@ -232,7 +244,10 @@ internal constructor(
 
       fun sourceOf(template: Template): String? =
         when (template) {
-          is Schedule -> template.scheduleId?.let(schedules::get) ?: template.name
+          is Template.Schedule ->
+            template.scheduleId?.let { id -> allSchedules.firstOrNull { it.id == id }?.name }
+              ?: template.name
+
           is Percentage -> incomeCategories[CategoryId(template.category)] ?: template.category
           is Periodic,
           is By,

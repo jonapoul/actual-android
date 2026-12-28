@@ -2,6 +2,7 @@ package aktual.budget.budgeting.ui
 
 import aktual.budget.budgeting.vm.AutomationItem
 import aktual.budget.budgeting.vm.EditAutomationsState
+import aktual.budget.model.ScheduleId
 import aktual.budget.model.Template
 import aktual.test.setPreviewContent
 import androidx.compose.ui.test.ComposeUiTest
@@ -27,6 +28,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
+import kotlinx.serialization.json.JsonNull
 
 @OptIn(ExperimentalTestApi::class)
 class EditAutomationsScaffoldTest {
@@ -154,11 +156,44 @@ class EditAutomationsScaffoldTest {
   }
 
   @Test
-  fun `Types without an editor don't open`() =
-    runAutomationsTest(PREVIEW_AUTOMATIONS_FROM_NOTES) {
+  fun `Types without an editor don't open`() {
+    val unknown = AutomationItem(id = 0, Template.Unknown(JsonNull))
+    runAutomationsTest(PREVIEW_AUTOMATIONS.copy(items = persistentListOf(unknown))) {
       onNodeWithText("Can only be edited in Actual for now").assertExists()
-      onNodeWithText("Phone bills schedule").performClick()
+      onNodeWithText("From a newer version of Actual").performClick()
       onNodeWithText("Done").assertDoesNotExist()
+    }
+  }
+
+  @Test
+  fun `Changes the schedule and how it's covered`() =
+    runAutomationsTest(PREVIEW_AUTOMATIONS_SCHEDULES) {
+      onNodeWithText("Save up, priority 1").assertExists()
+      onNodeWithText("This schedule was completed or deleted. Choose another").assertExists()
+      onNodeWithText("Gym schedule").performClick()
+      onNodeWithText("Gym").performClick()
+      onNodeWithText("Rent").performClick()
+      onNodeWithText("Save up for the next one").performClick()
+      onNodeWithText("Done").performScrollTo().performClick()
+      waitForIdle()
+
+      val edited = Template.Schedule("Rent", ScheduleId("rent"), priority = 1)
+      assertThat(actions).contains(EditAutomationsAction.Put(id = 1, edited))
+    }
+
+  @Test
+  fun `A new schedule has to be picked`() =
+    runAutomationsTest(PREVIEW_AUTOMATIONS_SCHEDULES) {
+      onNodeWithText("Add").performClick()
+      onNodeWithText("Cover a bill from your schedules").performClick()
+      onNodeWithText("Done").assertIsNotEnabled()
+      onNodeWithText("Choose").performClick()
+      onNodeWithText("Phone bills").performClick()
+      onNodeWithText("Done").performScrollTo().performClick()
+      waitForIdle()
+
+      val added = Template.Schedule("Phone bills", ScheduleId("phone"), priority = 1)
+      assertThat(actions).contains(EditAutomationsAction.Put(id = null, added))
     }
 
   @Test

@@ -946,6 +946,15 @@
   <string name="automations_percentage">%1$s of %2$s</string>
   <string name="automations_percentage_previous">%1$s of last month’s %2$s</string>
   <string name="automations_schedule">%1$s schedule</string>
+  <string name="automations_schedule_title">Schedule</string>
+  <string name="automations_schedule_message">Cover a bill from your schedules</string>
+  <string name="automations_schedule_next">Next due %1$s</string>
+  <string name="automations_schedule_save">Save up for the next one</string>
+  <string name="automations_schedule_save_message">Spreads the cost over the months before it’s due</string>
+  <string name="automations_schedule_save_priority">Save up, priority %1$d</string>
+  <string name="automations_schedule_full">Cover it when it’s due</string>
+  <string name="automations_schedule_full_message">Budgets the full amount in the month it’s due</string>
+  <string name="automations_schedule_full_priority">Cover when due, priority %1$d</string>
   <string name="automations_remainder">Share of what’s left</string>
   <string name="automations_remainder_message">Split leftover money between categories</string>
   <string name="automations_remainder_weight">Weight</string>
@@ -995,6 +1004,7 @@
   <string name="automations_problem_negative_target">The amount has to be more than zero</string>
   <string name="automations_problem_percent">The percentage has to be more than 0 and up to 100</string>
   <string name="automations_problem_source">This income category doesn’t exist</string>
+  <string name="automations_problem_schedule">This schedule was completed or deleted. Choose another</string>
   <string name="automations_problem_adjustment">The adjustment is out of range</string>
   <string name="automations_conflict_percent">These take %1$s of %2$s. The total can’t go over 100%.</string>
   <string name="automations_conflict_percent_previous">These take %1$s of last month’s %2$s. The total can’t go over 100%.</string>

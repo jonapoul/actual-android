@@ -5,6 +5,7 @@ import aktual.budget.budgeting.vm.IncomeCategory
 import aktual.budget.model.Amount
 import aktual.budget.model.Template
 import aktual.budget.schedules.components.ScheduleDateField
+import aktual.budget.schedules.domain.Schedule
 import aktual.core.l10n.Plurals
 import aktual.core.l10n.Strings
 import aktual.core.ui.AktualExposedDropDownMenu
@@ -56,6 +57,7 @@ internal fun AutomationSheets(
   hasGoal: Boolean,
   draftAmount: Amount?,
   incomeCategories: ImmutableList<IncomeCategory>,
+  schedules: ImmutableList<Schedule>,
   onSheet: (AutomationSheet?) -> Unit,
   onAction: (EditAutomationsAction) -> Unit,
 ) =
@@ -77,6 +79,7 @@ internal fun AutomationSheets(
           month = month,
           draftAmount = draftAmount,
           incomeCategories = incomeCategories,
+          schedules = schedules,
           onDraft = { onAction(EditAutomationsAction.SetDraft(it)) },
           onDelete = sheet.id?.let { id -> { onAction(EditAutomationsAction.DeleteItem(id)) } },
           onConfirm = { onAction(EditAutomationsAction.Put(sheet.id, it)) },
@@ -110,6 +113,12 @@ internal fun AddAutomationPage(
         template = newBy(month),
         title = Strings.automationsByTitle,
         message = Strings.automationsByMessage,
+        onAdd = onAdd,
+      )
+      TypeRow(
+        template = NewSchedule,
+        title = Strings.automationsScheduleTitle,
+        message = Strings.automationsScheduleMessage,
         onAdd = onAdd,
       )
       TypeRow(
@@ -195,6 +204,7 @@ internal fun EditAutomationPage(
   month: YearMonth,
   draftAmount: Amount?,
   incomeCategories: ImmutableList<IncomeCategory>,
+  schedules: ImmutableList<Schedule>,
   onDraft: (Template?) -> Unit,
   onDelete: (() -> Unit)?,
   onConfirm: (Template) -> Unit,
@@ -208,20 +218,7 @@ internal fun EditAutomationPage(
       }
     }
 
-    is Refill -> {
-      val priority = rememberTextFieldState(template.priority.toString())
-      val note = rememberTextFieldState(template.description.orEmpty())
-      val result = priority.number()?.let { Template.Refill(it, note.note()) }
-      EditorPage(Strings.automationsRefill, result, onDelete, onConfirm, onDismiss) {
-        Text(
-          text = Strings.automationsRefillMessage,
-          style = typography.bodyMedium,
-          color = colors.textTertiary,
-        )
-        PriorityField(priority)
-        TextInput(label = Strings.automationsNote, state = note)
-      }
-    }
+    is Refill -> RefillPage(template, onDelete, onConfirm, onDismiss)
 
     is Cap -> {
       val form = rememberCapForm(template, month)
@@ -230,26 +227,7 @@ internal fun EditAutomationPage(
       }
     }
 
-    is LongTermGoal -> {
-      val amount = rememberAmountState(template.amount)
-      val note = rememberTextFieldState(template.description.orEmpty())
-      val result = amount.amount()?.let { Template.LongTermGoal(it, note.note()) }
-      EditorPage(Strings.automationsGoal, result, onDelete, onConfirm, onDismiss) {
-        TextInput(
-          label = Strings.automationsGoalAmount,
-          state = amount,
-          keyboardType = Decimal,
-          isError = amount.isInvalidAmount(),
-        )
-        Text(
-          text = Strings.automationsGoalNote,
-          style = typography.bodyMedium,
-          color = colors.textTertiary,
-        )
-        TextInput(label = Strings.automationsNote, state = note)
-      }
-    }
-
+    is LongTermGoal -> GoalPage(template, onDelete, onConfirm, onDismiss)
     is By ->
       SaveByDatePage(
         initial = SaveByDate(template),
@@ -284,6 +262,18 @@ internal fun EditAutomationPage(
         onDismiss = onDismiss,
       )
 
+    is Template.Schedule ->
+      SchedulePage(
+        template = template,
+        month = month,
+        schedules = schedules,
+        draftAmount = draftAmount,
+        onDraft = onDraft,
+        onDelete = onDelete,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+      )
+
     is Average,
     is WeeklyAverage,
     is Copy ->
@@ -301,9 +291,55 @@ internal fun EditAutomationPage(
 
     // Can't be edited yet, so these never open
     is Simple,
-    is Schedule,
     is Invalid,
     is Unknown -> Unit
+  }
+}
+
+@Composable
+private fun RefillPage(
+  template: Template.Refill,
+  onDelete: (() -> Unit)?,
+  onConfirm: (Template) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val priority = rememberTextFieldState(template.priority.toString())
+  val note = rememberTextFieldState(template.description.orEmpty())
+  val result = priority.number()?.let { Template.Refill(it, note.note()) }
+  EditorPage(Strings.automationsRefill, result, onDelete, onConfirm, onDismiss) {
+    Text(
+      text = Strings.automationsRefillMessage,
+      style = typography.bodyMedium,
+      color = colors.textTertiary,
+    )
+    PriorityField(priority)
+    TextInput(label = Strings.automationsNote, state = note)
+  }
+}
+
+@Composable
+private fun GoalPage(
+  template: Template.LongTermGoal,
+  onDelete: (() -> Unit)?,
+  onConfirm: (Template) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val amount = rememberAmountState(template.amount)
+  val note = rememberTextFieldState(template.description.orEmpty())
+  val result = amount.amount()?.let { Template.LongTermGoal(it, note.note()) }
+  EditorPage(Strings.automationsGoal, result, onDelete, onConfirm, onDismiss) {
+    TextInput(
+      label = Strings.automationsGoalAmount,
+      state = amount,
+      keyboardType = Decimal,
+      isError = amount.isInvalidAmount(),
+    )
+    Text(
+      text = Strings.automationsGoalNote,
+      style = typography.bodyMedium,
+      color = colors.textTertiary,
+    )
+    TextInput(label = Strings.automationsNote, state = note)
   }
 }
 

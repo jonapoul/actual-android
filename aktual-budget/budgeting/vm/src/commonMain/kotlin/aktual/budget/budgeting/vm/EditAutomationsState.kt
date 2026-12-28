@@ -5,6 +5,7 @@ import aktual.budget.budgeting.domain.UndoToken
 import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
 import aktual.budget.model.Template
+import aktual.budget.schedules.domain.Schedule
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -30,6 +31,8 @@ sealed interface EditAutomationsState {
     val conflict: AutomationConflict? = null,
     // To take a percentage of, sorted by name
     val incomeCategories: ImmutableList<IncomeCategory> = persistentListOf(),
+    // To link to, soonest first. Completed and unnamed ones can't be, as upstream
+    val schedules: ImmutableList<Schedule> = persistentListOf(),
     val isFromNotes: Boolean,
     val hasChanges: Boolean,
     val isSaving: Boolean = false,
@@ -67,11 +70,11 @@ data class AutomationItem(
         is Copy,
         is Percentage,
         is Remainder,
+        is Template.Schedule,
         is Spend,
         is WeeklyAverage -> true
 
         is Invalid,
-        is Schedule,
         is Simple,
         is Unknown -> false
       }
@@ -104,6 +107,9 @@ enum class AutomationProblem {
   SpendAfterTarget,
   PercentOutOfRange,
   UnknownSource,
+
+  // Completed, deleted, or more than one has its name
+  MissingSchedule,
   AdjustmentOutOfRange,
 }
 

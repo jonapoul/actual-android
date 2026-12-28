@@ -1,5 +1,6 @@
 package aktual.budget.budgeting.vm
 
+import aktual.budget.db.schedules.GetAllActive
 import aktual.budget.model.CategoryId
 import aktual.budget.model.Template
 import kotlinx.datetime.YearMonth
@@ -13,6 +14,7 @@ internal fun List<Template>.problemAt(
   index: Int,
   today: YearMonth,
   incomeCategories: Map<CategoryId, String?>,
+  schedules: List<GetAllActive>,
 ): AutomationProblem? {
   val earlier = subList(0, index)
   return when (val template = this[index]) {
@@ -31,6 +33,8 @@ internal fun List<Template>.problemAt(
     is Spend -> template.targetProblem(today)
     is Percentage -> template.sourceProblem(incomeCategories)
 
+    is Schedule -> if (template.isIn(schedules)) template.adjustmentProblem() else MissingSchedule
+
     is Average -> template.adjustmentProblem()
     is WeeklyAverage -> template.adjustmentProblem()
 
@@ -38,7 +42,6 @@ internal fun List<Template>.problemAt(
     is Invalid,
     is Periodic,
     is Remainder,
-    is Schedule,
     is Simple,
     is Unknown -> null
   }
@@ -111,6 +114,13 @@ private fun Template.Percentage.findSource(
 
 private fun Template.Percentage.sourceKey(incomeCategories: Map<CategoryId, String?>): String =
   findSource(incomeCategories)?.value ?: category.lowercase()
+
+private fun Template.Schedule.isIn(schedules: List<GetAllActive>): Boolean {
+  val id = scheduleId
+  if (id == null && name.isNullOrEmpty()) return false
+  val match = schedules.singleOrNull { if (id == null) it.name == name else it.id == id }
+  return match != null && match.completed != true
+}
 
 private fun Template.Adjustable.adjustmentProblem(): AutomationProblem? {
   val adjustment = adjustment ?: return null

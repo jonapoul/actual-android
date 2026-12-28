@@ -61,6 +61,13 @@ internal fun AutomationItem.subtitle(): String =
     is By -> repeatSubtitle(template.annual, template.repeat, template.priority)
     is Spend -> repeatSubtitle(template.annual, template.repeat, template.priority)
 
+    is Schedule ->
+      if (template.full) {
+        Strings.automationsScheduleFullPriority(template.priority)
+      } else {
+        Strings.automationsScheduleSavePriority(template.priority)
+      }
+
     is Prioritised ->
       if (isEditable) {
         Strings.automationsPriorityValue(template.priority)
@@ -111,6 +118,7 @@ internal fun AutomationProblem.message(): String =
     SpendAfterTarget -> Strings.automationsProblemSpendAfterTarget
     PercentOutOfRange -> Strings.automationsProblemPercent
     UnknownSource -> Strings.automationsProblemSource
+    MissingSchedule -> Strings.automationsProblemSchedule
     AdjustmentOutOfRange -> Strings.automationsProblemAdjustment
   }
 

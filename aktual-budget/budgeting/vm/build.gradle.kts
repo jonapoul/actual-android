@@ -5,6 +5,7 @@ kotlin {
     api(libs.kotlinx.datetime)
     api(project(":aktual-budget:budgeting"))
     api(project(":aktual-budget:data:db"))
+    api(project(":aktual-budget:schedules"))
     api(project(":aktual-budget:utils"))
   }
 
