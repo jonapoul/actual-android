@@ -1,5 +1,6 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.budgeting.vm.AutomationsSummary
 import aktual.budget.budgeting.vm.BudgetCategoryState
 import aktual.budget.budgeting.vm.BudgetCategoryViewModel
 import aktual.budget.budgeting.vm.CategoryEditViewModel
@@ -10,11 +11,14 @@ import aktual.budget.model.CategoryId
 import aktual.core.icons.AktualIcons
 import aktual.core.icons.DotsHorizontalTriple
 import aktual.core.icons.Pencil1
+import aktual.core.icons.Refresh
 import aktual.core.icons.Trash
 import aktual.core.icons.ViewHide
 import aktual.core.icons.ViewShow
+import aktual.core.l10n.Plurals
 import aktual.core.l10n.Strings
 import aktual.core.nav.BackNavigator
+import aktual.core.nav.EditAutomationsNavigator
 import aktual.core.nav.TransactionsNavigator
 import aktual.core.ui.AktualButton
 import aktual.core.ui.AktualDropdownMenu
@@ -22,6 +26,7 @@ import aktual.core.ui.AktualDropdownMenuItem
 import aktual.core.ui.AktualIconButton
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.textSizes
+import aktual.core.ui.AktualTheme.typography
 import aktual.core.ui.AktualTopAppBar
 import aktual.core.ui.BottomSpacing
 import aktual.core.ui.ButtonShape
@@ -35,10 +40,12 @@ import aktual.core.ui.NavBackIconButton
 import aktual.core.ui.PageBackground
 import aktual.core.ui.PortraitPreview
 import aktual.core.ui.PreviewWithColorParams
+import aktual.core.ui.SettingRow
 import aktual.core.ui.ShimmerBlock
 import aktual.core.ui.ShimmerChip
 import aktual.core.ui.ShimmerLine
 import aktual.core.ui.card
+import aktual.core.ui.formattedString
 import aktual.core.ui.formattedText
 import aktual.core.ui.hazedTopBar
 import aktual.core.ui.limitContentWidth
@@ -63,6 +70,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -108,6 +116,7 @@ internal fun BudgetCategoryScreen(
   month: YearMonth,
   back: BackNavigator,
   transactions: TransactionsNavigator,
+  automations: EditAutomationsNavigator,
   modifier: Modifier = Modifier,
   viewModel: BudgetCategoryViewModel = budgetCategoryViewModel(category, month),
   editor: CategoryEditViewModel = metroViewModel(),
@@ -130,6 +139,7 @@ internal fun BudgetCategoryScreen(
     onBack = back::invoke,
     onSelect = viewModel::select,
     onViewTransactions = { selected -> transactions(category, selected) },
+    onEditAutomations = { selected -> automations(category, selected) },
     onHide = viewModel::setHidden,
     onRename = { name -> editor.startRename(CategoryTarget.Category(category, name)) },
     onDelete = { name -> editor.startDelete(CategoryTarget.Category(category, name)) },
@@ -153,6 +163,7 @@ internal fun BudgetCategoryScaffold(
   onBack: () -> Unit,
   onSelect: (YearMonth) -> Unit,
   onViewTransactions: (YearMonth) -> Unit,
+  onEditAutomations: (YearMonth) -> Unit,
   onHide: (hide: Boolean) -> Unit,
   onRename: (name: String) -> Unit,
   onDelete: (name: String) -> Unit,
@@ -242,6 +253,14 @@ internal fun BudgetCategoryScaffold(
           ) {
             state.selectedMonth?.let { selected ->
               MonthCard(month = selected, isIncome = state.isIncome)
+            }
+
+            state.automations?.let { summary ->
+              AutomationsCard(
+                summary = summary,
+                month = state.selected,
+                onClick = { onEditAutomations(state.selected) },
+              )
             }
 
             HistoryCard(state = state, onSelect = onSelect)
@@ -348,6 +367,39 @@ private fun MonthCard(
         )
       }
     }
+  }
+}
+
+@Composable
+private fun AutomationsCard(summary: AutomationsSummary, month: YearMonth, onClick: () -> Unit) =
+  CardColumn(modifier = Modifier.fillMaxWidth(), contentPadding = Zero) {
+    SettingRow(onClick = onClick) {
+      Icon(
+        imageVector = AktualIcons.Refresh,
+        contentDescription = null,
+        tint = colors.textTertiary,
+      )
+      Column(modifier = Modifier.weight(1f)) {
+        Text(text = Strings.automationsRow, style = typography.bodyLarge)
+        Text(
+          text = summary.description(month),
+          style = typography.bodyMedium,
+          color = if (summary.hasUnreadableLines) colors.warningText else colors.textTertiary,
+        )
+      }
+    }
+  }
+
+@Composable
+private fun AutomationsSummary.description(month: YearMonth): String {
+  val count = Plurals.automationsCount(count, count)
+  return when {
+    hasUnreadableLines -> Strings.automationsRowUnreadable
+    this.count == 0 -> Strings.automationsRowNone
+    else ->
+      projected?.let { amount ->
+        Strings.automationsRowProjected(count, amount.formattedString(), month.month.stringLong())
+      } ?: count
   }
 }
 
@@ -624,6 +676,8 @@ internal val PREVIEW_CATEGORY =
     selected = PREVIEW_MONTH,
     current = PREVIEW_MONTH,
     history = PREVIEW_HISTORY,
+    automations =
+      AutomationsSummary(count = 2, projected = Amount(45_000L), hasUnreadableLines = false),
   )
 
 private class BudgetCategoryStateProvider :
@@ -632,6 +686,10 @@ private class BudgetCategoryStateProvider :
     "Tracking" to PREVIEW_CATEGORY.copy(type = Tracking, selected = PREVIEW_EARLIER_MONTH),
     "One month" to PREVIEW_CATEGORY.copy(history = persistentListOf(PREVIEW_HISTORY.last())),
     "Hidden" to PREVIEW_CATEGORY.copy(isHidden = true),
+    "No automations" to
+      PREVIEW_CATEGORY.copy(
+        automations = AutomationsSummary(count = 0, projected = Zero, hasUnreadableLines = false),
+      ),
     "Loading" to Loading,
     "Failed" to Failed,
   )
@@ -647,6 +705,7 @@ private fun PreviewBudgetCategory(
       onBack = {},
       onSelect = {},
       onViewTransactions = {},
+      onEditAutomations = {},
       onHide = {},
       onRename = {},
       onDelete = {},

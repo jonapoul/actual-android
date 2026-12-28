@@ -48,6 +48,12 @@ class BudgetCategoryNavigator(private val stack: NavStack<BudgetNavKey>) {
 }
 
 @Immutable
+class EditAutomationsNavigator(private val stack: NavStack<BudgetNavKey>) {
+  operator fun invoke(category: CategoryId, month: YearMonth) =
+    stack.push(EditAutomationsNavRoute(category, month))
+}
+
+@Immutable
 class ReorderCategoriesNavigator(private val stack: NavStack<BudgetNavKey>) {
   operator fun invoke() = stack.push(ReorderCategoriesNavRoute)
 }

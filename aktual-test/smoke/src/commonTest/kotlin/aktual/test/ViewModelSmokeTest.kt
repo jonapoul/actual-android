@@ -17,9 +17,11 @@ import aktual.budget.banksync.vm.BankSyncViewModel
 import aktual.budget.banksync.vm.link.LinkBankAccountViewModel
 import aktual.budget.banksync.vm.settings.BankSyncSettingsViewModel
 import aktual.budget.budgeting.vm.BudgetViewModel
+import aktual.budget.budgeting.vm.EditAutomationsViewModel
 import aktual.budget.home.vm.HomeViewModel
 import aktual.budget.list.vm.CreateBudgetViewModel
 import aktual.budget.list.vm.ListBudgetsViewModel
+import aktual.budget.model.CategoryId
 import aktual.budget.navrail.vm.BudgetNavRailViewModel
 import aktual.budget.navrail.vm.ExportBudgetViewModel
 import aktual.budget.navrail.vm.MissingBudgetViewModel
@@ -100,6 +102,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.YearMonth
 import okio.FileSystem
 import okio.Path
 
@@ -289,6 +292,12 @@ abstract class ViewModelSmokeTest<G : TestAppGraph> {
   @Test
   fun monteCarlo() =
     testAssistedVM<MonteCarloViewModel, MonteCarloViewModel.Factory> { create(WIDGET_ID) }
+
+  @Test
+  fun editAutomations() =
+    testAssistedVM<EditAutomationsViewModel, EditAutomationsViewModel.Factory> {
+      create(CategoryId("abc-123"), YearMonth(2026, 1))
+    }
 
   @Test fun budget() = testAssistedVM<BudgetViewModel, BudgetViewModel.Factory> { create(null) }
 

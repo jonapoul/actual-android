@@ -61,6 +61,56 @@
     <item quantity="other">Applied templates to %1$d categories</item>
   </plurals>
 
+  <!-- budget-automations -->
+  <plurals name="automations_count">
+    <item quantity="one">%1$d automation</item>
+    <item quantity="other">%1$d automations</item>
+  </plurals>
+  <plurals name="automations_fixed_day">
+    <item quantity="one">%2$s every day</item>
+    <item quantity="other">%2$s every %1$d days</item>
+  </plurals>
+  <plurals name="automations_unit_day">
+    <item quantity="one">day</item>
+    <item quantity="other">days</item>
+  </plurals>
+  <plurals name="automations_fixed_week">
+    <item quantity="one">%2$s every week</item>
+    <item quantity="other">%2$s every %1$d weeks</item>
+  </plurals>
+  <plurals name="automations_unit_week">
+    <item quantity="one">week</item>
+    <item quantity="other">weeks</item>
+  </plurals>
+  <plurals name="automations_fixed_month">
+    <item quantity="one">%2$s every month</item>
+    <item quantity="other">%2$s every %1$d months</item>
+  </plurals>
+  <plurals name="automations_unit_month">
+    <item quantity="one">month</item>
+    <item quantity="other">months</item>
+  </plurals>
+  <plurals name="automations_fixed_year">
+    <item quantity="one">%2$s every year</item>
+    <item quantity="other">%2$s every %1$d years</item>
+  </plurals>
+  <plurals name="automations_unit_year">
+    <item quantity="one">year</item>
+    <item quantity="other">years</item>
+  </plurals>
+  <plurals name="automations_average">
+    <item quantity="one">Average of the last month</item>
+    <item quantity="other">Average of the last %1$d months</item>
+  </plurals>
+  <plurals name="automations_weekly_average">
+    <item quantity="one">Average of the last week</item>
+    <item quantity="other">Average of the last %1$d weeks</item>
+  </plurals>
+  <plurals name="automations_copy">
+    <item quantity="one">Copy of last month</item>
+    <item quantity="other">Copy from %1$d months ago</item>
+  </plurals>
+
   <!-- budget-home -->
   <plurals name="home_reports_sheet_message">
     <item quantity="one">Pin up to %1$d report to your home page</item>

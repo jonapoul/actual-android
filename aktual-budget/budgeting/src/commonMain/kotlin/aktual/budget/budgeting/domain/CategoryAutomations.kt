@@ -5,11 +5,15 @@ import aktual.budget.model.CategoryId
 import aktual.budget.model.Goal
 import aktual.budget.model.Template
 import kotlin.jvm.JvmInline
+import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.YearMonth
 
 // One category's goal templates, in the forms that the automations editor works with
 interface CategoryAutomations {
   suspend fun load(category: CategoryId): LoadedAutomations
+
+  // Emits again when the automations or the note change
+  fun observe(category: CategoryId): Flow<LoadedAutomations>
 
   // What the templates would budget with unlimited funds, without changing anything
   suspend fun preview(

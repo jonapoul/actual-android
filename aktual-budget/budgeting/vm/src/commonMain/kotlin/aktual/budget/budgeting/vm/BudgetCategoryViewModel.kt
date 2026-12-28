@@ -3,6 +3,9 @@ package aktual.budget.budgeting.vm
 import aktual.budget.budgeting.domain.BudgetMonth
 import aktual.budget.budgeting.domain.BudgetMonthCalculator
 import aktual.budget.budgeting.domain.BudgetWriter
+import aktual.budget.budgeting.domain.CategoryAutomations
+import aktual.budget.budgeting.domain.LoadedAutomations
+import aktual.budget.budgeting.domain.TemplateRunner
 import aktual.budget.model.CategoryId
 import aktual.core.utils.Calendar
 import aktual.core.utils.runSuspendCatching
@@ -20,13 +23,18 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -47,6 +55,8 @@ internal constructor(
   @Assisted month: YearMonth,
   calculator: BudgetMonthCalculator,
   private val writer: BudgetWriter,
+  private val automations: CategoryAutomations,
+  templates: TemplateRunner,
   calendar: Calendar,
   viewModelContext: ViewModelContext,
 ) : ViewModel(viewModelContext.newScope()) {
@@ -59,17 +69,43 @@ internal constructor(
 
   private val selected = MutableStateFlow(month)
 
+  private val months: Flow<List<BudgetMonth>> =
+    calculator
+      .observeBounds()
+      .map { bounds -> historyRange(month, bounds) }
+      .distinctUntilChanged()
+      .flatMapLatest { range -> calculator.observeRange(range) }
+      .shareIn(viewModelScope, Eagerly, replay = 1)
+
+  // Previewed again when the budget changes, since some templates depend on it
+  private val summary: Flow<AutomationsSummary?> =
+    templates
+      .observeEnabled()
+      .flatMapLatest { isEnabled ->
+        if (isEnabled) {
+          combine(automations.observe(category), selected, months) { loaded, selected, _ ->
+              loaded to selected
+            }
+            .mapLatest { [loaded, selected] -> summarise(loaded, selected) }
+        } else {
+          flowOf(null)
+        }
+      }
+      .catch { e ->
+        log.e(TAG, e) { "Failed loading $category automations" }
+        emit(null)
+      }
+      .onStart { emit(null) }
+      .distinctUntilChanged()
+
   val state: StateFlow<BudgetCategoryState> =
     combine(
-        calculator
-          .observeBounds()
-          .map { bounds -> historyRange(month, bounds) }
-          .distinctUntilChanged()
-          .flatMapLatest { range -> calculator.observeRange(range) },
+        months,
         selected,
         calendar.observeToday().map { it.yearMonth }.distinctUntilChanged(),
-      ) { months, selected, current ->
-        months.toState(selected, current)
+        summary,
+      ) { months, selected, current, summary ->
+        months.toState(selected, current, summary)
       }
       .catch { e ->
         log.e(TAG, e) { "Failed loading $category history" }
@@ -91,9 +127,22 @@ internal constructor(
     }
   }
 
+  private suspend fun summarise(
+    loaded: LoadedAutomations,
+    month: YearMonth,
+  ): AutomationsSummary {
+    val preview = automations.preview(month, category, loaded.templates)
+    return AutomationsSummary(
+      count = loaded.templates.size,
+      projected = (preview as? Computed)?.budgeted,
+      hasUnreadableLines = loaded.unreadableLines.isNotEmpty(),
+    )
+  }
+
   private fun List<BudgetMonth>.toState(
     selected: YearMonth,
     current: YearMonth,
+    summary: AutomationsSummary?,
   ): BudgetCategoryState {
     val latest = lastOrNull() ?: return Failed
     val details = latest.categories.firstOrNull { it.id == category }
@@ -123,6 +172,8 @@ internal constructor(
             }
         }
           .toImmutableList(),
+      // Envelope budgets don't budget income
+      automations = summary?.takeIf { latest is Tracking || !details.isIncome },
     )
   }
 

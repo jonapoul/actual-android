@@ -55,6 +55,21 @@ class BudgetCategoryScaffoldTest {
       assertThat(edits).containsExactly("rename Groceries", "delete Groceries")
     }
 
+  @Test
+  fun `Opens the automations for the selected month`() =
+    runCategoryTest(PREVIEW_CATEGORY) {
+      onNodeWithText("2 automations, 450.00 in October").assertExists()
+      onNodeWithText("Budget automations").performClick()
+
+      assertThat(edits).containsExactly("automations 2026-10")
+    }
+
+  @Test
+  fun `No automations row when goal templates are off`() =
+    runCategoryTest(PREVIEW_CATEGORY.copy(automations = null)) {
+      onNodeWithText("Budget automations").assertDoesNotExist()
+    }
+
   private fun runCategoryTest(state: BudgetCategoryState, test: ComposeUiTest.() -> Unit) =
     runComposeUiTest {
       setPreviewContent {
@@ -63,6 +78,7 @@ class BudgetCategoryScaffoldTest {
           onBack = {},
           onSelect = {},
           onViewTransactions = {},
+          onEditAutomations = { edits += "automations $it" },
           onHide = { hidden += it },
           onRename = { edits += "rename $it" },
           onDelete = { edits += "delete $it" },

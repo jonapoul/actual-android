@@ -83,6 +83,7 @@ private val materialIcons =
       UnfoldLess,
       UnfoldMore,
       Undo,
+      VerticalAlignTop,
       Window,
       ZoomOut,
     )

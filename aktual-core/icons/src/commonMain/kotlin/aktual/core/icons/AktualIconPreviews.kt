@@ -85,6 +85,7 @@ private val aktualIcons =
       Sun,
       System,
       Tag,
+      Target,
       Trash,
       Tuning,
       Upload,

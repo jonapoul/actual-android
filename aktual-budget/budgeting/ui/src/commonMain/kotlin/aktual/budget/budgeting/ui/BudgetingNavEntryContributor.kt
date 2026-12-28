@@ -7,6 +7,8 @@ import aktual.core.nav.BudgetEntryScope
 import aktual.core.nav.BudgetNavEntryContributor
 import aktual.core.nav.BudgetNavKey
 import aktual.core.nav.BudgetNavRoute
+import aktual.core.nav.EditAutomationsNavRoute
+import aktual.core.nav.EditAutomationsNavigator
 import aktual.core.nav.NavStack
 import aktual.core.nav.ReorderCategoriesNavRoute
 import aktual.core.nav.ReorderCategoriesNavigator
@@ -36,6 +38,15 @@ class BudgetingNavEntryContributor : BudgetNavEntryContributor {
         month = route.month,
         back = BackNavigator(stack),
         transactions = TransactionsNavigator(stack),
+        automations = EditAutomationsNavigator(stack),
+      )
+    }
+
+    budgetEntry<EditAutomationsNavRoute> { route ->
+      EditAutomationsScreen(
+        category = route.category,
+        month = route.month,
+        back = BackNavigator(stack),
       )
     }
 

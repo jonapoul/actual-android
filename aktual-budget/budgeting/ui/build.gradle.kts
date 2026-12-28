@@ -10,6 +10,7 @@ kotlin {
     implementation(libs.kotlinx.datetime)
     implementation(libs.metrox.viewmodel)
     implementation(libs.shimmer)
+    implementation(project(":aktual-budget:schedules:components"))
     implementation(project(":aktual-core:icons"))
     implementation(project(":aktual-core:l10n"))
     implementation(project(":aktual-core:ui"))
