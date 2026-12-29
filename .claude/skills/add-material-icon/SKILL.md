@@ -12,7 +12,6 @@ Do NOT ask clarifying questions - just execute.
 
 - `$ARGUMENTS` should contain the icon name in either snake_case or PascalCase (e.g., `calendar_today` or `CalendarToday`)
 - If `--classic` is included, fetch from classic Material Icons (24x24) instead of Material Symbols
-- If `--material` is included, use `MaterialIcons` as the receiver instead of `AktualIcons`
 
 ## Step-by-Step Process
 
@@ -91,7 +90,7 @@ Convert SVG/Android path commands to Kotlin `PathBuilder` calls:
 
 Create the file at:
 ```
-aktual-core/icons/src/commonMain/kotlin/aktual/core/icons/{IconName}.kt
+aktual-core/icons/src/commonMain/kotlin/aktual/core/icons/material/{IconName}.kt
 ```
 
 Use this template for classic 24x24 icons:
@@ -99,10 +98,10 @@ Use this template for classic 24x24 icons:
 ```kotlin
 @file:Suppress("UnusedReceiverParameter")
 
-package aktual.core.icons
+package aktual.core.icons.material
 
-import aktual.core.icons.internal.materialIcon
-import aktual.core.icons.internal.materialPath
+import aktual.core.icons.material.internal.materialIcon
+import aktual.core.icons.material.internal.materialPath
 import androidx.compose.ui.graphics.vector.ImageVector
 
 val MaterialIcons.{IconName}: ImageVector by lazy {
@@ -119,10 +118,10 @@ For Material Symbols (960x960) icons:
 ```kotlin
 @file:Suppress("UnusedReceiverParameter")
 
-package aktual.core.icons
+package aktual.core.icons.material
 
-import aktual.core.icons.internal.materialIcon
-import aktual.core.icons.internal.materialPath
+import aktual.core.icons.material.internal.materialIcon
+import aktual.core.icons.material.internal.materialPath
 import androidx.compose.ui.graphics.vector.ImageVector
 
 val MaterialIcons.{IconName}: ImageVector by lazy {
@@ -138,9 +137,9 @@ If the vector drawable has multiple `<path>` elements, use multiple `materialPat
 
 If any path has `android:fillType="evenOdd"`, pass `pathFillType = PathFillType.EvenOdd` to `materialPath` and add the import `import androidx.compose.ui.graphics.PathFillType`.
 
-### 5. Update AktualIconPreviews.kt
+### 5. Update MaterialIconPreviews.kt
 
-Read `aktual-core/icons/src/commonMain/kotlin/aktual/core/icons/AktualIconPreviews.kt`.
+Read `aktual-core/icons/src/commonMain/kotlin/aktual/core/icons/material/MaterialIconPreviews.kt`.
 
 Add the new icon name to the `materialIcons` list in **alphabetical order**.
 

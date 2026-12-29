@@ -4,15 +4,7 @@ SQLDelight database module. Owns the schema, adapters and DAOs. The migration ru
 
 ## Adding a new upstream migration
 
-When `.github/upstream-migration-tracker/last-known-migration.txt` is updated with a new migration, run the `/apply-upstream-migration` skill. It covers:
-
-1. Reading the upstream SQL from `/home/jon/dev/actual/packages/loot-core/migrations/`
-2. Updating the SQLDelight `.sq` files (new columns / new tables)
-3. Running `gradle generateDatabaseSchema`
-4. Adding model types and ID value classes in `aktual-budget:model`
-5. Wiring adapters in `Adapters.kt` and `BuildDatabase.kt`
-6. Adding the migration function to `MigrateDatabase.kt` (in `data:impl`)
-7. Adding a check to `DatabaseMigrationTest` (in `data:impl`)
+When `.github/upstream-migration-tracker/last-known-migration.txt` is updated with a new migration, run the `/apply-upstream-migration` skill.
 
 ## Key files
 

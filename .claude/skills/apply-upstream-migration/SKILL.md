@@ -89,31 +89,24 @@ fooAdapter = FooAdapter,           // single-word table: foo
 foo_barsAdapter = FooBarsAdapter,  // multi-word table: foo_bars
 ```
 
-### 7. Add the migration function in MigrateDatabase.kt
+### 7. Add the migration to MigrateDatabase.kt
 
 File: `aktual-budget/data/impl/src/commonMain/kotlin/aktual/budget/db/MigrateDatabase.kt`
 
-Add the call inside `with(migrator) { ... }` in `migrateDatabase`:
-```kotlin
-migrate1778510362740()
-```
-(Name = `migrate` + the numeric version from the filename.)
-
-Add the function at the bottom of the file:
+Add an entry to the `DatabaseMigrations` list, which is sorted by version (the number in the filename):
 ```kotlin
 // packages/loot-core/migrations/1778510362740_add_cleanup_groups_and_def.sql
-private suspend fun Migrator.migrate1778510362740() =
-  migrateTo(
-    version = 1778510362740L,
+1778510362740L to
+  listOf(
     "ALTER TABLE categories ADD COLUMN cleanup_def TEXT DEFAULT NULL",
     "CREATE TABLE IF NOT EXISTS cleanup_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, tombstone INTEGER DEFAULT 0)",
-  )
+  ),
 ```
 
 Rules:
 - **One String per DDL statement** - `driver.execute()` doesn't support semicolon-separated multi-statement strings
 - **`CREATE TABLE IF NOT EXISTS`** - always emit this form, even when upstream wrote a bare `CREATE TABLE`; fresh databases already have the table from the schema
-- **`ALTER TABLE ... ADD COLUMN`** - use as-is; the `version !in previousMigrations` guard handles idempotency for existing databases
+- **`ALTER TABLE ... ADD COLUMN`** - use as-is; `migrateDatabase` skips versions that already ran and columns that already exist
 - Never call `BudgetDatabase.Schema.migrate()` - upstream doesn't use `user_version`
 
 ### 8. Update the migration test
