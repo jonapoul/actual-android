@@ -16,7 +16,7 @@ Platform bindings live in `aktual-core:ios`, not here.
 - `ios-tests.yml` runs the iOS tests daily on `main`, since they take over an hour, and launches the app like `assemble-ios` does
 - `nightly-ios.yml` builds the unsigned `.ipa` linked from the README. It's separate from `nightly.yml` so a missing runner can't hold back the Android and desktop builds
 
-All three run on GitHub's `xcode-27` runners. When none are free the job is cancelled after 15 minutes with "The job was not acquired by Runner", which isn't a problem with the code, so re-run it later.
+All three run on GitHub's `xcode-27` runners. When none are free the job is cancelled after 15 minutes with "The job was not acquired by Runner", which isn't a problem with the code, so re-run it later. `retry-nightly.yml` does that for the nightly builds, up to 3 times.
 
 ## Gotchas
 
