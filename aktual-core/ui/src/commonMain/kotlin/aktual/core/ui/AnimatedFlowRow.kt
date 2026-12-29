@@ -12,10 +12,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -49,6 +53,14 @@ fun AnimatedFlowRow(
   val isFirstComposition = state.isFirstComposition
   SideEffect { state.onComposed(entries) }
 
+  // Lazy lists recycle layout nodes, and animateBounds would slide items in from wherever the last
+  // row's were. Adding it after the first frame gives it a new node that starts in the right place
+  var hasLaidOut by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    withFrameNanos {}
+    hasLaidOut = true
+  }
+
   LookaheadScope {
     FlowRow(
       modifier = modifier.animateContentSize(),
@@ -69,7 +81,7 @@ fun AnimatedFlowRow(
             modifier =
               Modifier.then(if (entry.weight != null) Modifier.weight(entry.weight) else Modifier)
                 .then(if (entry.isRemoved) Modifier.clearAndSetSemantics {} else Modifier)
-                .animateBounds(this@LookaheadScope)
+                .then(if (hasLaidOut) Modifier.animateBounds(this@LookaheadScope) else Modifier)
                 .graphicsLayer {
                   val value = visibility.value
                   val scale = HIDDEN_SCALE + (1f - HIDDEN_SCALE) * value
