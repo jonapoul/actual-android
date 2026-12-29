@@ -149,6 +149,7 @@ private fun ColumnScope.ConditionContent(
 
     ConditionValue(
       kind = kind,
+      field = condition.field,
       value = condition.value,
       names = data.names,
       onChange = { value -> onChange(condition.copy(value = value)) },

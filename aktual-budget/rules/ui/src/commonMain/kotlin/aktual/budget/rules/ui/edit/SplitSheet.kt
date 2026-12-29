@@ -3,6 +3,7 @@ package aktual.budget.rules.ui.edit
 import aktual.budget.model.RuleAction
 import aktual.budget.rules.components.ConditionValue
 import aktual.budget.rules.components.QuerySheetPage
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.isEditableSplitAmount
 import aktual.budget.rules.domain.splitIndex
 import aktual.budget.rules.domain.withSplitMethod
@@ -43,7 +44,6 @@ import androidx.compose.ui.util.fastForEach
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
@@ -105,8 +105,9 @@ private fun ColumnScope.SplitContent(action: RuleAction, onChange: (RuleAction) 
           SectionLabel(Strings.commonAmount)
           ConditionValue(
             kind = Money,
+            field = Amount,
             value = JsonPrimitive(action.value?.longOrNull ?: 0L),
-            names = persistentMapOf(),
+            names = EntityNames(),
             onChange = { value -> onChange(action.copy(value = value as? JsonPrimitive)) },
             onPickEntity = {},
           )

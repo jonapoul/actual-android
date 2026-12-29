@@ -20,6 +20,7 @@ import aktual.budget.reports.vm.withQuery
 import aktual.budget.reports.vm.withQueryRenamed
 import aktual.budget.reports.vm.withoutQuery
 import aktual.budget.rules.components.label
+import aktual.budget.rules.domain.EntityNames
 import aktual.core.icons.Add
 import aktual.core.icons.AktualIcons
 import aktual.core.icons.Pylon
@@ -83,7 +84,6 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
@@ -426,7 +426,7 @@ private fun ResultCard(preview: FormulaData?) =
 private fun Settings(
   draft: FormulaEdits,
   preview: FormulaData?,
-  names: ImmutableMap<String, String>?,
+  names: EntityNames?,
   onAction: (FormulaReportAction) -> Unit,
 ) {
   Section(label = Strings.reportsFormulaEditorReport) {
@@ -541,7 +541,7 @@ private fun ShowTitleRow(showTitle: Boolean, onAction: (FormulaReportAction) -> 
 private fun QueryRow(
   name: String,
   query: FormulaQuery,
-  names: ImmutableMap<String, String>?,
+  names: EntityNames?,
   onClick: () -> Unit,
 ) =
   SettingRow(modifier = Modifier.testTag(Tags.QueryRow), onClick = onClick) {

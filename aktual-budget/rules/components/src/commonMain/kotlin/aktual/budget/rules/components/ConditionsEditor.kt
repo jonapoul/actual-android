@@ -6,6 +6,7 @@ import aktual.budget.model.Field
 import aktual.budget.model.hasUnknownOperator
 import aktual.budget.rules.domain.ConditionEntities
 import aktual.budget.rules.domain.ConditionSchema
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.newCondition
 import aktual.core.icons.Add
 import aktual.core.icons.AktualIcons
@@ -34,11 +35,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
 
 // Whether to match all or any conditions, and the conditions themselves, each edited in a sheet
 @Composable
@@ -85,7 +86,7 @@ fun ConditionsEditor(
 fun ConditionsList(
   conditions: ImmutableList<Condition>,
   conditionsOp: ConditionOp,
-  names: ImmutableMap<String, String>,
+  names: EntityNames,
   onChange: (List<Condition>, ConditionOp) -> Unit,
   onOpen: (Int) -> Unit,
   modifier: Modifier = Modifier,
@@ -182,7 +183,7 @@ fun ConditionSheetAt(
 @Composable
 private fun ConditionRow(
   condition: Condition,
-  names: ImmutableMap<String, String>,
+  names: EntityNames,
   schema: ConditionSchema,
   onClick: (() -> Unit)?,
 ) =
@@ -200,7 +201,7 @@ private fun ConditionRow(
     )
     Text(
       modifier = Modifier.weight(1f),
-      text = condition.valueLabel(names, schema).orEmpty(),
+      text = condition.valueLabel(names, schema) ?: AnnotatedString(""),
       style = typography.bodyMedium,
       color = colors.tableText,
       maxLines = 1,

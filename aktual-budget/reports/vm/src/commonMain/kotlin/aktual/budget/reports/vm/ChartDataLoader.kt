@@ -37,7 +37,8 @@ import aktual.budget.model.NumberFormatConfig
 import aktual.budget.model.SyncedPrefKey
 import aktual.budget.model.WidgetType
 import aktual.budget.model.parseScheduleAmount
-import aktual.budget.rules.domain.ConditionEntitiesLoader
+import aktual.budget.rules.domain.EntityNames
+import aktual.budget.rules.domain.EntityNamesSource
 import aktual.budget.rules.domain.TransactionFilter
 import aktual.budget.rules.domain.TransactionFilterCompiler
 import aktual.core.model.Percent
@@ -58,6 +59,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -87,7 +89,7 @@ internal class ChartDataLoader(
   private val calendar: Calendar,
   private val contexts: CoroutineContexts,
   private val compiler: TransactionFilterCompiler,
-  private val entities: ConditionEntitiesLoader,
+  private val entityNames: EntityNamesSource,
   private val flags: BudgetFeatureFlags,
 ) {
   // Reports behind an experimental flag show as disabled while it's off
@@ -437,9 +439,9 @@ internal class ChartDataLoader(
     // Only needed to show the conditions
     val names =
       if (conditions.conditions.isEmpty() && divisorConditions.conditions.isEmpty()) {
-        flowOf(persistentMapOf())
+        flowOf(EntityNames())
       } else {
-        entities.observe().map { it.names }
+        entityNames.names.filterNotNull()
       }
     return dao
       .observeTransactionDateBounds()

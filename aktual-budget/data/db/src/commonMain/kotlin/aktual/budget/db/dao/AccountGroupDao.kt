@@ -24,10 +24,6 @@ class AccountGroupDao(database: BudgetDatabase) {
       .map { query -> query.awaitAsList().associate { it.id to it.name } }
       .distinctUntilChanged()
 
-  suspend fun nameMap(): Map<AccountGroupId, String?> = queries.withResult {
-    getAllNames().awaitAsList().associate { it.id to it.name }
-  }
-
   suspend fun getAllActive(): List<GetAllActive> = queries.withResult {
     getAllActive().awaitAsList()
   }

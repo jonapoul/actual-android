@@ -1,6 +1,8 @@
 package aktual.budget.reports.components
 
 import aktual.budget.model.Amount
+import aktual.budget.model.CategoryGroupId
+import aktual.budget.model.CategoryId
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionSet
 import aktual.budget.reports.vm.DateRange
@@ -13,6 +15,7 @@ import aktual.budget.reports.vm.SummaryNumberSize
 import aktual.budget.reports.vm.SummaryReportMeta
 import aktual.budget.reports.vm.TimeFrame
 import aktual.budget.rules.components.description
+import aktual.budget.rules.domain.EntityNames
 import aktual.core.icons.AktualIcons
 import aktual.core.icons.CloseBracket
 import aktual.core.icons.Equals
@@ -732,7 +735,11 @@ private val PREVIEW_FILTER =
         ),
         op = Or,
       ),
-    names = persistentMapOf("food" to "Food", "spending" to "Spending"),
+    names =
+      EntityNames(
+        categories = persistentMapOf(CategoryId("food") to "Food"),
+        categoryGroups = persistentMapOf(CategoryGroupId("spending") to "Spending"),
+      ),
   )
 
 private val PREVIEW_DIVISOR_FILTER =

@@ -27,11 +27,6 @@ class CategoryGroupDao(database: BudgetDatabase) {
     getAllActive().awaitAsList()
   }
 
-  // Emits whenever the table behind getAllActive() is written to
-  fun observeChanges(): Flow<Unit> = queries.getAllActive().asFlow().map {}
-
-  // Hidden groups included
-  suspend fun nameMap(): Map<CategoryGroupId, String?> = queries.withResult {
-    getAllNames().awaitAsList().associate { it.id to it.name }
-  }
+  fun observeAllActive(): Flow<List<GetAllActive>> =
+    queries.getAllActive().asFlow().map { it.awaitAsList() }.distinctUntilChanged()
 }

@@ -25,6 +25,7 @@ import aktual.budget.rules.domain.EntityNamesSource
 import aktual.budget.rules.domain.Rule
 import aktual.budget.rules.domain.RulesLoaderImpl
 import aktual.budget.rules.domain.RulesWriterImpl
+import aktual.budget.rules.vm.FakeEntityNamesSource
 import aktual.budget.rules.vm.RuleSearchText
 import aktual.budget.rules.vm.list.ListRulesEvent.DeleteFailed
 import aktual.budget.rules.vm.list.ListRulesEvent.LinkedToSchedule
@@ -59,7 +60,6 @@ import kotlin.test.Test
 import kotlin.time.Clock
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -219,7 +219,7 @@ class ListRulesViewModelTest {
   @Test
   fun `Rules wait for their names`() = runDatabaseTest { scope ->
     insertRule(id = "a", conditions = listOf(Condition(Payee, Is, JsonPrimitive("p1"))))
-    val names = FakeNames(initial = null)
+    val names = FakeEntityNamesSource(initial = null)
     val viewModel = createViewModel(scope, names = names)
 
     viewModel.state.test {
@@ -235,7 +235,7 @@ class ListRulesViewModelTest {
   fun `A rename updates the names and the search without going back to loading`() =
     runDatabaseTest { scope ->
       insertRule(id = "a", conditions = listOf(Condition(Payee, Is, JsonPrimitive("p1"))))
-      val names = FakeNames(NAMES)
+      val names = FakeEntityNamesSource(NAMES)
       val viewModel = createViewModel(scope, names = names)
       val renamed = EntityNames(payees = persistentMapOf(PayeeId("p1") to "Housing"))
 
@@ -466,7 +466,7 @@ class ListRulesViewModelTest {
     payee: PayeeId? = null,
     savedState: SavedStateHandle = SavedStateHandle(),
     sync: BudgetSync = TestBudgetSync(),
-    names: EntityNamesSource = FakeNames(NAMES),
+    names: EntityNamesSource = FakeEntityNamesSource(NAMES),
   ): ListRulesViewModel {
     return ListRulesViewModel(
       initialPayee = payee,
@@ -496,10 +496,6 @@ class ListRulesViewModelTest {
     override suspend fun invoke(changes: List<LocalChange>) = onSync(changes)
 
     override fun schedule() = Unit
-  }
-
-  private class FakeNames(initial: EntityNames?) : EntityNamesSource {
-    override val names = MutableStateFlow(initial)
   }
 
   // "rules_operator_does_not_contain" -> "does not contain"

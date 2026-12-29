@@ -62,8 +62,8 @@ class CategoryDao(database: BudgetDatabase) {
     getAllActive().awaitAsList()
   }
 
-  // Emits whenever the table behind getAllActive() is written to
-  fun observeChanges(): Flow<Unit> = queries.getAllActive().asFlow().map {}
+  fun observeAllActive(): Flow<List<GetAllActive>> =
+    queries.getAllActive().asFlow().map { it.awaitAsList() }.distinctUntilChanged()
 
   suspend fun getAllGrouped(): List<GetAllGrouped> = queries.withResult {
     getAllGrouped().awaitAsList()
@@ -78,11 +78,6 @@ class CategoryDao(database: BudgetDatabase) {
 
   suspend fun cleanupSources(): List<CleanupSources> = queries.withResult {
     cleanupSources().awaitAsList()
-  }
-
-  // Hidden categories included
-  suspend fun nameMap(): Map<CategoryId, String?> = queries.withResult {
-    getAllNames().awaitAsList().associate { it.id to it.name }
   }
 
   suspend fun incomeNames(): Map<CategoryId, String?> = queries.withResult {

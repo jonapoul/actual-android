@@ -287,22 +287,23 @@ fun newCondition(field: Field, schema: ConditionSchema = FilterConditions): Cond
 }
 
 // Carries the value over to the new operator where it can, so "one of A, B" becomes "is A" and a
-// payee "is X" becomes "contains" X's name. [names] maps ids to names for that
+// payee "is X" becomes "contains" X's name. [names] is for that
 fun Condition.withOperator(
   op: Operator,
   schema: ConditionSchema = FilterConditions,
-  names: Map<String, String> = emptyMap(),
+  names: EntityNames = EntityNames(),
 ): Condition {
   val kind = valueKind(op)
   val from = editableKind(schema)
-  val value = from?.let { value.convert(it, kind, names) } ?: defaultValue(kind)
+  val value =
+    from?.let { value.convert(it, kind) { id -> names.of(field, id) } } ?: defaultValue(kind)
   return copy(operator = op, value = value)
 }
 
 private fun JsonElement.convert(
   from: ConditionValueKind,
   to: ConditionValueKind,
-  names: Map<String, String>,
+  nameOf: (id: String) -> String?,
 ): JsonElement? {
   if (from == to) return this
   if (from == Day && to == DayRange) return dayRange(this, this)
@@ -316,7 +317,7 @@ private fun JsonElement.convert(
         is JsonPrimitive -> listOfNotNull(contentOrNull)
         is JsonObject -> emptyList()
       }
-      .let { if (from in ID_KINDS && to !in ID_KINDS) it.mapNotNull(names::get) else it }
+      .let { if (from in ID_KINDS && to !in ID_KINDS) it.mapNotNull(nameOf) else it }
       .filter { it.isNotEmpty() }
 
   return when (to) {

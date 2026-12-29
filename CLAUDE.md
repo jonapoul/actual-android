@@ -93,7 +93,7 @@ Feature-based modular layout. Module list: `settings.gradle.kts`. Each top-level
   - Every VM injects a `ViewModelContext` and passes it to its superclass: `ViewModel(viewModelContext.newScope())`. Never extend plain `ViewModel()`.
   - Tests pass `viewModelContext = viewModelContext` (the `TestScope.viewModelContext` helper in `aktual-test`) so the VM runs on the test scheduler. Use `unconfinedViewModelContext` if the test expects work to run eagerly, and `ViewModelContext.Default` in Compose UI tests. Don't use `Dispatchers.setMain`.
 - **UI** - stateless Compose. Retrieves VMs via `metroViewModel()`. Receives navigator instances (e.g. `BackNavigator`) from its `NavEntryContributor`.
-  - Resolve IDs to names in the VM and put the names in its state, never query for them from a composable. Rules use `EntityNamesSource`, which stays loaded for the whole budget.
+  - Resolve IDs to names in the VM and put the names in its state, never query for them from a composable. Rules, filters and reports use `EntityNamesSource`, which stays loaded for the whole budget.
 - **Components** - optional `<feature>:components` module holding UI pieces that other features reuse (sheets, dialogs, badges, snackbars). A `ui` module must not depend on another feature's `ui` module; move the shared piece into `components` instead.
 
 ### Metro DI

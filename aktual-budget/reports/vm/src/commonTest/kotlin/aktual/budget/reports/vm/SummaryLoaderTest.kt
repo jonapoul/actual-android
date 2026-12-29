@@ -1,22 +1,16 @@
 package aktual.budget.reports.vm
 
 import aktual.budget.db.BudgetDatabase
-import aktual.budget.db.dao.AccountDao
-import aktual.budget.db.dao.AccountGroupDao
-import aktual.budget.db.dao.CategoryDao
-import aktual.budget.db.dao.CategoryGroupDao
 import aktual.budget.db.dao.DatabaseTables.ACCOUNTS
 import aktual.budget.db.dao.DatabaseTables.CATEGORIES
 import aktual.budget.db.dao.DatabaseTables.CATEGORY_GROUPS
 import aktual.budget.db.dao.DatabaseTables.CATEGORY_MAPPING
 import aktual.budget.db.dao.DatabaseTables.PAYEES
 import aktual.budget.db.dao.DatabaseTables.PAYEE_MAPPING
-import aktual.budget.db.dao.PayeeDao
 import aktual.budget.model.Amount
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionOp
 import aktual.budget.model.ConditionSet
-import aktual.budget.rules.domain.ConditionEntitiesLoaderImpl
 import aktual.budget.utils.BudgetSync
 import aktual.core.model.percent
 import aktual.test.TestCoroutineContexts
@@ -238,19 +232,8 @@ class SummaryLoaderTest {
       content = content,
     )
 
-  private suspend fun BudgetDatabase.filter(vararg conditions: Condition, op: ConditionOp = And) =
-    SummaryFilter(
-      ConditionSet(conditions.toList(), op),
-      ConditionEntitiesLoaderImpl(
-          accounts = AccountDao(this),
-          accountGroups = AccountGroupDao(this),
-          categories = CategoryDao(this),
-          categoryGroups = CategoryGroupDao(this),
-          payees = PayeeDao(this),
-        )
-        .load()
-        .names,
-    )
+  private fun filter(vararg conditions: Condition, op: ConditionOp = And) =
+    SummaryFilter(ConditionSet(conditions.toList(), op), TEST_NAMES)
 
   private fun runLoaderTest(
     action: suspend BudgetDatabase.(ChartDataLoader, BudgetSync) -> Unit,

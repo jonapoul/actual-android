@@ -13,7 +13,7 @@ kotlin {
     api(libs.kotlinx.serialization.core)
     api(libs.kotlinx.serialization.json)
     api(project(":aktual-budget:formula"))
-    api(project(":aktual-budget:model"))
+    api(project(":aktual-budget:rules"))
     implementation(project(":aktual-logging"))
   }
 }

@@ -1,5 +1,6 @@
 package aktual.budget.rules.ui.edit
 
+import aktual.budget.model.CategoryId
 import aktual.budget.model.RuleAction
 import aktual.budget.model.ScheduleId
 import aktual.budget.rules.components.ConditionValue
@@ -9,6 +10,7 @@ import aktual.budget.rules.components.label
 import aktual.budget.rules.domain.ConditionEntities
 import aktual.budget.rules.domain.ConditionEntityLists
 import aktual.budget.rules.domain.ConditionValueKind
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.actionFields
 import aktual.budget.rules.domain.actionOps
 import aktual.budget.rules.domain.editableKind
@@ -49,7 +51,6 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
@@ -140,7 +141,7 @@ private fun ActionSheet(
 private fun ColumnScope.ActionContent(
   action: RuleAction,
   kind: ConditionValueKind?,
-  names: ImmutableMap<String, String>,
+  names: EntityNames,
   schedules: ImmutableList<Schedule>?,
   onChange: (RuleAction) -> Unit,
   onPickEntity: () -> Unit,
@@ -215,6 +216,7 @@ private fun ColumnScope.ActionContent(
         SectionLabel(label)
         ConditionValue(
           kind = kind,
+          field = action.field ?: Unknown,
           value = action.valueElement(kind),
           names = names,
           onChange = { value -> onChange(action.copy(value = value as? JsonPrimitive)) },
@@ -347,7 +349,7 @@ private val PREVIEW_ENTITIES =
     categories = persistentListOf(),
     categoryGroups = persistentListOf(),
     payees = persistentListOf(),
-    names = persistentMapOf("category-id" to "Shopping"),
+    names = EntityNames(categories = persistentMapOf(CategoryId("category-id") to "Shopping")),
   )
 
 @Preview

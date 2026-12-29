@@ -2,12 +2,14 @@ package aktual.budget.rules.components
 
 import aktual.budget.model.Amount
 import aktual.budget.model.Amount.Companion.Zero
+import aktual.budget.model.Field
 import aktual.budget.model.evaluateKeypadInput
 import aktual.budget.model.toSignedInputText
 import aktual.budget.rules.domain.ConditionEntity
 import aktual.budget.rules.domain.ConditionValueKind
 import aktual.budget.rules.domain.DAY_RANGE_END
 import aktual.budget.rules.domain.DAY_RANGE_START
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.dayRange
 import aktual.budget.rules.domain.toDayOrNull
 import aktual.budget.rules.domain.toJsonElement
@@ -65,7 +67,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastForEach
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.json.JsonArray
@@ -80,18 +81,27 @@ import kotlinx.serialization.json.long
 @Composable
 fun ConditionValue(
   kind: ConditionValueKind,
+  field: Field,
   value: JsonElement,
-  names: ImmutableMap<String, String>,
+  names: EntityNames,
   onChange: (JsonElement) -> Unit,
   onPickEntity: () -> Unit,
   modifier: Modifier = Modifier,
   isSigned: Boolean = true,
 ) {
   when (kind) {
-    Entity -> EntityPicker(value = value, names = names, onPick = onPickEntity, modifier = modifier)
+    Entity ->
+      EntityPicker(
+        field = field,
+        value = value,
+        names = names,
+        onPick = onPickEntity,
+        modifier = modifier,
+      )
 
     EntityList ->
       EntityListPicker(
+        field = field,
         value = value as JsonArray,
         names = names,
         onChange = onChange,
@@ -269,15 +279,15 @@ private fun DayField(
 
 @Composable
 private fun EntityPicker(
+  field: Field,
   value: JsonElement,
-  names: ImmutableMap<String, String>,
+  names: EntityNames,
   onPick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val id = value.jsonPrimitive.contentOrNull
   AktualButton(
     modifier = modifier.fillMaxWidth(),
-    text = if (id == null) Strings.reportsFormulaQueryNothing else names.nameOf(id),
+    text = names.nameOf(field, value.jsonPrimitive.contentOrNull).text(),
     onClick = onPick,
   )
 }
@@ -285,8 +295,9 @@ private fun EntityPicker(
 // Chosen entities as removable chips
 @Composable
 private fun EntityListPicker(
+  field: Field,
   value: JsonArray,
-  names: ImmutableMap<String, String>,
+  names: EntityNames,
   onChange: (JsonElement) -> Unit,
   onPick: () -> Unit,
   modifier: Modifier = Modifier,
@@ -300,7 +311,7 @@ private fun EntityListPicker(
       AnimatedFlowRow {
         ids.fastForEach { id ->
           item(key = id) {
-            val name = names.nameOf(id)
+            val name = names.nameOf(field, id).text()
             Chip(
               text = name,
               trailingIcon = AktualIcons.Delete,
@@ -432,9 +443,6 @@ private fun EntitySheet(
       }
     }
   }
-
-@Composable
-fun ImmutableMap<String, String>.nameOf(id: String): String = get(id) ?: Strings.commonUnknown
 
 private val NOTHING = ConditionEntity(id = "", name = "")
 private val FLAGS = persistentListOf(true, false)

@@ -68,6 +68,10 @@ data class EntityNames(
       Transfer,
       Unknown -> null
     }
+
+  /** What to show for an ID in a rule's JSON, null or empty if there isn't one */
+  fun nameOf(field: Field, id: String?): EntityName =
+    if (id.isNullOrEmpty()) Blank else of(field, id).toEntityName()
 }
 
 /** What to show in place of an ID */
@@ -119,9 +123,6 @@ fun RuleAction.entityName(names: EntityNames): EntityName? {
     else -> null
   }
 }
-
-private fun EntityNames.nameOf(field: Field, id: String?): EntityName =
-  if (id.isNullOrEmpty()) Blank else of(field, id).toEntityName()
 
 private fun String?.toEntityName(): EntityName =
   if (this == null) Deleted else EntityName.Named(this)

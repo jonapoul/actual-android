@@ -4,7 +4,6 @@ import aktual.budget.model.Field
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.Flow
 
@@ -19,16 +18,13 @@ interface ConditionEntities {
   val categoryGroups: ImmutableList<ConditionEntity>
   val payees: ImmutableList<ConditionEntity>
 
-  // Every entity's name by id, including hidden categories and closed accounts that saved
-  // conditions can still point to
-  val names: ImmutableMap<String, String>
+  // For what's already chosen, which might have been closed, hidden or deleted since
+  val names: EntityNames
 }
 
 interface ConditionEntitiesLoader {
   // Loads again whenever an account, account group, category, group or payee changes
   fun observe(): Flow<ConditionEntities>
-
-  suspend fun load(): ConditionEntities
 }
 
 fun ConditionEntities.entities(field: Field): ImmutableList<ConditionEntity> =
@@ -61,5 +57,5 @@ data class ConditionEntityLists(
   override val categories: ImmutableList<ConditionEntity>,
   override val categoryGroups: ImmutableList<ConditionEntity>,
   override val payees: ImmutableList<ConditionEntity>,
-  override val names: ImmutableMap<String, String>,
+  override val names: EntityNames,
 ) : ConditionEntities

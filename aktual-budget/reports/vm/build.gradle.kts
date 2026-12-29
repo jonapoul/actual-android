@@ -9,7 +9,6 @@ kotlin {
     api(libs.kotlinx.datetime)
     api(libs.kotlinx.serialization.json)
     api(project(":aktual-budget:reports"))
-    api(project(":aktual-budget:rules"))
     api(project(":aktual-budget:tags"))
     api(project(":aktual-budget:utils"))
     api(project(":aktual-core:l10n"))

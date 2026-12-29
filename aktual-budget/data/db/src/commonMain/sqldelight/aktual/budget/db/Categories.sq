@@ -48,8 +48,6 @@ getNamesWithDeleted: SELECT id, name FROM categories;
 
 getAllActive: SELECT id, name FROM categories WHERE tombstone = 0 AND hidden = 0 ORDER BY sort_order, name;
 
-getAllNames: SELECT id, name FROM categories WHERE tombstone = 0;
-
 getIncomeNames:
 SELECT id, name
   FROM categories

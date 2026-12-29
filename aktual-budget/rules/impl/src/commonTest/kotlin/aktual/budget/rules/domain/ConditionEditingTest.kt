@@ -4,6 +4,7 @@ import aktual.budget.model.Condition
 import aktual.budget.model.ConditionOptions
 import aktual.budget.model.ConditionType
 import aktual.budget.model.Operator
+import aktual.budget.model.PayeeId
 import aktual.test.isEqualToList
 import assertk.assertThat
 import assertk.assertions.isEqualTo
@@ -11,6 +12,7 @@ import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import kotlin.test.Test
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -78,7 +80,8 @@ class ConditionEditingTest {
   @Test
   fun `Changing operator turns ids into their names as text`() {
     val condition = Condition(Payee, Is, JsonPrimitive("payee-1"))
-    assertThat(condition.withOperator(Contains, names = mapOf("payee-1" to "Shop")).value)
+    val names = EntityNames(payees = persistentMapOf(PayeeId("payee-1") to "Shop"))
+    assertThat(condition.withOperator(Contains, names = names).value)
       .isEqualTo(JsonPrimitive("Shop"))
     assertThat(condition.withOperator(Contains).value).isEqualTo(JsonPrimitive(""))
   }

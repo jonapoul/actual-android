@@ -6,21 +6,28 @@ import aktual.budget.model.Field
 import aktual.budget.model.Operator
 import aktual.budget.rules.domain.AmountFlow
 import aktual.budget.rules.domain.ConditionSchema
+import aktual.budget.rules.domain.ConditionValueKind
 import aktual.budget.rules.domain.DAY_RANGE_END
 import aktual.budget.rules.domain.DAY_RANGE_START
+import aktual.budget.rules.domain.EntityName
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.amountFlow
 import aktual.budget.rules.domain.editableKind
+import aktual.budget.rules.domain.entityNames
 import aktual.budget.rules.domain.toRecurConfigOrNull
 import aktual.budget.schedules.components.description
 import aktual.core.l10n.Strings
+import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.LocalDateFormatter
 import aktual.core.ui.formattedString
 import aktual.core.utils.capitalized
 import androidx.compose.runtime.Composable
-import kotlinx.collections.immutable.ImmutableMap
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -91,15 +98,49 @@ fun Operator.label(): String =
   }
 
 @Composable
+fun EntityName.text(): String =
+  when (this) {
+    is Named -> name
+    Deleted -> Strings.commonDeletedName
+    UnnamedSchedule -> Strings.commonUnnamedSchedule
+    Blank -> Strings.reportsFormulaQueryNothing
+  }
+
+/** With text standing in for a missing name italic and subdued */
+@Composable
+fun List<EntityName>.styledText(): AnnotatedString {
+  val missing = SpanStyle(color = colors.textTertiary, fontStyle = Italic)
+  val texts = map { it.text() }
+  return buildAnnotatedString {
+    texts.forEachIndexed { index, text ->
+      if (index > 0) append(", ")
+      if (this@styledText[index] is Missing) {
+        withStyle(missing) { append(text) }
+      } else {
+        append(text)
+      }
+    }
+  }
+}
+
+@Composable
 fun Condition.valueLabel(
-  names: ImmutableMap<String, String>,
+  names: EntityNames,
   schema: ConditionSchema = FilterConditions,
-): String? =
-  when (editableKind(schema)) {
-    Entity ->
-      value.jsonPrimitive.contentOrNull?.let { names.nameOf(it) }
-        ?: Strings.reportsFormulaQueryNothing
-    EntityList -> (value as JsonArray).map { names.nameOf(it.jsonPrimitive.content) }.joinToString()
+): AnnotatedString? {
+  val kind = editableKind(schema)
+  return if (kind == Entity || kind == EntityList) {
+    entityNames(names)?.styledText()
+  } else {
+    plainValueLabel(kind)?.let(::AnnotatedString)
+  }
+}
+
+@Composable
+private fun Condition.plainValueLabel(kind: ConditionValueKind?): String? =
+  when (kind) {
+    Entity,
+    EntityList -> null
     TextList -> (value as JsonArray).joinToString { it.jsonPrimitive.content }
     Text,
     Day -> value.jsonPrimitive.content
@@ -125,12 +166,12 @@ fun Condition.valueLabel(
 // E.g. "Category is one of Food, Fuel"
 @Composable
 fun Condition.description(
-  names: ImmutableMap<String, String>,
+  names: EntityNames,
   schema: ConditionSchema = FilterConditions,
 ): String =
   listOfNotNull(
       fieldLabel().capitalized(),
       operator.label(),
-      valueLabel(names, schema),
+      valueLabel(names, schema)?.text,
     )
     .joinToString(separator = " ")

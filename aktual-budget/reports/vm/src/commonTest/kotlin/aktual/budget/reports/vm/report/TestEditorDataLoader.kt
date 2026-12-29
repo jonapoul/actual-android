@@ -9,6 +9,7 @@ import aktual.budget.db.dao.CategoryGroupDao
 import aktual.budget.db.dao.PayeeDao
 import aktual.budget.db.dao.ReportsDao
 import aktual.budget.db.dao.TagsDao
+import aktual.budget.reports.vm.FakeEntityNamesSource
 import aktual.budget.reports.vm.QueryEditorDataLoader
 import aktual.budget.rules.domain.ConditionEntitiesLoaderImpl
 import aktual.core.utils.Calendar
@@ -26,6 +27,7 @@ internal fun BudgetDatabase.editorDataLoader(contexts: CoroutineContexts, calend
             categories = CategoryDao(this),
             categoryGroups = CategoryGroupDao(this),
             payees = PayeeDao(this),
+            entityNames = FakeEntityNamesSource(),
           ),
         reports = ReportsDao(this, contexts),
         calendar = calendar,
