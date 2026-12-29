@@ -394,18 +394,29 @@ SELECT MIN(sort_order) AS oldest
   FROM transactions
   WHERE id IN ? AND financial_id IS NOT NULL;
 
+-- Reads the table with v_transactions_internal_alive's filters inlined, so it can rule out
+-- categorised transactions before joining anything
 countUncategorised:
 SELECT COUNT(*)
-  FROM v_transactions_internal_alive AS vt
-  LEFT JOIN categories AS c ON (c.id = vt.category AND c.tombstone = 0)
-  LEFT JOIN accounts AS a ON (a.id = vt.account AND a.tombstone = 0)
-  LEFT JOIN payees AS p ON (p.id = vt.payee AND p.tombstone = 0)
+  FROM transactions AS t
+  INNER JOIN accounts AS a ON (a.id = t.acct AND a.tombstone = 0)
+  LEFT JOIN transactions AS t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+  LEFT JOIN payee_mapping AS pm ON pm.id = t.description
+  LEFT JOIN payees AS p ON (p.id = pm.targetId AND p.tombstone = 0)
   LEFT JOIN accounts AS ta ON ta.id = p.transfer_acct
   WHERE
     a.offbudget = 0 AND
-    c.id IS NULL AND
-    IFNULL(vt.is_parent, 0) = 0 AND
-    IFNULL(vt.starting_balance_flag, 0) = 0 AND
+    (t.category IS NULL OR t.category NOT IN (
+      SELECT cm.id
+        FROM category_mapping AS cm
+        INNER JOIN categories AS c ON (c.id = cm.transferId AND c.tombstone = 0)
+    )) AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0 AND
+    (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0)) AND
+    IFNULL(t.isParent, 0) = 0 AND
+    IFNULL(t.starting_balance_flag, 0) = 0 AND
     (p.transfer_acct IS NULL OR ta.offbudget = 1);
 
 getByIds:
@@ -524,12 +535,16 @@ SELECT IFNULL(SUM(vt.amount), 0)
 -- The account's balance at the end of :date without the transaction :except, if there is one. Split
 -- children are skipped, as in balanceFromOffset
 balanceUpTo:
-SELECT IFNULL(SUM(vt.amount), 0)
-  FROM v_transactions_internal_alive AS vt
-  WHERE vt.account = :account AND
-    vt.id IS NOT :except AND
-    IFNULL(vt.is_child, 0) = 0 AND
-    vt.date <= :date;
+SELECT IFNULL(SUM(IFNULL(t.amount, 0)), 0)
+  FROM transactions AS t
+  WHERE
+    t.acct = :account AND
+    t.id IS NOT :except AND
+    t.date <= :date AND
+    t.isChild = 0 AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0;
 
 -- The live children of these split parents, in the order they were entered. As with getChildIds,
 -- parent_id comes from the table since SQLDelight can't type the view's
@@ -603,6 +618,42 @@ SELECT IFNULL(SUM(amount), 0) FROM (
   LIMIT -1 OFFSET :offset
 );
 
+-- The balance of every account, as balanceFromOffset has it from the top of the list. This and the
+-- totals below read the table with v_transactions_internal_alive's filters inlined, which saves
+-- joining and sorting rows that are only summed
+totalBalance:
+SELECT IFNULL(SUM(IFNULL(t.amount, 0)), 0)
+  FROM transactions AS t
+  WHERE
+    t.isChild = 0 AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0;
+
+totalBalanceByAccount:
+SELECT IFNULL(SUM(IFNULL(t.amount, 0)), 0)
+  FROM transactions AS t
+  WHERE
+    t.acct = (SELECT id FROM accounts WHERE id = :account AND tombstone = 0) AND
+    t.isChild = 0 AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0;
+
+totalBalanceByGroup:
+SELECT IFNULL(SUM(IFNULL(t.amount, 0)), 0)
+  FROM transactions AS t
+  WHERE
+    t.acct IN (
+      SELECT id
+        FROM accounts
+        WHERE tombstone = 0 AND closed = :closed AND (:offBudget IS NULL OR offbudget = :offBudget)
+    ) AND
+    t.isChild = 0 AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0;
+
 balanceFromOffsetByAccount:
 SELECT IFNULL(SUM(amount), 0) FROM (
   SELECT vt.amount
@@ -615,11 +666,16 @@ SELECT IFNULL(SUM(amount), 0) FROM (
 
 -- What each day with transactions adds to the account's balance, oldest first
 dailyTotalsByAccount:
-SELECT vt.date, SUM(vt.amount) AS total
-  FROM v_transactions_internal_alive AS vt
-  WHERE vt.account = :account AND IFNULL(vt.is_child, 0) = 0 AND vt.date IS NOT NULL
-  GROUP BY vt.date
-  ORDER BY vt.date;
+SELECT t.date, SUM(IFNULL(t.amount, 0)) AS total
+  FROM transactions AS t
+  WHERE
+    t.acct = :account AND
+    t.isChild = 0 AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0
+  GROUP BY t.date
+  ORDER BY t.date;
 
 balanceFromOffsetByGroup:
 SELECT IFNULL(SUM(amount), 0) FROM (
@@ -764,7 +820,8 @@ SELECT vt.id, vt.notes, vt.is_child AS isChild, t.parent_id AS parentId, pt.note
 -- amounts its text reads as, and by the dates, accounts, categories and payees its conditions allow.
 -- Each id set is passed as ",id1,id2,", since list parameters don't work in a WITH query.
 -- The rows that match, plus the parents of any matching split children, are a superset of what
--- TransactionSearchMatcher matches, which has the final say
+-- TransactionSearchMatcher matches, which has the final say. The dates can't be null,
+-- since an IS NULL OR would stop SQLite using an index for them
 getFilterRows:
 WITH scoped AS (
   SELECT
@@ -819,8 +876,8 @@ WITH scoped AS (
   WHERE
     (:account IS NULL OR vt.account = :account) AND
     (:accounts IS NULL OR instr(:accounts || '', ',' || vt.account || ',') > 0) AND
-    (:fromDate IS NULL OR vt.date >= :fromDate) AND
-    (:toDate IS NULL OR vt.date <= :toDate) AND
+    vt.date >= :fromDate AND
+    vt.date <= :toDate AND
     (:closed IS NULL OR (
       a.closed = :closed AND
       (:offBudget IS NULL OR a.offbudget = :offBudget)

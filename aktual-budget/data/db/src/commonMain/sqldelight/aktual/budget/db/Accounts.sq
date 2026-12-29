@@ -56,7 +56,8 @@ SELECT id, name, closed, offbudget FROM accounts WHERE tombstone = 0 ORDER BY so
 -- Every account with its current balance, closed ones included. As upstream's sidebar, the balance
 -- sums every live transaction, future-dated too, skipping split children since their parent's
 -- amount already covers them. last_activity is the date of the account's latest transaction.
--- account_group_id is null when its group is missing or deleted, as in getManageList.
+-- account_group_id is null when its group is missing or deleted, as in getManageList. Reads the
+-- table with v_transactions_internal_alive's filters inlined, which is much faster
 -- Adapted from packages/desktop-client/src/spreadsheet/bindings.ts accountBalance()
 getAllWithBalances:
 SELECT a.id, a.name, a.offbudget, a.closed, a.account_sync_source, a.account_id,
@@ -65,11 +66,15 @@ SELECT a.id, a.name, a.offbudget, a.closed, a.account_sync_source, a.account_id,
   FROM accounts a
   LEFT JOIN account_groups g ON g.id = a.account_group_id AND g.tombstone = 0
   LEFT JOIN (
-    SELECT account, SUM(amount) AS balance, MAX(date) AS last_activity
-      FROM v_transactions_internal_alive
-      WHERE IFNULL(is_child, 0) = 0
-      GROUP BY account
-  ) t ON t.account = a.id
+    SELECT t.acct, SUM(t.amount) AS balance, MAX(t.date) AS last_activity
+      FROM transactions t
+      WHERE
+        t.isChild = 0 AND
+        t.date IS NOT NULL AND
+        t.acct IS NOT NULL AND
+        IFNULL(t.tombstone, 0) = 0
+      GROUP BY t.acct
+  ) t ON t.acct = a.id
   WHERE a.tombstone = 0
   ORDER BY a.sort_order, a.name;
 

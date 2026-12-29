@@ -272,6 +272,43 @@ internal class TransactionDaoTest {
     }
 
   @Test
+  fun `Observed balances sum live transactions without split parts or deleted accounts`() =
+    runDaoTest { transactions ->
+      // given
+      insertAccounts(buildAccount(id = AccountId(CLOSED), name = "Closed"))
+      accountsQueries.withoutResult { closeAccount(AccountId(CLOSED)) }
+      transactions.insert("t1", ON_1, CATEGORY, PAYEE, DATE, amount = 10.0)
+      transactions.insert("p", ON_1, category = null, PAYEE, DATE, amount = 5.0, isParent = true)
+      transactions.insert("c", ON_1, CATEGORY, PAYEE, DATE, amount = 5.0, parent = "p")
+      insertCopy(transactions, id = "dead", copyOf = "t1") { it.copy(tombstone = true) }
+      transactions.insert("t2", ON_2, CATEGORY, PAYEE, DATE, amount = 20.0)
+      transactions.insert("t3", OFF, category = null, PAYEE, DATE, amount = 2.0)
+      transactions.insert("t4", CLOSED, category = null, PAYEE, DATE, amount = 1.0)
+
+      // then
+      transactions.observeBalance().test { assertThatNextEmissionIsEqualTo(3800L) }
+      transactions.observeBalance(AccountId(ON_1)).test { assertThatNextEmissionIsEqualTo(1500L) }
+      transactions.observeBalance(AccountId("missing")).test { assertThatNextEmissionIsEqualTo(0L) }
+      transactions.observeBalance(OnBudget).test { assertThatNextEmissionIsEqualTo(3500L) }
+      transactions.observeBalance(OffBudget).test { assertThatNextEmissionIsEqualTo(200L) }
+      transactions.observeBalance(Closed).test { assertThatNextEmissionIsEqualTo(100L) }
+    }
+
+  @Test
+  fun `Balance up to a date can leave out one transaction`() = runDaoTest { transactions ->
+    // given
+    val account = AccountId(ON_1)
+    transactions.insert("t1", ON_1, CATEGORY, PAYEE, LocalDate(2026, 1, 1), amount = 10.0)
+    transactions.insert("t2", ON_1, CATEGORY, PAYEE, LocalDate(2026, 1, 2), amount = 20.0)
+    transactions.insert("t3", ON_1, CATEGORY, PAYEE, LocalDate(2026, 1, 3), amount = 5.0)
+
+    // then
+    val date = LocalDate(2026, 1, 2)
+    assertThat(transactions.balanceUpTo(account, date, except = null)).isEqualTo(3000L)
+    assertThat(transactions.balanceUpTo(account, date, TransactionId("t1"))).isEqualTo(2000L)
+  }
+
+  @Test
   fun `A split above the offset doesn't shift the balance`() = runDaoTest { transactions ->
     // given
     val newest = LocalDate(2026, 1, 2)

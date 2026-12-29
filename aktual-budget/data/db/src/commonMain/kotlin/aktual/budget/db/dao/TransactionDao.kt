@@ -236,16 +236,16 @@ class TransactionDao(database: BudgetDatabase) {
   fun observeBalance(account: AccountId? = null): Flow<Long> {
     val query =
       if (account == null) {
-        queries.balanceFromOffset(offset = 0)
+        queries.totalBalance()
       } else {
-        queries.balanceFromOffsetByAccount(account, offset = 0)
+        queries.totalBalanceByAccount(account)
       }
     return query.asFlow().map { it.awaitAsOne() }.distinctUntilChanged()
   }
 
   fun observeBalance(group: AccountGroup): Flow<Long> =
     queries
-      .balanceFromOffsetByGroup(group == Closed, group.offBudget, offset = 0)
+      .totalBalanceByGroup(group == Closed, group.offBudget)
       .asFlow()
       .map { it.awaitAsOne() }
       .distinctUntilChanged()
@@ -347,8 +347,8 @@ class TransactionDao(database: BudgetDatabase) {
         categories = bounds.categories?.joinIds { it.value },
         payees = bounds.payees?.joinIds { it.value },
         accounts = bounds.accounts?.joinIds { it.value },
-        fromDate = bounds.from,
-        toDate = bounds.to,
+        fromDate = bounds.from ?: MIN_DATE,
+        toDate = bounds.to ?: MAX_DATE,
         pattern = text?.likePattern(),
         cents = cents,
         whole = cents?.takeIf { it % CENTS == 0L }?.div(CENTS),
@@ -719,6 +719,10 @@ private fun transactionNotes(
 
 // Under SQLite's limit on bound parameters in one statement
 private const val MAX_BIND_ARGS = 900
+
+// Either side of any date a transaction can have, for bounds that keep everything
+private val MIN_DATE = LocalDate(1, 1, 1)
+private val MAX_DATE = LocalDate(9999, 12, 31)
 
 private const val CENTS = 100L
 private const val ASCII_LIMIT = 128

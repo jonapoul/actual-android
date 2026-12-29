@@ -21,7 +21,7 @@ class TransactionMatcherImpl(private val transactionDao: TransactionDao) : Trans
   override suspend fun matching(filter: ConditionsFilter): List<TransactionId> {
     val matcher = ConditionsMatcher(filter)
     return transactionDao
-      .getFilterRows(skipDeleted = false)
+      .getFilterRows(skipDeleted = false, bounds = matcher.bounds.toRowBounds())
       .filter { it.is_parent == false && matcher.matches(it.toFilterRow()) }
       .map { it.id }
   }
