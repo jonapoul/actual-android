@@ -44,11 +44,18 @@ FROM accounts
 WHERE tombstone = 0
 ORDER BY sort_order, name;
 
--- useFormulaExecution.ts fetchAccountBalance()
+-- useFormulaExecution.ts fetchAccountBalance(), with v_transactions_internal_alive's filters inlined
 formulaAccountBalance:
-SELECT IFNULL(SUM(amount), 0) AS total
-FROM v_transactions_internal_alive
-WHERE is_parent = 0 AND account = :account;
+SELECT IFNULL(SUM(IFNULL(t.amount, 0)), 0) AS total
+FROM transactions t
+LEFT JOIN transactions t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+WHERE
+  t.acct = :account AND
+  t.isParent = 0 AND
+  t.date IS NOT NULL AND
+  t.acct IS NOT NULL AND
+  IFNULL(t.tombstone, 0) = 0 AND
+  (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0));
 
 -- useFormulaExecution.ts getMonthBudgetData(): the goal-{catId} cells of a month
 formulaGoals:

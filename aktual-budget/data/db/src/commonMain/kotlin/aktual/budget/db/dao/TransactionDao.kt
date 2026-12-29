@@ -717,9 +717,6 @@ private fun transactionNotes(
   parentNotes: String?,
 ) = TransactionNotes(id, notes, parent = parentId.takeIf { isChild == true }, parentNotes)
 
-// Under SQLite's limit on bound parameters in one statement
-private const val MAX_BIND_ARGS = 900
-
 // Either side of any date a transaction can have, for bounds that keep everything
 private val MIN_DATE = LocalDate(1, 1, 1)
 private val MAX_DATE = LocalDate(9999, 12, 31)

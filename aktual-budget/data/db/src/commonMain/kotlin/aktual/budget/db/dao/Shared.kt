@@ -16,3 +16,6 @@ fun <T> SqlDriver.lastInsertRowId(mapper: SqlCursor.(index: Int) -> T?): T {
     )
   return result.value
 }
+
+// Under SQLite's limit on bound parameters in one statement
+internal const val MAX_BIND_ARGS = 900

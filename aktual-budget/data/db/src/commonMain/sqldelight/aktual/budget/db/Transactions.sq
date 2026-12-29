@@ -148,6 +148,10 @@ SELECT id FROM transactions
 -- category: specialCategory in desktop-client/src/components/mobile/transactions/TransactionListItem.tsx
 --
 -- error is set on a split parent whose parts don't add up to its amount
+--
+-- The rows of the page are picked from the table first, with v_transactions_internal_alive's
+-- filters inlined, so only they get joined. The + stops SQLite using the index on acct, which would
+-- mean sorting the whole account instead of reading the first rows off trans_sorted
 getPaged:
 SELECT
   vt.id,
@@ -179,9 +183,18 @@ SELECT
   LEFT JOIN accounts AS a ON (a.id = vt.account AND a.tombstone = 0)
   LEFT JOIN payees AS p ON (p.id = vt.payee AND p.tombstone = 0)
   LEFT JOIN accounts AS ta ON ta.id = p.transfer_acct
-  WHERE IFNULL(vt.is_child, 0) = 0
-  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id
-  LIMIT :limit OFFSET :offset;
+  WHERE vt.id IN (
+    SELECT t.id
+      FROM transactions AS t
+      WHERE
+        t.isChild = 0 AND
+        t.date IS NOT NULL AND
+        t.acct IS NOT NULL AND
+        IFNULL(t.tombstone, 0) = 0
+      ORDER BY t.date DESC, t.starting_balance_flag, t.sort_order DESC, t.id
+      LIMIT :limit OFFSET :offset
+  )
+  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id;
 
 -- Newest first, as getPaged, but a transfer between two accounts only shows its outgoing side. A
 -- zero transfer keeps the side with the lower ID
@@ -257,12 +270,20 @@ SELECT
   LEFT JOIN accounts AS a ON (a.id = vt.account AND a.tombstone = 0)
   LEFT JOIN payees AS p ON (p.id = vt.payee AND p.tombstone = 0)
   LEFT JOIN accounts AS ta ON ta.id = p.transfer_acct
-  WHERE
-    a.id = :account AND
-    IFNULL(vt.is_child, 0) = 0 AND
-    (:hideReconciled = 0 OR IFNULL(vt.reconciled, 0) = 0)
-  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id
-  LIMIT :limit OFFSET :offset;
+  WHERE vt.id IN (
+    SELECT t.id
+      FROM transactions AS t
+      WHERE
+        +t.acct = (SELECT id FROM accounts WHERE id = :account AND tombstone = 0) AND
+        (:hideReconciled = 0 OR IFNULL(t.reconciled, 0) = 0) AND
+        t.isChild = 0 AND
+        t.date IS NOT NULL AND
+        t.acct IS NOT NULL AND
+        IFNULL(t.tombstone, 0) = 0
+      ORDER BY t.date DESC, t.starting_balance_flag, t.sort_order DESC, t.id
+      LIMIT :limit OFFSET :offset
+  )
+  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id;
 
 -- A group of accounts as upstream's sidebar lists them: on or off budget, which only cover open
 -- accounts, or closed, where :offBudget is null. accountFilter() in desktop-client/src/queries/index.ts
@@ -297,12 +318,23 @@ SELECT
   LEFT JOIN accounts AS a ON (a.id = vt.account AND a.tombstone = 0)
   LEFT JOIN payees AS p ON (p.id = vt.payee AND p.tombstone = 0)
   LEFT JOIN accounts AS ta ON ta.id = p.transfer_acct
-  WHERE
-    a.closed = :closed AND
-    (:offBudget IS NULL OR a.offbudget = :offBudget) AND
-    IFNULL(vt.is_child, 0) = 0
-  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id
-  LIMIT :limit OFFSET :offset;
+  WHERE vt.id IN (
+    SELECT t.id
+      FROM transactions AS t
+      WHERE
+        +t.acct IN (
+          SELECT id
+            FROM accounts
+            WHERE tombstone = 0 AND closed = :closed AND (:offBudget IS NULL OR offbudget = :offBudget)
+        ) AND
+        t.isChild = 0 AND
+        t.date IS NOT NULL AND
+        t.acct IS NOT NULL AND
+        IFNULL(t.tombstone, 0) = 0
+      ORDER BY t.date DESC, t.starting_balance_flag, t.sort_order DESC, t.id
+      LIMIT :limit OFFSET :offset
+  )
+  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id;
 
 getUncategorisedPaged:
 SELECT
@@ -496,11 +528,14 @@ SELECT
 -- Its account's balance after this transaction: the sum of it and everything older in getPaged's
 -- order. Split children are skipped, as in balanceFromOffset
 balanceAfter:
-SELECT IFNULL(SUM(vt.amount), 0)
-  FROM v_transactions_internal_alive AS vt
+SELECT IFNULL(SUM(IFNULL(vt.amount, 0)), 0)
+  FROM transactions AS vt
   INNER JOIN v_transactions_internal_alive AS me ON me.id = :id
-  WHERE vt.account = me.account AND
-    IFNULL(vt.is_child, 0) = 0 AND (
+  WHERE vt.acct = me.account AND
+    vt.isChild = 0 AND
+    vt.date IS NOT NULL AND
+    vt.acct IS NOT NULL AND
+    IFNULL(vt.tombstone, 0) = 0 AND (
       vt.date < me.date OR (vt.date = me.date AND (
         IFNULL(vt.starting_balance_flag, 0) > IFNULL(me.starting_balance_flag, 0) OR (
           IFNULL(vt.starting_balance_flag, 0) = IFNULL(me.starting_balance_flag, 0) AND (
@@ -515,12 +550,15 @@ SELECT IFNULL(SUM(vt.amount), 0)
 -- As balanceAfter, but with the transaction moved to :date in :account and leaving out its own
 -- amount, so its editor can add the amount being typed
 balanceBeforeAt:
-SELECT IFNULL(SUM(vt.amount), 0)
-  FROM v_transactions_internal_alive AS vt
+SELECT IFNULL(SUM(IFNULL(vt.amount, 0)), 0)
+  FROM transactions AS vt
   INNER JOIN v_transactions_internal_alive AS me ON me.id = :id
-  WHERE vt.account = :account AND
+  WHERE vt.acct = :account AND
     vt.id != me.id AND
-    IFNULL(vt.is_child, 0) = 0 AND (
+    vt.isChild = 0 AND
+    vt.date IS NOT NULL AND
+    vt.acct IS NOT NULL AND
+    IFNULL(vt.tombstone, 0) = 0 AND (
       vt.date < :date OR (vt.date = :date AND (
         IFNULL(vt.starting_balance_flag, 0) > IFNULL(me.starting_balance_flag, 0) OR (
           IFNULL(vt.starting_balance_flag, 0) = IFNULL(me.starting_balance_flag, 0) AND (
@@ -608,15 +646,31 @@ SELECT EXISTS(
 -- Balance after the transaction at :offset in getPaged's order, i.e. the sum of it and everything
 -- older. Split children are skipped since their parent's amount already covers them, as upstream's
 -- balance queries do with splits: 'none'. They're dropped before the offset, which has to count
--- the same rows as the paged queries
+-- the same rows as the paged queries. Only the rows above the offset need sorting, so this takes
+-- them off the total
 balanceFromOffset:
-SELECT IFNULL(SUM(amount), 0) FROM (
-  SELECT vt.amount
-  FROM v_transactions_internal_alive AS vt
-  WHERE IFNULL(vt.is_child, 0) = 0
-  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id
-  LIMIT -1 OFFSET :offset
-);
+SELECT
+  IFNULL((
+    SELECT SUM(IFNULL(t.amount, 0))
+      FROM transactions AS t
+      WHERE
+        t.isChild = 0 AND
+        t.date IS NOT NULL AND
+        t.acct IS NOT NULL AND
+        IFNULL(t.tombstone, 0) = 0
+  ), 0) - IFNULL((
+    SELECT SUM(newer.amount) FROM (
+      SELECT IFNULL(t.amount, 0) AS amount
+        FROM transactions AS t
+        WHERE
+          t.isChild = 0 AND
+          t.date IS NOT NULL AND
+          t.acct IS NOT NULL AND
+          IFNULL(t.tombstone, 0) = 0
+        ORDER BY t.date DESC, t.starting_balance_flag, t.sort_order DESC, t.id
+        LIMIT :offset
+    ) AS newer
+  ), 0);
 
 -- The balance of every account, as balanceFromOffset has it from the top of the list. This and the
 -- totals below read the table with v_transactions_internal_alive's filters inlined, which saves
@@ -655,14 +709,30 @@ SELECT IFNULL(SUM(IFNULL(t.amount, 0)), 0)
     IFNULL(t.tombstone, 0) = 0;
 
 balanceFromOffsetByAccount:
-SELECT IFNULL(SUM(amount), 0) FROM (
-  SELECT vt.amount
-  FROM v_transactions_internal_alive AS vt
-  LEFT JOIN accounts AS a ON (a.id = vt.account AND a.tombstone = 0)
-  WHERE a.id = :account AND IFNULL(vt.is_child, 0) = 0
-  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id
-  LIMIT -1 OFFSET :offset
-);
+SELECT
+  IFNULL((
+    SELECT SUM(IFNULL(t.amount, 0))
+      FROM transactions AS t
+      WHERE
+        t.acct = (SELECT id FROM accounts WHERE id = :account AND tombstone = 0) AND
+        t.isChild = 0 AND
+        t.date IS NOT NULL AND
+        t.acct IS NOT NULL AND
+        IFNULL(t.tombstone, 0) = 0
+  ), 0) - IFNULL((
+    SELECT SUM(newer.amount) FROM (
+      SELECT IFNULL(t.amount, 0) AS amount
+        FROM transactions AS t
+        WHERE
+          t.acct = (SELECT id FROM accounts WHERE id = :account AND tombstone = 0) AND
+          t.isChild = 0 AND
+          t.date IS NOT NULL AND
+          t.acct IS NOT NULL AND
+          IFNULL(t.tombstone, 0) = 0
+        ORDER BY t.date DESC, t.starting_balance_flag, t.sort_order DESC, t.id
+        LIMIT :offset
+    ) AS newer
+  ), 0);
 
 -- What each day with transactions adds to the account's balance, oldest first
 dailyTotalsByAccount:
@@ -678,17 +748,38 @@ SELECT t.date, SUM(IFNULL(t.amount, 0)) AS total
   ORDER BY t.date;
 
 balanceFromOffsetByGroup:
-SELECT IFNULL(SUM(amount), 0) FROM (
-  SELECT vt.amount
-  FROM v_transactions_internal_alive AS vt
-  LEFT JOIN accounts AS a ON (a.id = vt.account AND a.tombstone = 0)
-  WHERE
-    a.closed = :closed AND
-    (:offBudget IS NULL OR a.offbudget = :offBudget) AND
-    IFNULL(vt.is_child, 0) = 0
-  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id
-  LIMIT -1 OFFSET :offset
-);
+SELECT
+  IFNULL((
+    SELECT SUM(IFNULL(t.amount, 0))
+      FROM transactions AS t
+      WHERE
+        +t.acct IN (
+          SELECT id
+            FROM accounts
+            WHERE tombstone = 0 AND closed = :closed AND (:offBudget IS NULL OR offbudget = :offBudget)
+        ) AND
+        t.isChild = 0 AND
+        t.date IS NOT NULL AND
+        t.acct IS NOT NULL AND
+        IFNULL(t.tombstone, 0) = 0
+  ), 0) - IFNULL((
+    SELECT SUM(newer.amount) FROM (
+      SELECT IFNULL(t.amount, 0) AS amount
+        FROM transactions AS t
+        WHERE
+          +t.acct IN (
+            SELECT id
+              FROM accounts
+              WHERE tombstone = 0 AND closed = :closed AND (:offBudget IS NULL OR offbudget = :offBudget)
+          ) AND
+          t.isChild = 0 AND
+          t.date IS NOT NULL AND
+          t.acct IS NOT NULL AND
+          IFNULL(t.tombstone, 0) = 0
+        ORDER BY t.date DESC, t.starting_balance_flag, t.sort_order DESC, t.id
+        LIMIT :offset
+    ) AS newer
+  ), 0);
 
 -- The account's balance after each of these transactions, as balanceAfter has it. For a list that
 -- hides some of the account's rows, whose balances can't be walked down the page
@@ -710,11 +801,16 @@ WHERE id IN :ids;
 -- cleared transactions aren't locked yet, as its accountTransactionsToLock
 clearedBalancesByAccount:
 SELECT
-  IFNULL(SUM(CASE WHEN vt.cleared = 1 THEN vt.amount ELSE 0 END), 0) AS cleared,
-  IFNULL(SUM(CASE WHEN vt.cleared = 0 THEN vt.amount ELSE 0 END), 0) AS uncleared,
+  IFNULL(SUM(CASE WHEN vt.cleared = 1 THEN IFNULL(vt.amount, 0) ELSE 0 END), 0) AS cleared,
+  IFNULL(SUM(CASE WHEN vt.cleared = 0 THEN IFNULL(vt.amount, 0) ELSE 0 END), 0) AS uncleared,
   IFNULL(SUM(CASE WHEN vt.cleared = 1 AND IFNULL(vt.reconciled, 0) = 0 THEN 1 ELSE 0 END), 0) AS to_lock
-  FROM v_transactions_internal_alive AS vt
-  WHERE vt.account = :account AND IFNULL(vt.is_child, 0) = 0;
+  FROM transactions AS vt
+  WHERE
+    vt.acct = :account AND
+    vt.isChild = 0 AND
+    vt.date IS NOT NULL AND
+    vt.acct IS NOT NULL AND
+    IFNULL(vt.tombstone, 0) = 0;
 
 -- What lockTransactions() in desktop-client/src/accounts/reconciliation.ts marks reconciled: the
 -- account's cleared transactions that aren't yet, with the parts of each split among them
@@ -738,64 +834,90 @@ SELECT child.id
     IFNULL(parent.reconciled, 0) = 0;
 
 -- id + notes for every live transaction, for in-memory #tag filtering (no SQL regex available).
--- parentId is only meaningful when isChild is set
+-- parentId is only meaningful when isChild is set. This and the queries below read the table with
+-- v_transactions_internal_alive's filters inlined, for speed
 getIdsAndNotes:
-SELECT vt.id, vt.notes, vt.is_child AS isChild, t.parent_id AS parentId, pt.notes AS parentNotes
-  FROM v_transactions_internal_alive AS vt
-  INNER JOIN transactions AS t ON t.id = vt.id
-  LEFT JOIN transactions AS pt ON pt.id = vt.parent_id
-  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id;
+SELECT t.id, t.notes, t.isChild, t.parent_id AS parentId, t2.notes AS parentNotes
+  FROM transactions AS t
+  LEFT JOIN transactions AS t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+  WHERE
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0 AND
+    (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0))
+  ORDER BY t.date DESC, t.starting_balance_flag, t.sort_order DESC, t.id;
 
 getIdsAndNotesByAccount:
-SELECT vt.id, vt.notes, vt.is_child AS isChild, t.parent_id AS parentId, pt.notes AS parentNotes
-  FROM v_transactions_internal_alive AS vt
-  INNER JOIN transactions AS t ON t.id = vt.id
-  LEFT JOIN transactions AS pt ON pt.id = vt.parent_id
-  INNER JOIN accounts AS a ON (a.id = vt.account AND a.tombstone = 0)
-  WHERE vt.account = :account
-  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id;
+SELECT t.id, t.notes, t.isChild, t.parent_id AS parentId, t2.notes AS parentNotes
+  FROM transactions AS t
+  LEFT JOIN transactions AS t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+  WHERE
+    t.acct = (SELECT id FROM accounts WHERE id = :account AND tombstone = 0) AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0 AND
+    (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0))
+  ORDER BY t.date DESC, t.starting_balance_flag, t.sort_order DESC, t.id;
 
 getIdsAndNotesByGroup:
-SELECT vt.id, vt.notes, vt.is_child AS isChild, t.parent_id AS parentId, pt.notes AS parentNotes
-  FROM v_transactions_internal_alive AS vt
-  INNER JOIN transactions AS t ON t.id = vt.id
-  LEFT JOIN transactions AS pt ON pt.id = vt.parent_id
-  INNER JOIN accounts AS a ON (a.id = vt.account AND a.tombstone = 0)
-  WHERE a.closed = :closed AND (:offBudget IS NULL OR a.offbudget = :offBudget)
-  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id;
+SELECT t.id, t.notes, t.isChild, t.parent_id AS parentId, t2.notes AS parentNotes
+  FROM transactions AS t
+  LEFT JOIN transactions AS t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+  WHERE
+    +t.acct IN (
+      SELECT id
+        FROM accounts
+        WHERE tombstone = 0 AND closed = :closed AND (:offBudget IS NULL OR offbudget = :offBudget)
+    ) AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0 AND
+    (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0))
+  ORDER BY t.date DESC, t.starting_balance_flag, t.sort_order DESC, t.id;
 
 -- Every row of an account's, a group's or every account's list, in no particular order. A null
 -- :account and :closed cover every account. Only an account's list hides reconciled rows
 getListIds:
-SELECT vt.id
-  FROM v_transactions_internal_alive AS vt
-  LEFT JOIN accounts AS a ON (a.id = vt.account AND a.tombstone = 0)
+SELECT t.id
+  FROM transactions AS t
   WHERE
-    IFNULL(vt.is_child, 0) = 0 AND
-    (:account IS NULL OR a.id = :account) AND
-    (:closed IS NULL OR (
-      a.closed = :closed AND
-      (:offBudget IS NULL OR a.offbudget = :offBudget)
+    (:account IS NULL OR
+      t.acct = (SELECT id FROM accounts WHERE id = :account AND tombstone = 0)) AND
+    (:closed IS NULL OR t.acct IN (
+      SELECT id
+        FROM accounts
+        WHERE tombstone = 0 AND closed = :closed AND (:offBudget IS NULL OR offbudget = :offBudget)
     )) AND
-    (:hideReconciled = 0 OR IFNULL(vt.reconciled, 0) = 0);
+    (:hideReconciled = 0 OR IFNULL(t.reconciled, 0) = 0) AND
+    t.isChild = 0 AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0;
 
 getUncategorisedIdsAndNotes:
-SELECT vt.id, vt.notes, vt.is_child AS isChild, t.parent_id AS parentId, pt.notes AS parentNotes
-  FROM v_transactions_internal_alive AS vt
-  INNER JOIN transactions AS t ON t.id = vt.id
-  LEFT JOIN transactions AS pt ON pt.id = vt.parent_id
-  LEFT JOIN categories AS c ON (c.id = vt.category AND c.tombstone = 0)
-  LEFT JOIN accounts AS a ON (a.id = vt.account AND a.tombstone = 0)
-  LEFT JOIN payees AS p ON (p.id = vt.payee AND p.tombstone = 0)
+SELECT t.id, t.notes, t.isChild, t.parent_id AS parentId, t2.notes AS parentNotes
+  FROM transactions AS t
+  INNER JOIN accounts AS a ON (a.id = t.acct AND a.tombstone = 0)
+  LEFT JOIN transactions AS t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+  LEFT JOIN payee_mapping AS pm ON pm.id = t.description
+  LEFT JOIN payees AS p ON (p.id = pm.targetId AND p.tombstone = 0)
   LEFT JOIN accounts AS ta ON ta.id = p.transfer_acct
   WHERE
     a.offbudget = 0 AND
-    c.id IS NULL AND
-    IFNULL(vt.is_parent, 0) = 0 AND
-    IFNULL(vt.starting_balance_flag, 0) = 0 AND
+    (t.category IS NULL OR t.category NOT IN (
+      SELECT cm.id
+        FROM category_mapping AS cm
+        INNER JOIN categories AS c ON (c.id = cm.transferId AND c.tombstone = 0)
+    )) AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0 AND
+    (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0)) AND
+    IFNULL(t.isParent, 0) = 0 AND
+    IFNULL(t.starting_balance_flag, 0) = 0 AND
     (p.transfer_acct IS NULL OR ta.offbudget = 1) AND
     (:account IS NULL OR a.id = :account)
-  ORDER BY vt.date DESC, vt.starting_balance_flag, vt.sort_order DESC, vt.id;
+  ORDER BY t.date DESC, t.starting_balance_flag, t.sort_order DESC, t.id;
 
 getIdsAndNotesByCategory:
 SELECT vt.id, vt.notes, vt.is_child AS isChild, t.parent_id AS parentId, pt.notes AS parentNotes
@@ -963,7 +1085,15 @@ SELECT vt.id, vt.amount, vt.is_child AS isChild, t.parent_id AS parentId
 
 -- notes of every live transaction containing a '#', for aggregating per-tag transaction counts
 notesContainingHash:
-SELECT notes FROM v_transactions_internal_alive WHERE notes LIKE '%#%';
+SELECT t.notes
+  FROM transactions AS t
+  LEFT JOIN transactions AS t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+  WHERE
+    t.notes LIKE '%#%' AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0 AND
+    (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0));
 
 getIdsCount:
 SELECT COUNT(*) FROM v_transactions;

@@ -101,14 +101,21 @@ WHERE t.is_parent = 0 AND t.date >= :start AND t.date <= :end
 GROUP BY month, c.id;
 
 crossoverStartingBalances:
-SELECT
-  a.id AS account,
-  a.tombstone,
-  IFNULL(SUM(t.amount), 0) AS total
-FROM v_transactions_internal_alive t
-JOIN accounts a ON a.id = t.account
-WHERE t.is_parent = 0 AND t.date < :start
-GROUP BY a.id;
+SELECT a.id AS account, a.tombstone, b.total
+FROM (
+  SELECT t.acct, IFNULL(SUM(IFNULL(t.amount, 0)), 0) AS total
+  FROM transactions t
+  LEFT JOIN transactions t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+  WHERE
+    t.isParent = 0 AND
+    t.date < :start AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0 AND
+    (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0))
+  GROUP BY t.acct
+) b
+JOIN accounts a ON a.id = b.acct;
 
 crossoverBalancesByMonth:
 SELECT
