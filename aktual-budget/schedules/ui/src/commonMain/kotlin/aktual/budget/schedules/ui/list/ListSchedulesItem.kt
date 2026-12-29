@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontStyle.Companion.Italic
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
@@ -141,7 +142,8 @@ internal fun ListSchedulesItem(
 @Composable
 private fun LabelValue(
   label: String,
-  value: String,
+  // Null if there's no record of what it was
+  value: String?,
   modifier: Modifier = Modifier,
   valueColor: Color = colors.text,
   query: String = "",
@@ -154,9 +156,12 @@ private fun LabelValue(
     Text(label, style = typography.bodySmall, color = colors.textTertiary)
     Text(
       modifier = Modifier.weight(1f, fill = false),
-      text = rememberHighlighted(value, query).redacted(),
+      text =
+        value?.let { rememberHighlighted(it, query).redacted() }
+          ?: AnnotatedString(Strings.commonDeletedName),
       style = typography.bodySmall,
-      color = valueColor,
+      color = if (value == null) colors.textTertiary else valueColor,
+      fontStyle = if (value == null) Italic else null,
       maxLines = 1,
       overflow = Ellipsis,
     )

@@ -133,6 +133,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle.Companion.Italic
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.util.fastForEachIndexed
@@ -561,16 +562,24 @@ private fun TransactionSection(
   onOpenSheet: (ScheduleSheet) -> Unit,
 ) =
   Section(label = Strings.editScheduleSectionTransaction) {
+    val isPayeeDeleted = state.form.payee != null && state.payeeName == null
+    val isAccountDeleted = state.form.account != null && state.accountName == null
     ValueRow(
       label = Strings.commonPayee,
-      value = state.payeeName ?: Strings.editSchedulePayeeNone,
+      value =
+        state.payeeName
+          ?: if (isPayeeDeleted) Strings.commonDeletedName else Strings.editSchedulePayeeNone,
+      isMissing = isPayeeDeleted,
       isChanged = changes.payee,
       onClick = { onOpenSheet(Payee) },
     )
     SettingDivider()
     ValueRow(
       label = Strings.commonAccount,
-      value = state.accountName ?: Strings.commonChooseAccount,
+      value =
+        state.accountName
+          ?: if (isAccountDeleted) Strings.commonDeletedName else Strings.commonChooseAccount,
+      isMissing = isAccountDeleted,
       isChanged = changes.account,
       onClick = { onOpenSheet(Account) },
     )
@@ -756,6 +765,7 @@ private fun ValueRow(
   isChanged: Boolean,
   onClick: () -> Unit,
   valueColor: Color = colors.tableHeaderText,
+  isMissing: Boolean = false,
 ) =
   SettingRow(modifier = Modifier.changedEdge(colors, isChanged), onClick = onClick) {
     Text(text = label, style = typography.bodyLarge, color = colors.tableText)
@@ -763,7 +773,8 @@ private fun ValueRow(
       modifier = Modifier.weight(1f),
       text = value.redacted(),
       style = typography.bodyMedium,
-      color = valueColor,
+      color = if (isMissing) colors.textTertiary else valueColor,
+      fontStyle = if (isMissing) Italic else null,
       textAlign = End,
       maxLines = 1,
       overflow = Ellipsis,

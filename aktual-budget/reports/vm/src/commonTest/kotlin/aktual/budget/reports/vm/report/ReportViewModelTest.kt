@@ -15,7 +15,6 @@ import aktual.budget.model.WidgetId
 import aktual.budget.model.WidgetType
 import aktual.budget.reports.vm.BudgetAnalysisReportMeta
 import aktual.budget.reports.vm.DashboardSync
-import aktual.budget.reports.vm.FakeEntityNamesSource
 import aktual.budget.reports.vm.MarkdownReportMeta
 import aktual.budget.reports.vm.NetWorthData
 import aktual.budget.reports.vm.NetWorthMode
@@ -34,6 +33,7 @@ import aktual.budget.reports.vm.withSummaryType
 import aktual.budget.rules.domain.ConditionEntitiesLoaderImpl
 import aktual.core.utils.Calendar
 import aktual.di.BudgetCoroutineScope
+import aktual.test.FakeEntityNamesSource
 import aktual.test.TestCoroutineContexts
 import aktual.test.viewModelContext
 import app.cash.turbine.ReceiveTurbine

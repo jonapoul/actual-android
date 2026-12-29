@@ -26,6 +26,7 @@ sealed interface EditScheduleState {
     val hasChanges: Boolean,
     val isWorking: Boolean,
     val status: ScheduleStatus?,
+    // Null if nothing's chosen, or there's no record of what was
     val payeeName: String?,
     val accountName: String?,
     val payees: ImmutableList<NamedEntity<PayeeId>>,

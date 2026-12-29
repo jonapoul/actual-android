@@ -19,6 +19,7 @@ kotlin {
     api(libs.turbine)
     api(project(":aktual-apilog"))
     api(project(":aktual-budget:data:db"))
+    api(project(":aktual-budget:rules"))
     api(project(":aktual-di:runlevel"))
     api(project(":aktual-logging"))
     api(project(":aktual-prefs"))

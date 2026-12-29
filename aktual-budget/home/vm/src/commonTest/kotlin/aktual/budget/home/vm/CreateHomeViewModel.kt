@@ -6,7 +6,6 @@ import aktual.budget.db.BudgetDatabase
 import aktual.budget.db.buildDatabase
 import aktual.budget.db.dao.AccountDao
 import aktual.budget.db.dao.BudgetDao
-import aktual.budget.db.dao.PayeeDao
 import aktual.budget.db.dao.PreferencesDao
 import aktual.budget.db.dao.ScheduleDao
 import aktual.budget.db.dao.TransactionDao
@@ -18,6 +17,7 @@ import aktual.core.model.BudgetServer
 import aktual.test.TestBudgetLocalPreferences
 import aktual.test.TestCalendar
 import aktual.test.TestCoroutineContexts
+import aktual.test.entityNames
 import aktual.test.inMemoryDriverFactory
 import aktual.test.viewModelContext
 import app.cash.turbine.ReceiveTurbine
@@ -49,10 +49,9 @@ internal fun BudgetDatabase.createHomeViewModel(
   val schedulesLoader =
     SchedulesLoaderImpl(
       scheduleDao = ScheduleDao(this),
-      accountDao = AccountDao(this),
-      payeeDao = PayeeDao(this),
       preferencesDao = preferences(scope),
       calendar = calendar,
+      entityNames = entityNames(scope),
     )
   val thisMonthLoader = ThisMonthLoader(calculator, calendar)
   val accountsSummaryLoader = AccountsSummaryLoader(AccountDao(this), newTransactions)

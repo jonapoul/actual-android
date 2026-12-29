@@ -82,6 +82,7 @@ import aktual.test.TestBudgetLocalPreferences
 import aktual.test.TestCalendar
 import aktual.test.TestCoroutineContexts
 import aktual.test.assertThatNextEmissionIsEqualTo
+import aktual.test.entityNames
 import aktual.test.inMemoryDriverFactory
 import aktual.test.insertSchedule
 import aktual.test.runDatabaseTest
@@ -2343,10 +2344,9 @@ class EditTransactionViewModelTest {
           schedulesLoader =
             SchedulesLoaderImpl(
               scheduleDao = ScheduleDao(this),
-              accountDao = accountDao,
-              payeeDao = payeeDao,
               preferencesDao = PreferencesDao(this, contexts),
               calendar = TestCalendar(TODAY),
+              entityNames = entityNames(scope),
             ),
           budgetCalculator =
             BudgetMonthCalculatorImpl(

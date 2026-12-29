@@ -1,11 +1,11 @@
 package aktual.budget.schedules.domain
 
 import aktual.budget.db.BudgetDatabase
-import aktual.budget.db.dao.AccountDao
-import aktual.budget.db.dao.PayeeDao
 import aktual.budget.db.dao.PreferencesDao
+import aktual.budget.db.dao.RulesDao
 import aktual.budget.db.dao.ScheduleDao
 import aktual.budget.db.withoutResult
+import aktual.budget.model.PayeeId
 import aktual.budget.model.ScheduleId
 import aktual.budget.model.ScheduleNextDateId
 import aktual.budget.model.SyncedPrefKey.Global.UpcomingScheduledTransactionLength
@@ -13,6 +13,7 @@ import aktual.budget.model.UpcomingLength
 import aktual.core.utils.Calendar
 import aktual.test.TestCoroutineContexts
 import aktual.test.assertThatNextEmission
+import aktual.test.entityNames
 import aktual.test.insertSchedule
 import aktual.test.insertTransaction
 import aktual.test.runDatabaseTest
@@ -28,6 +29,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import kotlinx.serialization.json.JsonPrimitive
 
 class SchedulesLoaderTest {
   @Test
@@ -287,6 +289,46 @@ class SchedulesLoaderTest {
       postsTransaction = postsTransaction,
     )
 
+  @Test
+  fun `Schedule keeps the name of a deleted payee`() = runDatabaseTest { scope ->
+    insertSchedule(id = "a", name = "Rent", payee = "Landlord", account = "Current")
+    payeesQueries.withoutResult {
+      insert(PayeeId("a-payee"), "Landlord", null, true, null, false, null)
+    }
+
+    assertThat(loader(scope).load()).extracting(Schedule::payeeName).containsExactly("Landlord")
+  }
+
+  @Test
+  fun `Schedule without any record of its payee has no payee name`() = runDatabaseTest { scope ->
+    insertSchedule(id = "a", name = "Rent", payee = "Landlord", account = "Current")
+    val rules = RulesDao(this)
+    val rule = rules.getAll().single()
+    val conditions =
+      rule.conditions.orEmpty().map {
+        if (it.field == Payee) it.copy(value = JsonPrimitive("gone")) else it
+      }
+    rules.insert(rule.copy(conditions = conditions))
+
+    assertThat(loader(scope).load())
+      .extracting(Schedule::payeeId, Schedule::payeeName, Schedule::accountName)
+      .containsExactly(Triple(PayeeId("gone"), null, "Current"))
+  }
+
+  @Test
+  fun `Observing emits again when a payee is renamed`() = runDatabaseTest { scope ->
+    insertSchedule(id = "a", name = "Rent", payee = "Landlord", account = "Current")
+
+    loader(scope).observe().test {
+      assertThat(awaitItem()).extracting(Schedule::payeeName).containsExactly("Landlord")
+      payeesQueries.withoutResult {
+        insert(PayeeId("a-payee"), "Agency", null, false, null, false, null)
+      }
+      assertThat(awaitItem()).extracting(Schedule::payeeName).containsExactly("Agency")
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
   private suspend fun BudgetDatabase.setCustomUpcomingLength(id: String, length: UpcomingLength) =
     schedulesQueries.withoutResult {
       setCustomUpcomingLength(length, ScheduleId(id))
@@ -298,10 +340,9 @@ class SchedulesLoaderTest {
   private fun BudgetDatabase.loader(scope: TestScope) =
     SchedulesLoaderImpl(
       scheduleDao = ScheduleDao(this),
-      accountDao = AccountDao(this),
-      payeeDao = PayeeDao(this),
       preferencesDao = preferences(scope),
       calendar = Calendar { TODAY },
+      entityNames = entityNames(scope),
     )
 
   private companion object {

@@ -9,6 +9,7 @@ kotlin {
     api(project(":aktual-prefs"))
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.kotlinx.serialization.json)
+    implementation(project(":aktual-budget:rules"))
   }
 
   commonTestDependencies {

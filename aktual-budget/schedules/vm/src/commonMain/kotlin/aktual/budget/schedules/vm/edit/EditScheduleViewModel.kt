@@ -11,6 +11,8 @@ import aktual.budget.model.RuleAction
 import aktual.budget.model.RuleId
 import aktual.budget.model.ScheduleId
 import aktual.budget.model.upcomingDates
+import aktual.budget.rules.domain.EntityNames
+import aktual.budget.rules.domain.EntityNamesSource
 import aktual.budget.schedules.domain.ScheduleStatus
 import aktual.budget.schedules.domain.ScheduleTransactionPoster
 import aktual.budget.schedules.domain.SchedulesLoader
@@ -52,6 +54,7 @@ import kotlinx.datetime.LocalDate
 
 @Stable
 @AssistedInject
+@Suppress("LongParameterList")
 class EditScheduleViewModel
 internal constructor(
   @Assisted private val scheduleId: ScheduleId?,
@@ -60,6 +63,7 @@ internal constructor(
   private val payeeDao: PayeeDao,
   private val accountDao: AccountDao,
   private val loader: SchedulesLoader,
+  entityNames: EntityNamesSource,
   private val writer: ScheduleWriter,
   private val poster: ScheduleTransactionPoster,
   calendar: Calendar,
@@ -95,25 +99,28 @@ internal constructor(
     viewModelScope.launchMolecule(Immediate) {
       val saved by mutableSaved.collectAsState()
       val entities by mutableEntities.collectAsState()
+      val names by entityNames.names.collectAsState()
       val failure by mutableFailure.collectAsState()
       val form by mutableForm.collectAsState()
       val isWorking by mutableIsWorking.collectAsState()
-      buildState(saved, entities, failure, form, isWorking)
+      buildState(saved, entities, names, failure, form, isWorking)
     }
 
   init {
     viewModelScope.launch { load() }
   }
 
+  @Suppress("ComplexCondition") // One per part that's still loading
   private fun buildState(
     saved: SavedSchedule?,
     entities: Entities?,
+    names: EntityNames?,
     failure: Failure?,
     form: ScheduleForm?,
     isWorking: Boolean,
   ): EditScheduleState {
     if (failure != null) return failure
-    if (saved == null || entities == null || form == null) return Loading
+    if (saved == null || entities == null || names == null || form == null) return Loading
     return EditScheduleState.Loaded(
       form = form,
       saved = saved.form,
@@ -121,8 +128,8 @@ internal constructor(
       hasChanges = form != saved.form,
       isWorking = isWorking,
       status = saved.status,
-      payeeName = form.payee?.let(entities.payeeNames::get),
-      accountName = form.account?.let(entities.accountNames::get),
+      payeeName = form.payee?.let { names[it] },
+      accountName = form.account?.let { names[it] },
       payees = entities.payees,
       accounts = entities.accounts,
       upcomingDates =
@@ -178,15 +185,7 @@ internal constructor(
         .getAllActive()
         .mapNotNull { row -> row.name?.let { NamedEntity(row.id, it) } }
         .toImmutableList()
-
-    // Closed accounts aren't offered, but a schedule might still point at one
-    val accountNames = accountDao.nameMap().mapNotNull { [id, name] -> name?.let { id to it } }
-    return Entities(
-      payees = payees,
-      accounts = accounts,
-      payeeNames = payees.associate { it.id to it.name },
-      accountNames = accountNames.toMap(),
-    )
+    return Entities(payees, accounts)
   }
 
   private suspend fun loadSaved(): SavedSchedule? {
@@ -373,8 +372,6 @@ internal constructor(
   private data class Entities(
     val payees: ImmutableList<NamedEntity<PayeeId>>,
     val accounts: ImmutableList<NamedEntity<AccountId>>,
-    val payeeNames: Map<PayeeId, String>,
-    val accountNames: Map<AccountId, String>,
   )
 
   @AssistedFactory

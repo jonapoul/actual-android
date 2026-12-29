@@ -37,6 +37,7 @@ import aktual.test.TestBudgetSync
 import aktual.test.TestClock
 import aktual.test.TestCoroutineContexts
 import aktual.test.buildPreferences
+import aktual.test.entityNames
 import aktual.test.insertSchedule
 import aktual.test.runDatabaseTest
 import aktual.test.viewModelContext
@@ -613,10 +614,9 @@ class ListSchedulesViewModelTest {
     val loader =
       SchedulesLoaderImpl(
         scheduleDao = ScheduleDao(this),
-        accountDao = AccountDao(this),
-        payeeDao = PayeeDao(this),
         preferencesDao = PreferencesDao(this, TestCoroutineContexts(dispatcher)),
         calendar = TODAY,
+        entityNames = entityNames(scope),
       )
     val writer =
       ScheduleWriter(
