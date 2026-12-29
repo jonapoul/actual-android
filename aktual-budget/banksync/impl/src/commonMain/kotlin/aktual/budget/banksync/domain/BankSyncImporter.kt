@@ -234,12 +234,15 @@ internal constructor(
     val exactMatchedParents = mutableSetOf<TransactionId>()
 
     // Run the rules, then match on imported_id, the most reliable match
+    val exactMatches =
+      dao.matchByImportedIds(
+        importedIds = normalized.mapNotNull { it.importedId?.ifEmpty { null } }.toSet(),
+        account = options.account,
+        includeDeleted = !options.settings.reimportDeleted,
+      )
     val matched = normalized.map { n ->
       val transaction = rules.run(n.transaction)
-      val exact =
-        n.importedId
-          ?.ifEmpty { null }
-          ?.let { dao.matchByImportedId(it, options.account, !options.settings.reimportDeleted) }
+      val exact = n.importedId?.let(exactMatches::get)
       if (exact != null) {
         hasMatched += exact.id
         if (exact.isParent) exactMatchedParents += exact.id

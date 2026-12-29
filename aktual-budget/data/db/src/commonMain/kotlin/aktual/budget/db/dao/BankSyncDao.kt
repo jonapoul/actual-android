@@ -44,15 +44,22 @@ class BankSyncDao(database: BudgetDatabase) {
   private val queries = database.bankSyncQueries
   private val banks = database.banksQueries
 
-  suspend fun matchByImportedId(
-    importedId: String,
+  // The newest transaction with each of these imported IDs, without the IDs that have none
+  suspend fun matchByImportedIds(
+    importedIds: Set<String>,
     account: AccountId,
     includeDeleted: Boolean,
-  ): BankSyncCandidate? = queries.withResult {
-    if (includeDeleted) {
-      bankSyncMatchAny(importedId, account, ::matchRow).awaitAsOneOrNull()
-    } else {
-      bankSyncMatchAlive(importedId, account, ::matchRow).awaitAsOneOrNull()
+  ): Map<String, BankSyncCandidate> = queries.withResult {
+    val newestFirst =
+      importedIds.chunked(MAX_BIND_ARGS).flatMap { ids ->
+        if (includeDeleted) {
+          bankSyncMatchAny(ids, account, ::matchRow).awaitAsList()
+        } else {
+          bankSyncMatchAlive(ids, account, ::matchRow).awaitAsList()
+        }
+      }
+    buildMap {
+      for (match in newestFirst) match.importedId?.let { if (it !in this) put(it, match) }
     }
   }
 
