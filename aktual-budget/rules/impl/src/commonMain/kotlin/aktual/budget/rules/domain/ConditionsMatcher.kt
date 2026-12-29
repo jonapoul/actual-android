@@ -9,6 +9,10 @@ class ConditionsMatcher(filter: ConditionsFilter) {
   private val sets = filter.sets.map { CompiledTransactionFilter.compile(it.conditions, it.op) }
   private val tags = filter.tags
 
+  // Every set has to match, so each one narrows it further
+  val bounds: FilterBounds
+    get() = sets.fold(FilterBounds()) { bounds, set -> bounds.intersect(set.bounds) }
+
   fun matches(row: FilterRow): Boolean =
     sets.all { it.matches(row) } && (tags == null || tags.matches(row.notes))
 

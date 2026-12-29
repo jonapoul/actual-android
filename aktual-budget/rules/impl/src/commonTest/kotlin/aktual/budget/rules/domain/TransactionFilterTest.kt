@@ -8,6 +8,8 @@ import aktual.budget.model.CategoryId
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionOp
 import aktual.budget.model.ConditionOptions
+import aktual.budget.model.ConditionSet
+import aktual.budget.model.ConditionsFilter
 import aktual.budget.model.Field
 import aktual.budget.model.Operator
 import aktual.budget.model.PayeeId
@@ -373,6 +375,31 @@ class TransactionFilterTest {
         cond(Date, Is, "2020-08"),
       )
     assertThat(filter.bounds).isEqualTo(FilterBounds())
+  }
+
+  @Test
+  fun `A conditions filter is bounded by all of its sets`() {
+    val matcher =
+      ConditionsMatcher(
+        ConditionsFilter(
+          listOf(
+            ConditionSet(
+              listOf(cond(Account, OneOf, listOf("a", "b")), cond(Date, LessThan, "2020-02-01")),
+            ),
+            ConditionSet(listOf(cond(Account, Is, "b"), cond(Category, Is, "food"))),
+            // Either could match, so it doesn't narrow anything
+            ConditionSet(listOf(cond(Payee, Is, "x"), cond(Payee, Is, "y")), op = Or),
+          ),
+        ),
+      )
+    assertThat(matcher.bounds)
+      .isEqualTo(
+        FilterBounds(
+          to = LocalDate.parse("2020-02-01"),
+          accounts = setOf("b"),
+          categories = setOf("food"),
+        ),
+      )
   }
 
   private fun filter(vararg conditions: Condition, op: ConditionOp = And) =

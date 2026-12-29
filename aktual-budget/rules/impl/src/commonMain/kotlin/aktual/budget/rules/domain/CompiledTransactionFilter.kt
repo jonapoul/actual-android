@@ -141,14 +141,6 @@ private class FilterCondition(private val condition: CompiledCondition) {
     }
   }
 
-  private fun FilterBounds.narrowDates(from: LocalDate?, to: LocalDate?): FilterBounds =
-    copy(
-      from = listOfNotNull(this.from, from).maxOrNull(),
-      to = listOfNotNull(this.to, to).minOrNull(),
-    )
-
-  private fun Set<String>?.narrowTo(ids: Set<String>): Set<String> = this?.intersect(ids) ?: ids
-
   fun couldMatchOn(date: LocalDate): Boolean =
     if (field.type == Date) matchesDate(date) else !matchesNothing()
 
@@ -539,3 +531,22 @@ class TransactionFilterCompilerImpl : TransactionFilterCompiler {
   override fun compile(conditions: List<Condition>, op: ConditionOp): TransactionFilter =
     CompiledTransactionFilter.compile(conditions, op)
 }
+
+// What transactions within both of these are within
+internal fun FilterBounds.intersect(other: FilterBounds): FilterBounds =
+  FilterBounds(
+      accounts = other.accounts?.let { accounts.narrowTo(it) } ?: accounts,
+      categories = other.categories?.let { categories.narrowTo(it) } ?: categories,
+      payees = other.payees?.let { payees.narrowTo(it) } ?: payees,
+      from = from,
+      to = to,
+    )
+    .narrowDates(other.from, other.to)
+
+private fun FilterBounds.narrowDates(from: LocalDate?, to: LocalDate?): FilterBounds =
+  copy(
+    from = listOfNotNull(this.from, from).maxOrNull(),
+    to = listOfNotNull(this.to, to).minOrNull(),
+  )
+
+private fun Set<String>?.narrowTo(ids: Set<String>): Set<String> = this?.intersect(ids) ?: ids

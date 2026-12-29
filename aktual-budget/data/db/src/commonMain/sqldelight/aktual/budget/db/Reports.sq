@@ -1,15 +1,44 @@
 -- packages/loot-core/src/server/transactions/app.ts getEarliestTransaction() / getLatestTransaction()
+-- Two lookups, since MIN and MAX together can't use an index. This and the other queries on the
+-- transactions table below have v_transactions_internal_alive's filters inlined, for speed
 transactionDateBounds:
-SELECT MIN(date) AS earliest, MAX(date) AS latest
-FROM v_transactions_internal_alive
-WHERE is_child = 0;
+SELECT
+  (
+    SELECT t.date
+    FROM transactions t
+    WHERE
+      t.isChild = 0 AND
+      t.date IS NOT NULL AND
+      t.acct IS NOT NULL AND
+      IFNULL(t.tombstone, 0) = 0
+    ORDER BY t.date
+    LIMIT 1
+  ) AS earliest,
+  (
+    SELECT t.date
+    FROM transactions t
+    WHERE
+      t.isChild = 0 AND
+      t.date IS NOT NULL AND
+      t.acct IS NOT NULL AND
+      IFNULL(t.tombstone, 0) = 0
+    ORDER BY t.date DESC
+    LIMIT 1
+  ) AS latest;
 
 -- packages/desktop-client/src/components/reports/spreadsheets/cash-flow-spreadsheet.tsx cashFlowByDate()
 cashFlowStartingBalance:
-SELECT IFNULL(SUM(t.amount), 0) AS total
-FROM v_transactions_internal_alive t
-JOIN accounts a ON a.id = t.account
-WHERE t.is_parent = 0 AND a.offbudget = 0 AND t.date < :start;
+SELECT IFNULL(SUM(IFNULL(t.amount, 0)), 0) AS total
+FROM transactions t
+LEFT JOIN transactions t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+WHERE
+  t.acct IN (SELECT id FROM accounts WHERE offbudget = 0) AND
+  t.isParent = 0 AND
+  t.date < :start AND
+  t.date IS NOT NULL AND
+  t.acct IS NOT NULL AND
+  IFNULL(t.tombstone, 0) = 0 AND
+  (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0));
 
 cashFlowByMonth:
 SELECT
@@ -30,12 +59,19 @@ netWorthByAccount:
 SELECT b.account, a.name, b.month, b.total
 FROM (
   SELECT
-    t.account,
+    t.acct AS account,
     CAST(CASE WHEN t.date < :start THEN 0 ELSE t.date / 100 END AS INTEGER) AS month,
-    IFNULL(SUM(t.amount), 0) AS total
-  FROM v_transactions_internal_alive t
-  WHERE t.is_parent = 0 AND t.date <= :end
-  GROUP BY t.account, month
+    IFNULL(SUM(IFNULL(t.amount, 0)), 0) AS total
+  FROM transactions t
+  LEFT JOIN transactions t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+  WHERE
+    t.isParent = 0 AND
+    t.date <= :end AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0 AND
+    (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0))
+  GROUP BY t.acct, month
 ) b
 JOIN accounts a ON a.id = b.account AND a.tombstone = 0;
 
@@ -173,11 +209,21 @@ WHERE a.tombstone = 0;
 
 -- packages/loot-core/src/server/forecast/forecast-projection.ts summarizePostedTransactions()
 forecastStartingBalances:
-SELECT a.id AS account, IFNULL(SUM(t.amount), 0) AS total
-FROM v_transactions_internal_alive t
-JOIN accounts a ON a.id = t.account AND a.tombstone = 0
-WHERE t.is_parent = 0 AND t.date < :start
-GROUP BY a.id;
+SELECT a.id AS account, b.total
+FROM (
+  SELECT t.acct, IFNULL(SUM(IFNULL(t.amount, 0)), 0) AS total
+  FROM transactions t
+  LEFT JOIN transactions t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+  WHERE
+    t.isParent = 0 AND
+    t.date < :start AND
+    t.date IS NOT NULL AND
+    t.acct IS NOT NULL AND
+    IFNULL(t.tombstone, 0) = 0 AND
+    (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0))
+  GROUP BY t.acct
+) b
+JOIN accounts a ON a.id = b.acct AND a.tombstone = 0;
 
 forecastDailyTotals:
 SELECT a.id AS account, t.date, IFNULL(SUM(t.amount), 0) AS total
@@ -205,10 +251,16 @@ FROM payees;
 
 -- packages/loot-core/src/server/forecast/forecast-tracking-budget.ts projectTrackingBudgetForecast()
 forecastOnBudgetBalance:
-SELECT IFNULL(SUM(t.amount), 0) AS total
-FROM v_transactions_internal_alive t
-JOIN accounts a ON a.id = t.account AND a.tombstone = 0 AND a.offbudget = 0
-WHERE t.is_parent = 0;
+SELECT IFNULL(SUM(IFNULL(t.amount, 0)), 0) AS total
+FROM transactions t
+LEFT JOIN transactions t2 ON (t.isChild = 1 AND t2.id = t.parent_id)
+WHERE
+  t.acct IN (SELECT id FROM accounts WHERE tombstone = 0 AND offbudget = 0) AND
+  t.isParent = 0 AND
+  t.date IS NOT NULL AND
+  t.acct IS NOT NULL AND
+  IFNULL(t.tombstone, 0) = 0 AND
+  (t.isChild = 0 OR (t.parent_id IS NOT NULL AND t2.tombstone = 0));
 
 -- packages/loot-core/src/server/budget/tracking.ts createSummary() total-budget-income and total-budgeted
 forecastTrackingBudgetTotals:

@@ -105,8 +105,9 @@ SELECT id, month, amount FROM reflect_budgets WHERE category = :category AND amo
 transactionsOfCategories:
 SELECT COUNT(t.id) AS count
 FROM transactions t
-LEFT JOIN category_mapping cm ON cm.id = t.category
-WHERE cm.transferId IN :categories AND t.tombstone = 0;
+WHERE
+  t.category IN (SELECT id FROM category_mapping WHERE transferId IN :categories) AND
+  t.tombstone = 0;
 
 -- packages/loot-core/src/server/budget/actions.ts getBudgetData()
 zeroBudgetsInMonth:
