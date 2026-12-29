@@ -3,6 +3,7 @@ package aktual.budget.transactions.ui
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionSet
 import aktual.budget.model.Field
+import aktual.budget.model.PayeeId
 import aktual.budget.rules.components.ConditionSheet
 import aktual.budget.rules.components.UnknownOperatorBanner
 import aktual.budget.rules.components.description
@@ -10,6 +11,7 @@ import aktual.budget.rules.components.label
 import aktual.budget.rules.domain.ConditionEntities
 import aktual.budget.rules.domain.ConditionEntity
 import aktual.budget.rules.domain.ConditionEntityLists
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.FILTER_FIELDS
 import aktual.budget.rules.domain.newCondition
 import aktual.budget.transactions.vm.SavedFiltersState
@@ -59,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.compose.ui.util.fastMap
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
@@ -79,7 +80,7 @@ internal fun TransactionFilterChips(
   var showSaved by rememberSaveable { mutableStateOf(false) }
   var naming by rememberSaveable { mutableStateOf<FilterNaming?>(null) }
   val hasConditions = conditions.conditions.isNotEmpty()
-  val names = entities?.names ?: persistentMapOf()
+  val names = entities?.names ?: EntityNames()
   val conditionKeys = rememberStableKeys(conditions.conditions.toImmutableList())
 
   CardColumn(
@@ -217,7 +218,7 @@ private fun AddFilterSheet(
 @Composable
 private fun ConditionChip(
   condition: Condition,
-  names: ImmutableMap<String, String>,
+  names: EntityNames,
   onClick: () -> Unit,
   onRemove: () -> Unit,
 ) {
@@ -301,5 +302,5 @@ private val PREVIEW_ENTITIES =
     categories = persistentListOf(),
     categoryGroups = persistentListOf(),
     payees = persistentListOf(ConditionEntity(PREVIEW_PAYEE, "Tesco")),
-    names = persistentMapOf(PREVIEW_PAYEE to "Tesco"),
+    names = EntityNames(payees = persistentMapOf(PayeeId(PREVIEW_PAYEE) to "Tesco")),
   )

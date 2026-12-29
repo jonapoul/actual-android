@@ -1,6 +1,10 @@
 package aktual.budget.reports.ui.report
 
+import aktual.budget.model.AccountId
+import aktual.budget.model.CategoryGroupId
+import aktual.budget.model.CategoryId
 import aktual.budget.model.Condition
+import aktual.budget.model.PayeeId
 import aktual.budget.reports.vm.FormulaQuery
 import aktual.budget.reports.vm.FormulaReportMeta
 import aktual.budget.reports.vm.QueryEditorData
@@ -8,10 +12,10 @@ import aktual.budget.reports.vm.TimeFrame
 import aktual.budget.reports.vm.TimeFrameMode
 import aktual.budget.rules.components.description
 import aktual.budget.rules.domain.ConditionEntity
+import aktual.budget.rules.domain.EntityNames
 import aktual.core.l10n.Strings
 import aktual.core.ui.stringShort
 import androidx.compose.runtime.Composable
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.datetime.YearMonth
@@ -22,7 +26,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Composable
-internal fun FormulaQuery.conditionsSummary(names: ImmutableMap<String, String>): String {
+internal fun FormulaQuery.conditionsSummary(names: EntityNames): String {
   if (conditions.isEmpty()) return Strings.reportsFormulaViewerNoConditions
   val shown = conditions.take(MAX_SUMMARY_CONDITIONS).map { it.description(names) }
   val hidden = conditions.size - shown.size
@@ -83,10 +87,10 @@ internal val PREVIEW_QUERY_DATA =
     currentMonth = YearMonth(2025, 6),
     months = YearMonthRange(YearMonth(2024, 1), YearMonth(2025, 6)),
     names =
-      persistentMapOf(
-        "checking" to "Checking",
-        "food" to "Food",
-        "bills" to "Bills",
-        "employer" to "Employer",
+      EntityNames(
+        accounts = persistentMapOf(AccountId("checking") to "Checking"),
+        categories = persistentMapOf(CategoryId("food") to "Food", CategoryId("bills") to "Bills"),
+        categoryGroups = persistentMapOf(CategoryGroupId("bills") to "Bills"),
+        payees = persistentMapOf(PayeeId("employer") to "Employer"),
       ),
   )

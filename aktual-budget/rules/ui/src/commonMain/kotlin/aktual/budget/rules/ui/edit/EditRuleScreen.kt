@@ -1,5 +1,6 @@
 package aktual.budget.rules.ui.edit
 
+import aktual.budget.model.CategoryId
 import aktual.budget.model.Operator
 import aktual.budget.model.PayeeId
 import aktual.budget.model.RuleAction
@@ -7,6 +8,7 @@ import aktual.budget.model.RuleId
 import aktual.budget.model.hasUnknownOperator
 import aktual.budget.rules.domain.ConditionEntities
 import aktual.budget.rules.domain.ConditionEntityLists
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.Rule
 import aktual.budget.rules.domain.hasUnknownValues
 import aktual.budget.rules.domain.newCondition
@@ -114,7 +116,6 @@ import com.valentinilk.shimmer.rememberShimmer
 import com.valentinilk.shimmer.shimmer
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -524,7 +525,7 @@ private fun LoadedContent(
   onAction: OnAction<EditRuleAction>,
   modifier: Modifier = Modifier,
 ) {
-  val names: ImmutableMap<String, String>? = conditionEntities?.names
+  val names: EntityNames? = conditionEntities?.names
   // Sheets open on a key, so they stay on their condition or action as others come and go
   var openCondition by rememberSaveable { mutableStateOf<Long?>(null) }
   var isAddingCondition by rememberSaveable { mutableStateOf(false) }
@@ -694,5 +695,5 @@ private val PREVIEW_ENTITIES =
     categories = persistentListOf(),
     categoryGroups = persistentListOf(),
     payees = persistentListOf(),
-    names = persistentMapOf("category-id" to "Shopping"),
+    names = EntityNames(categories = persistentMapOf(CategoryId("category-id") to "Shopping")),
   )

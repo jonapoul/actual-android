@@ -9,17 +9,17 @@ import aktual.budget.model.SyncedPrefKey
 import aktual.budget.rules.domain.ConditionEntities
 import aktual.budget.rules.domain.ConditionEntitiesLoader
 import aktual.budget.rules.domain.ConditionEntity
+import aktual.budget.rules.domain.EntityNames
 import aktual.core.utils.Calendar
 import androidx.compose.runtime.Immutable
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import dev.zacsweers.metro.Inject
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.YearMonthRange
 import kotlinx.datetime.minus
@@ -35,7 +35,7 @@ data class QueryEditorData(
   override val payees: ImmutableList<ConditionEntity>,
   val currentMonth: YearMonth,
   val months: YearMonthRange,
-  override val names: ImmutableMap<String, String>,
+  override val names: EntityNames,
   // Every category by group, hidden and income ones included
   val categoryChoices: ImmutableList<CategoryGroupChoice> = persistentListOf(),
   // Closed accounts included
@@ -57,11 +57,10 @@ internal class QueryEditorDataLoader(
 
   // Months from the first transaction, or at least a year back, like upstream's query editor
   fun load(): Flow<QueryEditorData> =
-    reports.observeTransactionDateBounds().map { bounds ->
+    combine(reports.observeTransactionDateBounds(), entityLoader.observe()) { bounds, lists ->
       val current = calendar.today().yearMonth
       val latest = maxOf(bounds.latest?.yearMonth ?: current, current)
       val earliest = minOf(bounds.earliest?.yearMonth ?: current, latest.minus(MIN_MONTHS, MONTH))
-      val lists = entityLoader.load()
       QueryEditorData(
         accounts = lists.accounts,
         accountGroups = lists.accountGroups,

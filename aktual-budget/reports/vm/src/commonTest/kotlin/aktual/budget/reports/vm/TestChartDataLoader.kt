@@ -2,19 +2,15 @@ package aktual.budget.reports.vm
 
 import aktual.budget.budgeting.domain.BudgetMonthCalculatorImpl
 import aktual.budget.db.BudgetDatabase
-import aktual.budget.db.dao.AccountDao
-import aktual.budget.db.dao.AccountGroupDao
 import aktual.budget.db.dao.BudgetDao
-import aktual.budget.db.dao.CategoryDao
-import aktual.budget.db.dao.CategoryGroupDao
 import aktual.budget.db.dao.CustomReportsDao
 import aktual.budget.db.dao.FormulaDao
-import aktual.budget.db.dao.PayeeDao
 import aktual.budget.db.dao.PreferencesDao
 import aktual.budget.db.dao.ReportsDao
+import aktual.budget.model.CategoryId
 import aktual.budget.model.FirstDayOfWeek
 import aktual.budget.model.SyncedPrefKey.FeatureFlag
-import aktual.budget.rules.domain.ConditionEntitiesLoaderImpl
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.TransactionFilterCompilerImpl
 import aktual.core.utils.Calendar
 import aktual.core.utils.CoroutineContexts
@@ -22,6 +18,7 @@ import aktual.prefs.BudgetFeatureFlags
 import aktual.prefs.BudgetFormatPreferences
 import aktual.test.FakeBudgetFeatureFlags
 import aktual.test.FakeBudgetFormatPreferences
+import kotlinx.collections.immutable.persistentMapOf
 
 internal fun BudgetDatabase.chartDataLoader(
   contexts: CoroutineContexts,
@@ -45,16 +42,11 @@ internal fun BudgetDatabase.chartDataLoader(
     calendar = calendar,
     contexts = contexts,
     compiler = TransactionFilterCompilerImpl(),
-    entities =
-      ConditionEntitiesLoaderImpl(
-        accounts = AccountDao(this),
-        accountGroups = AccountGroupDao(this),
-        categories = CategoryDao(this),
-        categoryGroups = CategoryGroupDao(this),
-        payees = PayeeDao(this),
-      ),
+    entityNames = FakeEntityNamesSource(TEST_NAMES),
     flags = flags,
   )
+
+internal val TEST_NAMES = EntityNames(categories = persistentMapOf(CategoryId("food") to "Food"))
 
 internal val AllFlagsOn: FakeBudgetFeatureFlags
   get() = FakeBudgetFeatureFlags(FeatureFlag.entries.toSet())

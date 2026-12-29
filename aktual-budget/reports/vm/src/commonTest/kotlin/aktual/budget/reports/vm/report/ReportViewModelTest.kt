@@ -15,6 +15,7 @@ import aktual.budget.model.WidgetId
 import aktual.budget.model.WidgetType
 import aktual.budget.reports.vm.BudgetAnalysisReportMeta
 import aktual.budget.reports.vm.DashboardSync
+import aktual.budget.reports.vm.FakeEntityNamesSource
 import aktual.budget.reports.vm.MarkdownReportMeta
 import aktual.budget.reports.vm.NetWorthData
 import aktual.budget.reports.vm.NetWorthMode
@@ -326,6 +327,7 @@ class ReportViewModelTest {
                 categories = CategoryDao(this),
                 categoryGroups = CategoryGroupDao(this),
                 payees = PayeeDao(this),
+                entityNames = FakeEntityNamesSource(),
               ),
             reports = ReportsDao(this, contexts),
             calendar = calendar,

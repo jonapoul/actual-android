@@ -13,8 +13,6 @@ getById: SELECT * FROM account_groups WHERE id = ?;
 -- Deleted ones included, so something still pointing at one can name it
 getNamesWithDeleted: SELECT id, name FROM account_groups;
 
-getAllNames: SELECT id, name FROM account_groups WHERE tombstone = 0;
-
 -- packages/loot-core/src/server/db/index.ts getAccountGroups()
 getAllActive:
 SELECT id, name, sort_order FROM account_groups WHERE tombstone = 0 ORDER BY sort_order, id;

@@ -1,6 +1,7 @@
 package aktual.budget.rules.ui.edit
 
 import aktual.budget.model.Amount
+import aktual.budget.model.CategoryId
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionOp
 import aktual.budget.model.Field
@@ -11,11 +12,13 @@ import aktual.budget.model.isIdField
 import aktual.budget.rules.components.ConditionSheet
 import aktual.budget.rules.components.fieldLabel
 import aktual.budget.rules.components.label
-import aktual.budget.rules.components.nameOf
+import aktual.budget.rules.components.styledText
 import aktual.budget.rules.components.valueLabel
 import aktual.budget.rules.domain.ActionSplit
 import aktual.budget.rules.domain.ConditionEntities
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.editableKind
+import aktual.budget.rules.domain.entityName
 import aktual.budget.rules.domain.splits
 import aktual.budget.rules.ui.PreviewCondition1
 import aktual.budget.rules.ui.PreviewCondition2
@@ -75,6 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight.Companion.Medium
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.tooling.preview.Preview
@@ -84,7 +88,6 @@ import androidx.compose.ui.util.fastForEach
 import com.valentinilk.shimmer.rememberShimmer
 import com.valentinilk.shimmer.shimmer
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.serialization.json.JsonArray
@@ -127,7 +130,7 @@ internal fun LazyListScope.conditionsNode(
   conditionKeys: ImmutableList<Long>,
   conditionsOp: ConditionOp,
   // Null while loading
-  names: ImmutableMap<String, String>?,
+  names: EntityNames?,
   isEnabled: Boolean,
   onOpen: ((Long) -> Unit)?,
   onAdd: (() -> Unit)?,
@@ -154,7 +157,7 @@ internal fun LazyListScope.conditionsNode(
       RuleCard(
         title = "${condition.fieldLabel()} ${condition.operator.label()}",
         value =
-          condition.valueLabel(names ?: persistentMapOf(), RuleConditions).takeUnless {
+          condition.valueLabel(names ?: EntityNames(), RuleConditions).takeUnless {
             condition.isEmpty()
           },
         hasValue = condition.editableKind(RuleConditions) != NoValue,
@@ -240,7 +243,7 @@ internal fun LazyListScope.actionsNode(
   actions: ImmutableList<RuleAction>,
   actionKeys: ImmutableList<Long>,
   // Null while loading
-  names: ImmutableMap<String, String>?,
+  names: EntityNames?,
   isEnabled: Boolean,
   onOpen: ((Long) -> Unit)?,
   onAdd: ((splitIndex: Int) -> Unit)?,
@@ -298,7 +301,7 @@ internal fun LazyListScope.actionsNode(
         } else {
           RuleCard(
             title = action.title(),
-            value = action.valueText(names ?: persistentMapOf()),
+            value = action.valueText(names ?: EntityNames()),
             hasValue = action.op != DeleteTransaction && action.op != Unknown,
             isLoading = names == null && action.needsNames(),
             isEnabled = isEnabled,
@@ -403,7 +406,7 @@ internal fun RuleAction.splitSummary(): String? =
 @Composable
 private fun RuleCard(
   title: String,
-  value: String?,
+  value: AnnotatedString?,
   hasValue: Boolean,
   isEnabled: Boolean,
   onClick: (() -> Unit)?,
@@ -571,23 +574,29 @@ internal fun RuleAction.title(): String {
 }
 
 @Composable
-internal fun RuleAction.valueText(names: ImmutableMap<String, String>): String? {
+internal fun RuleAction.valueText(names: EntityNames): AnnotatedString? {
   val template = options?.template ?: options?.formula
   val value = value
-  return when {
-    template != null -> template
-    op == SetSplitAmount -> splitAmountText()
-    op != RuleAction.Op.Set -> value?.contentOrNull
-    field.isIdField() -> value?.contentOrNull?.let { names.nameOf(it) }
-    field == Field.Amount -> value?.longOrNull?.let { Amount(it).formattedString() }
-    field == Cleared ->
-      when (value?.booleanOrNull) {
-        true -> Strings.reportsFormulaQueryTrue
-        false -> Strings.reportsFormulaQueryFalse
-        null -> null
-      }
-    else -> value?.contentOrNull
+  if (template == null && op == RuleAction.Op.Set && field.isIdField()) {
+    // The card has its own text for an action without a value
+    if (value?.contentOrNull == null) return null
+    return entityName(names)?.let { listOf(it) }?.styledText()
   }
+  val text =
+    when {
+      template != null -> template
+      op == SetSplitAmount -> splitAmountText()
+      op != RuleAction.Op.Set -> value?.contentOrNull
+      field == Field.Amount -> value?.longOrNull?.let { Amount(it).formattedString() }
+      field == Cleared ->
+        when (value?.booleanOrNull) {
+          true -> Strings.reportsFormulaQueryTrue
+          false -> Strings.reportsFormulaQueryFalse
+          null -> null
+        }
+      else -> value?.contentOrNull
+    }
+  return text?.let(::AnnotatedString)
 }
 
 @Composable
@@ -713,4 +722,5 @@ private fun PreviewEmptyActionsNode(@PreviewParameter(ColorParameters::class) co
   }
 
 private const val PREVIEW_CATEGORY = "category-id"
-private val PREVIEW_NAMES = persistentMapOf(PREVIEW_CATEGORY to "Shopping")
+private val PREVIEW_NAMES =
+  EntityNames(categories = persistentMapOf(CategoryId(PREVIEW_CATEGORY) to "Shopping"))

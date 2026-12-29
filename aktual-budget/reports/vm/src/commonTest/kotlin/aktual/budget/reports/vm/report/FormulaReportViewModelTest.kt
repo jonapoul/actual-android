@@ -15,6 +15,7 @@ import aktual.budget.model.SORT_INCREMENT
 import aktual.budget.model.WidgetId
 import aktual.budget.reports.vm.AllFlagsOn
 import aktual.budget.reports.vm.DashboardSync
+import aktual.budget.reports.vm.FakeEntityNamesSource
 import aktual.budget.reports.vm.FormulaData
 import aktual.budget.reports.vm.FormulaOutput
 import aktual.budget.reports.vm.QueryEditorDataLoader
@@ -234,6 +235,7 @@ class FormulaReportViewModelTest {
                 categories = CategoryDao(this),
                 categoryGroups = CategoryGroupDao(this),
                 payees = PayeeDao(this),
+                entityNames = FakeEntityNamesSource(),
               ),
             reports = ReportsDao(this, contexts),
             calendar = calendar,

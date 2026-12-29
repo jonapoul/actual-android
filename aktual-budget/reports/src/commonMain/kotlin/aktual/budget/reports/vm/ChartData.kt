@@ -8,6 +8,7 @@ import aktual.budget.model.ConditionSet
 import aktual.budget.model.Interval
 import aktual.budget.model.WidgetType
 import aktual.budget.model.sumOf
+import aktual.budget.rules.domain.EntityNames
 import aktual.core.model.Percent
 import androidx.compose.runtime.Immutable
 import fallback.serializer.Fallback
@@ -16,7 +17,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -309,7 +309,7 @@ sealed interface SummaryNumberSize {
 @Immutable
 data class SummaryFilter(
   val conditions: ConditionSet,
-  val names: ImmutableMap<String, String> = persistentMapOf(),
+  val names: EntityNames = EntityNames(),
 ) {
   companion object {
     val All = SummaryFilter(ConditionSet(emptyList()))

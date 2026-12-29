@@ -72,6 +72,9 @@ class PayeeDao(database: BudgetDatabase) {
     getAllActive().awaitAsList()
   }
 
+  fun observeAllActive(): Flow<List<GetAllActive>> =
+    queries.getAllActive().asFlow().map { it.awaitAsList() }.distinctUntilChanged()
+
   suspend fun list(): List<GetPayeeList> = queries.withResult { getPayeeList().awaitAsList() }
 
   suspend fun unused(): Set<PayeeId> = queries.withResult {

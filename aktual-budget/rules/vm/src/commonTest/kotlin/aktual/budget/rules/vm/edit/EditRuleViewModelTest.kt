@@ -35,6 +35,7 @@ import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.rules.domain.withField
 import aktual.budget.rules.domain.withOp
 import aktual.budget.rules.domain.withSplitMethod
+import aktual.budget.rules.vm.FakeEntityNamesSource
 import aktual.budget.rules.vm.edit.EditRuleState.Loading
 import aktual.budget.rules.vm.edit.EditRuleState.Success
 import aktual.budget.schedules.domain.SchedulesLoaderImpl
@@ -638,6 +639,7 @@ class EditRuleViewModelTest {
           categories = CategoryDao(this),
           categoryGroups = CategoryGroupDao(this),
           payees = PayeeDao(this),
+          entityNames = FakeEntityNamesSource(),
         ),
       schedulesLoader =
         SchedulesLoaderImpl(
