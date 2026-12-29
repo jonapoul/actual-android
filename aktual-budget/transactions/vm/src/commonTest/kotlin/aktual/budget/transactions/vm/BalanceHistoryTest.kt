@@ -14,7 +14,7 @@ import kotlinx.datetime.LocalDate
 
 class BalanceHistoryTest {
   @Test
-  fun `A year is the closing balance of 13 months with this one so far`() {
+  fun `A year is the closing balance of 13 months with this one`() {
     val history = balanceHistory(TOTALS, Year, TODAY)
 
     assertThat(history.isDaily).isFalse()
@@ -22,7 +22,7 @@ class BalanceHistoryTest {
     // Everything before the range counts towards its first balance
     assertThat(history.points.first()).isEqualTo(point(LocalDate(2025, 3, 31), 1_500L))
     assertThat(history.points[1]).isEqualTo(point(LocalDate(2025, 4, 30), 1_500L))
-    assertThat(history.points.last()).isEqualTo(point(TODAY, 1_100L))
+    assertThat(history.points.last()).isEqualTo(point(LocalDate(2026, 3, 31), 1_100L))
     assertThat(history.change).isEqualTo(Amount(-400L))
   }
 
@@ -51,10 +51,22 @@ class BalanceHistoryTest {
   }
 
   @Test
-  fun `Later transactions aren't counted yet`() {
+  fun `Months count transactions up to the end of this one`() {
+    val totals =
+      TOTALS + DailyTotal(LocalDate(2026, 3, 31), 50L) + DailyTotal(LocalDate(2026, 4, 1), 9_999L)
+
+    for (range in listOf<BalanceChartRange>(Year, AllTime)) {
+      assertThat(balanceHistory(totals, range, TODAY).points.last())
+        .isEqualTo(point(LocalDate(2026, 3, 31), 1_150L))
+    }
+  }
+
+  @Test
+  fun `Days don't count transactions after today`() {
     val totals = TOTALS + DailyTotal(LocalDate(2026, 3, 16), 9_999L)
 
-    assertThat(balanceHistory(totals, Year, TODAY)).isEqualTo(balanceHistory(TOTALS, Year, TODAY))
+    assertThat(balanceHistory(totals, ThreeMonths, TODAY))
+      .isEqualTo(balanceHistory(TOTALS, ThreeMonths, TODAY))
   }
 
   @Test
