@@ -10,7 +10,6 @@ import aktual.budget.model.ScheduleId
 import aktual.budget.model.TransactionId
 import aktual.budget.rules.domain.ConditionEntities
 import aktual.budget.rules.domain.ConditionEntitiesLoader
-import aktual.budget.rules.domain.NameFetcher
 import aktual.budget.rules.domain.Rule
 import aktual.budget.rules.domain.RulesLoader
 import aktual.budget.rules.domain.RulesWriter
@@ -90,7 +89,6 @@ internal constructor(
   private val rulesLoader: RulesLoader,
   private val rulesWriter: RulesWriter,
   private val ruleMatcher: RuleMatcher,
-  val nameFetcher: NameFetcher,
   conditionEntitiesLoader: ConditionEntitiesLoader,
   private val schedulesLoader: SchedulesLoader,
   viewModelContext: ViewModelContext,

@@ -3,10 +3,9 @@ package aktual.budget.rules.ui.list
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionOp
 import aktual.budget.model.RuleAction
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.Rule
-import aktual.budget.rules.ui.DummyNameFetcher
-import aktual.budget.rules.ui.LoadingNameFetcher
-import aktual.budget.rules.ui.LocalNameFetcher
+import aktual.budget.rules.ui.PreviewNames
 import aktual.budget.rules.ui.PreviewRule1
 import aktual.budget.rules.ui.PreviewRule2
 import aktual.core.icons.AktualIcons
@@ -43,7 +42,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +58,7 @@ import kotlinx.collections.immutable.persistentListOf
 @Composable
 internal fun ListRulesItem(
   rule: Rule,
+  names: EntityNames,
   isOpen: Boolean,
   onOpenChange: (Boolean) -> Unit,
   onAction: OnAction<ListRulesAction>,
@@ -90,6 +89,7 @@ internal fun ListRulesItem(
   ) { menuButton ->
     ListRulesItemRow(
       rule = rule,
+      names = names,
       query = query,
       onClick = { onAction(Edit(rule.id)) },
       menuButton = menuButton,
@@ -101,6 +101,7 @@ internal fun ListRulesItem(
 @Composable
 internal fun ListRulesItemRow(
   rule: Rule,
+  names: EntityNames,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   query: String = "",
@@ -117,8 +118,8 @@ internal fun ListRulesItemRow(
         modifier = Modifier.weight(1f),
         verticalArrangement = Arrangement.spacedBy(ItemSpacing),
       ) {
-        ListRulesItemConditions(rule.conditions, rule.conditionsOp, styles, query)
-        ListRulesItemActions(rule.actions, styles, query)
+        ListRulesItemConditions(rule.conditions, rule.conditionsOp, names, styles, query)
+        ListRulesItemActions(rule.actions, names, styles, query)
       }
     } else {
       Row(
@@ -129,11 +130,12 @@ internal fun ListRulesItemRow(
         ListRulesItemConditions(
           rule.conditions,
           rule.conditionsOp,
+          names,
           styles,
           query,
           Modifier.weight(1f),
         )
-        ListRulesItemActions(rule.actions, styles, query, Modifier.weight(1f))
+        ListRulesItemActions(rule.actions, names, styles, query, Modifier.weight(1f))
       }
     }
 
@@ -145,6 +147,7 @@ internal fun ListRulesItemRow(
 private fun ListRulesItemConditions(
   conditions: ImmutableList<Condition>,
   conditionsOp: ConditionOp,
+  names: EntityNames,
   styles: RuleSpanStyles,
   query: String,
   modifier: Modifier = Modifier,
@@ -154,7 +157,6 @@ private fun ListRulesItemConditions(
     horizontalAlignment = Alignment.Start,
     verticalArrangement = Arrangement.spacedBy(ItemSpacing, Alignment.Top),
   ) {
-    val inlineContent = rememberNameInlineContent()
     conditions.fastForEachIndexed { index, condition ->
       Box(modifier = Modifier.rulePill(colors)) {
         val prefix =
@@ -164,8 +166,7 @@ private fun ListRulesItemConditions(
             else -> "${Strings.rulesItemConditionsAnd} "
           }
         Text(
-          text = rememberConditionText(prefix, condition, styles, query),
-          inlineContent = inlineContent,
+          text = rememberConditionText(prefix, condition, names, styles, query),
           overflow = Ellipsis,
           maxLines = 1,
         )
@@ -177,6 +178,7 @@ private fun ListRulesItemConditions(
 @Composable
 private fun ListRulesItemActions(
   actions: ImmutableList<RuleAction>,
+  names: EntityNames,
   styles: RuleSpanStyles,
   query: String,
   modifier: Modifier = Modifier,
@@ -197,12 +199,10 @@ private fun ListRulesItemActions(
       horizontalAlignment = Alignment.Start,
       verticalArrangement = Arrangement.spacedBy(ItemSpacing, Alignment.Top),
     ) {
-      val inlineContent = rememberNameInlineContent()
       actions.fastForEach { action ->
         Box(modifier = Modifier.rulePill(colors)) {
           Text(
-            text = rememberActionText(action, styles, query),
-            inlineContent = inlineContent,
+            text = rememberActionText(action, names, styles, query),
             overflow = Ellipsis,
             maxLines = 1,
           )
@@ -268,21 +268,19 @@ private fun PreviewListRulesItem(
   @PreviewParameter(ListRulesItemProvider::class) params: ColorParams<ListRulesItemParams>,
 ) =
   PreviewWithColorParams(params) {
-    val nameFetcher = if (isLoadingNames) LoadingNameFetcher else DummyNameFetcher
-    CompositionLocalProvider(LocalNameFetcher provides nameFetcher) {
-      ListRulesItem(
-        rule = item,
-        isOpen = isOpen,
-        onOpenChange = {},
-        onAction = {},
-      )
-    }
+    ListRulesItem(
+      rule = item,
+      names = names,
+      isOpen = isOpen,
+      onOpenChange = {},
+      onAction = {},
+    )
   }
 
 private data class ListRulesItemParams(
   val item: Rule,
   val isOpen: Boolean = false,
-  val isLoadingNames: Boolean = false,
+  val names: EntityNames = PreviewNames,
 )
 
 private class ListRulesItemProvider :
@@ -290,7 +288,7 @@ private class ListRulesItemProvider :
     "Rule 1" to ListRulesItemParams(item = PreviewRule1),
     "Rule 2" to ListRulesItemParams(item = PreviewRule2),
     "Open" to ListRulesItemParams(item = PreviewRule1, isOpen = true),
-    "Loading names" to ListRulesItemParams(item = PreviewRule1, isLoadingNames = true),
+    "Missing names" to ListRulesItemParams(item = PreviewRule1, names = EntityNames()),
   )
 
 @Preview

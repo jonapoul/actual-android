@@ -14,6 +14,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 
@@ -59,9 +60,13 @@ class PayeeDao(database: BudgetDatabase) {
     getName(id).awaitAsOneOrNull()?.name
   }
 
-  suspend fun names(ids: List<PayeeId>): List<String> = queries.withResult {
-    getNames(ids).awaitAsList().map { p -> p.name ?: error("Required name for $p") }
-  }
+  // Deleted ones included, and merged ones under the name of the payee they became
+  fun observeNames(): Flow<Map<PayeeId, String?>> =
+    queries
+      .getNamesWithDeleted()
+      .asFlow()
+      .map { query -> query.awaitAsList().associate { it.id to it.name } }
+      .distinctUntilChanged()
 
   suspend fun getAllActive(): List<GetAllActive> = queries.withResult {
     getAllActive().awaitAsList()

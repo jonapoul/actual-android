@@ -10,9 +10,8 @@ CREATE TABLE IF NOT EXISTS account_groups(
 
 getById: SELECT * FROM account_groups WHERE id = ?;
 
-getName: SELECT name FROM account_groups WHERE id = ?;
-
-getNames: SELECT name FROM account_groups WHERE id IN ?;
+-- Deleted ones included, so something still pointing at one can name it
+getNamesWithDeleted: SELECT id, name FROM account_groups;
 
 getAllNames: SELECT id, name FROM account_groups WHERE tombstone = 0;
 

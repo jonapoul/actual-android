@@ -7,7 +7,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.SpanStyle
 
-internal data class RuleSpanStyles(val default: SpanStyle, val highlighted: SpanStyle)
+/** @property missing for text standing in for a missing name, like "(deleted)" */
+internal data class RuleSpanStyles(
+  val default: SpanStyle,
+  val highlighted: SpanStyle,
+  val missing: SpanStyle = default.copy(fontStyle = Italic),
+)
 
 @Composable
 internal fun rememberRuleSpanStyles(

@@ -2,8 +2,9 @@ package aktual.budget.rules.ui.list
 
 import aktual.budget.model.PayeeId
 import aktual.budget.model.RuleId
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.Rule
-import aktual.budget.rules.ui.LocalNameFetcher
+import aktual.budget.rules.ui.PreviewNames
 import aktual.budget.rules.ui.PreviewRule1
 import aktual.budget.rules.ui.PreviewRule2
 import aktual.budget.rules.vm.list.ListRulesState
@@ -65,7 +66,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +92,6 @@ fun ListRulesScreen(
 ) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val query by viewModel.query.collectAsStateWithLifecycle()
-  val payeeName by viewModel.payeeName.collectAsStateWithLifecycle()
   var isSearching by rememberSaveable { mutableStateOf(false) }
   val uriHandler = LocalUriHandler.current
   val snackbars = LocalSnackbars.current
@@ -103,31 +102,28 @@ fun ListRulesScreen(
     }
   }
 
-  CompositionLocalProvider(LocalNameFetcher provides viewModel.nameFetcher) {
-    ListRulesScaffold(
-      modifier = modifier,
-      state = state,
-      isSearching = isSearching,
-      query = query,
-      payeeName = payeeName,
-      onAction = { action ->
-        when (action) {
-          Retry -> viewModel.retry()
-          CreateNew -> editRule()
-          OpenSearch -> isSearching = true
-          CloseSearch -> {
-            isSearching = false
-            viewModel.setQuery("")
-          }
-          ClearPayee -> viewModel.clearPayee()
-          is SetQuery -> viewModel.setQuery(action.query)
-          is Delete -> viewModel.delete(action.id)
-          is Edit -> editRule(action.id)
-          is OpenUrl -> uriHandler.openUri(action.url)
+  ListRulesScaffold(
+    modifier = modifier,
+    state = state,
+    isSearching = isSearching,
+    query = query,
+    onAction = { action ->
+      when (action) {
+        Retry -> viewModel.retry()
+        CreateNew -> editRule()
+        OpenSearch -> isSearching = true
+        CloseSearch -> {
+          isSearching = false
+          viewModel.setQuery("")
         }
-      },
-    )
-  }
+        ClearPayee -> viewModel.clearPayee()
+        is SetQuery -> viewModel.setQuery(action.query)
+        is Delete -> viewModel.delete(action.id)
+        is Edit -> editRule(action.id)
+        is OpenUrl -> uriHandler.openUri(action.url)
+      }
+    },
+  )
 }
 
 @Composable
@@ -144,7 +140,6 @@ internal fun ListRulesScaffold(
   modifier: Modifier = Modifier,
   isSearching: Boolean = false,
   query: String = "",
-  payeeName: String? = null,
 ) {
   val hazeState = rememberHazedTopBarState()
   val listState = rememberLazyListState()
@@ -173,7 +168,6 @@ internal fun ListRulesScaffold(
       ) {
         ListRulesContent(
           state = state,
-          payeeName = payeeName,
           contentPadding = hazedTopBarContentPadding(hazeState, innerPadding),
           onAction = onAction,
           listState = listState,
@@ -208,7 +202,6 @@ internal fun ListRulesScaffold(
 @Composable
 private fun ListRulesContent(
   state: ListRulesState,
-  payeeName: String?,
   contentPadding: PaddingValues,
   onAction: OnAction<ListRulesAction>,
   listState: LazyListState,
@@ -261,8 +254,9 @@ private fun ListRulesContent(
       is Success -> {
         ContentSuccess(
           rules = state.rules,
+          names = state.names,
           query = state.query,
-          payeeName = payeeName,
+          payee = state.payee,
           listState = listState,
           contentPadding = contentPadding,
           onAction = onAction,
@@ -277,8 +271,9 @@ private fun ListRulesContent(
 @Composable
 private fun ContentSuccess(
   rules: ImmutableList<Rule>,
+  names: EntityNames,
   query: String,
-  payeeName: String?,
+  payee: PayeeId?,
   contentPadding: PaddingValues,
   onAction: OnAction<ListRulesAction>,
   modifier: Modifier = Modifier,
@@ -306,8 +301,9 @@ private fun ContentSuccess(
         )
       }
 
-      if (payeeName != null) {
+      if (payee != null) {
         item(key = "payee") {
+          val payeeName = names[payee] ?: Strings.commonDeletedName
           Chip(
             text = payeeName,
             trailingIcon = AktualIcons.Delete,
@@ -335,6 +331,7 @@ private fun ContentSuccess(
         ListRulesItem(
           modifier = Modifier.animateItem(),
           rule = rule,
+          names = names,
           query = query,
           isOpen = openId == rule.id,
           onOpenChange = { open ->
@@ -386,6 +383,7 @@ private class ListRulesStateProvider :
             PreviewRule1,
             PreviewRule2,
           ),
+          PreviewNames,
         ),
       ),
     "Loading" to ListRulesStateParams(Loading),

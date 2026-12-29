@@ -2,7 +2,8 @@ package aktual.budget.rules.vm.list
 
 import aktual.budget.model.PayeeId
 import aktual.budget.model.RuleId
-import aktual.budget.rules.domain.NameFetcher
+import aktual.budget.rules.domain.EntityNames
+import aktual.budget.rules.domain.EntityNamesSource
 import aktual.budget.rules.domain.Rule
 import aktual.budget.rules.domain.RulesLoader
 import aktual.budget.rules.domain.RulesWriter
@@ -17,7 +18,6 @@ import aktual.budget.rules.vm.list.ListRulesState.Failure
 import aktual.budget.rules.vm.list.ListRulesState.Loading
 import aktual.budget.rules.vm.list.ListRulesState.Success
 import aktual.budget.schedules.domain.SchedulesLoader
-import aktual.core.utils.flatMapLatestNotNull
 import aktual.core.utils.mapState
 import aktual.core.utils.requireMessage
 import aktual.core.utils.runSuspendCatching
@@ -63,7 +63,7 @@ internal constructor(
   private val writer: RulesWriter,
   private val schedulesLoader: SchedulesLoader,
   private val searchText: RuleSearchText,
-  val nameFetcher: NameFetcher,
+  private val entityNames: EntityNamesSource,
   private val budgetScope: BudgetCoroutineScope,
   viewModelContext: ViewModelContext,
 ) : ViewModel(viewModelContext.newScope()) {
@@ -86,12 +86,6 @@ internal constructor(
 
   private val payee: StateFlow<PayeeId?> =
     savedState.getStateFlow<String?>(KEY_PAYEE, initialValue = null).mapState { it?.let(::PayeeId) }
-
-  // The name of the payee the list is filtered to, or null when there's no filter
-  val payeeName: StateFlow<String?> =
-    payee
-      .flatMapLatestNotNull { id -> nameFetcher(Payee, id.value).map { it.orEmpty() } }
-      .stateIn(viewModelScope, Eagerly, initialValue = null)
 
   private val mutableEvents =
     MutableSharedFlow<ListRulesEvent>(
@@ -160,19 +154,20 @@ internal constructor(
     }
   }
 
-  // Resolving the text looks up names for every rule, so it only happens while there's a query,
-  // once per load rather than on every keystroke
+  // Every rule's text is only needed while there's a query. It's built once per load rather than on
+  // every keystroke
   private fun searchableRules(loader: RulesLoader): Flow<SearchableRules> =
     query
       .map { it.isNotBlank() }
       .distinctUntilChanged()
       .flatMapLatest { searching ->
-        loader.observe().mapLatest { rules ->
+        combine(loader.observe(), entityNames.names.filterNotNull(), ::Pair).mapLatest {
+          [rules, names] ->
           val searchable = rules.map { rule ->
-            val text = if (searching) searchText.of(rule) else ""
+            val text = if (searching) searchText.of(rule, names) else ""
             SearchableRule(rule, text, rule.toTransactionRule().payeeIds())
           }
-          SearchableRules(searchable, hasText = searching)
+          SearchableRules(searchable, names, hasText = searching)
         }
       }
 
@@ -192,7 +187,7 @@ internal constructor(
           (payee == null || payee in it.payees) && it.text.contains(trimmed, ignoreCase = true)
         }
         .map { it.rule }
-    return Success(matching.toImmutableList(), trimmed)
+    return Success(matching.toImmutableList(), searchable.names, trimmed, payee)
   }
 
   private fun Rule.toTransactionRule() =
@@ -200,7 +195,11 @@ internal constructor(
 
   private data class SearchableRule(val rule: Rule, val text: String, val payees: Set<PayeeId>)
 
-  private data class SearchableRules(val rules: List<SearchableRule>, val hasText: Boolean)
+  private data class SearchableRules(
+    val rules: List<SearchableRule>,
+    val names: EntityNames,
+    val hasText: Boolean,
+  )
 
   private companion object {
     const val TAG = "ListRulesViewModel"

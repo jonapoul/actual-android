@@ -13,7 +13,6 @@ import aktual.budget.rules.domain.newCondition
 import aktual.budget.rules.domain.nextAction
 import aktual.budget.rules.domain.splitIndex
 import aktual.budget.rules.ui.DeleteRuleDialog
-import aktual.budget.rules.ui.LocalNameFetcher
 import aktual.budget.rules.ui.PreviewCondition2
 import aktual.budget.rules.ui.PreviewRule1
 import aktual.budget.rules.vm.edit.EditRuleState
@@ -98,7 +97,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -160,24 +158,22 @@ internal fun EditRuleScreen(
     }
   }
 
-  CompositionLocalProvider(LocalNameFetcher provides viewModel.nameFetcher) {
-    EditRuleScaffold(
-      modifier = modifier,
-      mode = if (id == null) Create else Edit,
-      state = state,
-      conditionEntities = conditionEntities,
-      schedules = schedules,
-      matches = viewModel.matches,
-      snackbarHostState = snackbarHostState,
-      onAction = { action ->
-        when (action) {
-          NavBack -> back()
-          is OpenSchedule -> editSchedule(action.id)
-          is ViewModelAction -> viewModel.handle(action)
-        }
-      },
-    )
-  }
+  EditRuleScaffold(
+    modifier = modifier,
+    mode = if (id == null) Create else Edit,
+    state = state,
+    conditionEntities = conditionEntities,
+    schedules = schedules,
+    matches = viewModel.matches,
+    snackbarHostState = snackbarHostState,
+    onAction = { action ->
+      when (action) {
+        NavBack -> back()
+        is OpenSchedule -> editSchedule(action.id)
+        is ViewModelAction -> viewModel.handle(action)
+      }
+    },
+  )
 }
 
 private fun EditRuleViewModel.handle(action: ViewModelAction) {

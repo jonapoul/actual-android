@@ -43,7 +43,8 @@ SELECT id FROM categories
 getFirstIncomeCategory:
 SELECT id FROM categories WHERE is_income = 1 AND tombstone = 0 LIMIT 1;
 
-getNames: SELECT name FROM categories WHERE id IN ?;
+-- Deleted ones included, so something still pointing at one can name it
+getNamesWithDeleted: SELECT id, name FROM categories;
 
 getAllActive: SELECT id, name FROM categories WHERE tombstone = 0 AND hidden = 0 ORDER BY sort_order, name;
 

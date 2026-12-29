@@ -50,9 +50,13 @@ class CategoryDao(database: BudgetDatabase) {
     getName(id).awaitAsOneOrNull()?.name
   }
 
-  suspend fun names(ids: List<CategoryId>): List<String> = queries.withResult {
-    getNames(ids).awaitAsList().map { c -> c.name ?: error("Required name for $c") }
-  }
+  // Deleted ones included
+  fun observeNames(): Flow<Map<CategoryId, String?>> =
+    queries
+      .getNamesWithDeleted()
+      .asFlow()
+      .map { query -> query.awaitAsList().associate { it.id to it.name } }
+      .distinctUntilChanged()
 
   suspend fun getAllActive(): List<GetAllActive> = queries.withResult {
     getAllActive().awaitAsList()

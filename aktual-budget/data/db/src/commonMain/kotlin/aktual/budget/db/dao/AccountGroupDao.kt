@@ -16,13 +16,13 @@ import kotlinx.coroutines.flow.map
 class AccountGroupDao(database: BudgetDatabase) {
   private val queries = database.accountGroupsQueries
 
-  suspend fun name(id: AccountGroupId): String? = queries.withResult {
-    getName(id).awaitAsOneOrNull()?.name
-  }
-
-  suspend fun names(ids: List<AccountGroupId>): List<String> = queries.withResult {
-    getNames(ids).awaitAsList().mapNotNull { it.name }
-  }
+  // Deleted ones included
+  fun observeNames(): Flow<Map<AccountGroupId, String?>> =
+    queries
+      .getNamesWithDeleted()
+      .asFlow()
+      .map { query -> query.awaitAsList().associate { it.id to it.name } }
+      .distinctUntilChanged()
 
   suspend fun nameMap(): Map<AccountGroupId, String?> = queries.withResult {
     getAllNames().awaitAsList().associate { it.id to it.name }

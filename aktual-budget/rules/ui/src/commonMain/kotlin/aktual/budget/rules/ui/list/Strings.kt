@@ -9,12 +9,11 @@ import aktual.budget.model.RecurConfig
 import aktual.budget.model.RuleAction
 import aktual.budget.model.RuleAction.Op.Set
 import aktual.budget.model.RuleStage
-import aktual.budget.model.ScheduleId
-import aktual.budget.model.isIdField
-import aktual.budget.rules.domain.NameFetcher
-import aktual.budget.rules.ui.LocalNameFetcher
+import aktual.budget.rules.domain.EntityName
+import aktual.budget.rules.domain.EntityNames
+import aktual.budget.rules.domain.entityName
+import aktual.budget.rules.domain.entityNames
 import aktual.budget.rules.ui.displayString
-import aktual.budget.rules.ui.list.Name.Loaded
 import aktual.budget.rules.ui.string
 import aktual.budget.rules.vm.label
 import aktual.budget.schedules.components.description
@@ -23,44 +22,25 @@ import aktual.core.ui.LocalCurrencyConfig
 import aktual.core.ui.LocalDateFormatter
 import aktual.core.ui.LocalNumberFormatConfig
 import aktual.core.ui.LocalPrivacyEnabled
-import aktual.core.ui.ShimmerBlock
 import aktual.core.ui.highlighted
 import aktual.core.ui.redacted
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.valentinilk.shimmer.rememberShimmer
-import com.valentinilk.shimmer.shimmer
-import kotlin.jvm.JvmInline
 import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.compose.resources.stringResource
 
 @Composable internal fun RuleStage.string(): String = stringResource(label())
-
-private fun JsonArray.toList(): List<String> = map { it.jsonPrimitive.content }
 
 private fun Condition.recurConfig(): RecurConfig? =
   (value as? JsonObject)
@@ -71,6 +51,7 @@ private fun Condition.recurConfig(): RecurConfig? =
 internal fun rememberConditionText(
   prefix: String,
   condition: Condition,
+  names: EntityNames,
   styles: RuleSpanStyles,
   query: String = "",
 ): AnnotatedString {
@@ -82,8 +63,7 @@ internal fun rememberConditionText(
   val currency = LocalCurrencyConfig.current
   val privacy = LocalPrivacyEnabled.current
 
-  val nameFetcher = LocalNameFetcher.current
-  val fieldNames = rememberName(nameFetcher, condition) { fieldNamesFlow(condition, nameFetcher) }
+  val missingNames = missingNameStrings()
   val recurConfig = remember(condition) { condition.recurConfig() }
   val recurText = recurConfig?.description(dateFormat)
 
@@ -92,7 +72,8 @@ internal fun rememberConditionText(
       styles,
       opText,
       fieldText,
-      fieldNames,
+      names,
+      missingNames,
       recurText,
       numberFormat,
       currency,
@@ -107,9 +88,13 @@ internal fun rememberConditionText(
             append(opText)
             append(" ")
           }
-          val value = (fieldNames as? Loaded)?.value ?: condition.value
+          val value = condition.value
+          val entityNames = condition.entityNames(names)
           when {
-            fieldNames is Loading -> appendNamePlaceholder(styles)
+            entityNames != null && value is JsonArray ->
+              appendList(entityNames, styles) { appendName(it, missingNames, styles) }
+
+            entityNames != null -> entityNames.forEach { appendName(it, missingNames, styles) }
 
             value is JsonPrimitive -> {
               withStyle(styles.highlighted) {
@@ -124,20 +109,15 @@ internal fun rememberConditionText(
                       ),
                   )
                 } else {
-                  append(value.content)
+                  append(value.contentOrNull.orEmpty())
                 }
               }
             }
 
             value is JsonArray -> {
-              withStyle(styles.default) { append("[") }
-              value.forEachIndexed { index, element ->
+              appendList(value, styles) { element ->
                 withStyle(styles.highlighted) { append(element.jsonPrimitive.content) }
-                if (index != value.lastIndex) {
-                  withStyle(styles.default) { append(", ") }
-                }
               }
-              withStyle(styles.default) { append("]") }
             }
 
             value is JsonObject -> {
@@ -153,40 +133,10 @@ internal fun rememberConditionText(
     .redacted()
 }
 
-private fun fieldNamesFlow(condition: Condition, nameFetcher: NameFetcher): Flow<JsonElement?>? =
-  when (condition.field) {
-    Acct,
-    Account,
-    AccountGroup,
-    Category,
-    CategoryGroup,
-    Description,
-    Payee ->
-      when (val value = condition.value) {
-        is JsonArray -> nameFetcher(condition.field, value.toList())
-        is JsonPrimitive ->
-          nameFetcher(condition.field, value.content).map { it?.let(::JsonPrimitive) }
-
-        is JsonObject -> null
-      }
-
-    Amount,
-    Cleared,
-    Date,
-    ImportedDescription,
-    ImportedPayee,
-    Notes,
-    Parent,
-    PayeeName,
-    Reconciled,
-    Saved,
-    Transfer,
-    Unknown -> null
-  }
-
 @Composable
 internal fun rememberActionText(
   action: RuleAction,
+  names: EntityNames,
   styles: RuleSpanStyles,
   query: String = "",
 ): AnnotatedString {
@@ -198,8 +148,7 @@ internal fun rememberActionText(
   val currency = LocalCurrencyConfig.current
   val privacy = LocalPrivacyEnabled.current
 
-  val nameFetcher = LocalNameFetcher.current
-  val name = rememberName(nameFetcher, action) { actionNameFlow(action, nameFetcher) }
+  val missingNames = missingNameStrings()
 
   return remember(
       action,
@@ -207,7 +156,8 @@ internal fun rememberActionText(
       opText,
       fieldText,
       setToText,
-      name,
+      names,
+      missingNames,
       numberFormat,
       currency,
       privacy,
@@ -215,7 +165,7 @@ internal fun rememberActionText(
     ) {
       buildAnnotatedString {
           val content = action.value?.content.orEmpty()
-          val fieldName = (name as? Loaded)?.value
+          val name = action.entityName(names)
           when (action.op) {
             AppendNotes -> {
               withStyle(styles.default) {
@@ -231,11 +181,7 @@ internal fun rememberActionText(
                 append(opText)
                 append(" ")
               }
-              if (name is Loading) {
-                appendNamePlaceholder(styles)
-              } else {
-                withStyle(styles.highlighted) { append(fieldName ?: content) }
-              }
+              name?.let { appendName(it, missingNames, styles) }
             }
             PrependNotes -> {
               withStyle(styles.default) {
@@ -251,14 +197,14 @@ internal fun rememberActionText(
               }
               withStyle(styles.highlighted) { append(fieldText) }
               withStyle(styles.default) { append(setToText) }
-              if (name is Loading) {
-                appendNamePlaceholder(styles)
+              if (name != null) {
+                appendName(name, missingNames, styles)
               } else {
                 withStyle(styles.highlighted) {
                   if (action.field == Amount) {
                     append(formatAmount(action, numberFormat, currency, privacy))
                   } else {
-                    append(fieldName ?: content)
+                    append(content)
                   }
                 }
               }
@@ -279,23 +225,27 @@ internal fun rememberActionText(
     .redacted()
 }
 
-@Suppress("ElseCaseInsteadOfExhaustiveWhen")
-private fun actionNameFlow(action: RuleAction, nameFetcher: NameFetcher): Flow<String?>? {
-  val value = action.value
-  return when (action.op) {
-    Set -> {
-      val field = action.field
-      if (field.isIdField() && value != null) {
-        nameFetcher(field, value.content)
-      } else {
-        null
-      }
-    }
-
-    LinkSchedule -> value?.let { nameFetcher(ScheduleId(it.content)) }
-
-    else -> null
+private fun AnnotatedString.Builder.appendName(
+  name: EntityName,
+  missingNames: ImmutableMap<EntityName.Missing, String>,
+  styles: RuleSpanStyles,
+) =
+  when (name) {
+    is Named -> withStyle(styles.highlighted) { append(name.name) }
+    is Missing -> withStyle(styles.missing) { append(missingNames.getValue(name)) }
   }
+
+private inline fun <T> AnnotatedString.Builder.appendList(
+  items: List<T>,
+  styles: RuleSpanStyles,
+  appendItem: (T) -> Unit,
+) {
+  withStyle(styles.default) { append("[") }
+  items.forEachIndexed { index, item ->
+    if (index > 0) withStyle(styles.default) { append(", ") }
+    appendItem(item)
+  }
+  withStyle(styles.default) { append("]") }
 }
 
 private fun formatAmount(
@@ -314,38 +264,9 @@ private fun formatAmount(
 
 @Composable private fun RuleAction.opString(): String = stringResource(op.label())
 
-private sealed interface Name<out T> {
-  data object Loading : Name<Nothing>
-
-  @JvmInline value class Loaded<T>(val value: T?) : Name<T>
-}
-
-// Loading until the first emission, or loaded with null straight away when there's nothing to fetch
+// The text of each name that's missing, looked up here since building an AnnotatedString can't
 @Composable
-private fun <T : Any> rememberName(vararg keys: Any?, flow: () -> Flow<T?>?): Name<T> {
-  val names = remember(*keys) { flow()?.map { Loaded(it) } }
-  val initial: Name<T> = if (names == null) Loaded(null) else Loading
-  val name by (names ?: emptyFlow()).collectAsStateWithLifecycle(initialValue = initial)
-  return name
-}
-
-private fun AnnotatedString.Builder.appendNamePlaceholder(styles: RuleSpanStyles) =
-  withStyle(styles.highlighted) { appendInlineContent(NAME_PLACEHOLDER_ID, "...") }
-
-// Pass to any Text showing rememberConditionText or rememberActionText
-@Composable
-internal fun rememberNameInlineContent(): ImmutableMap<String, InlineTextContent> {
-  val shimmer = rememberShimmer(Window)
-  return remember(shimmer) {
-    persistentMapOf(
-      NAME_PLACEHOLDER_ID to
-        InlineTextContent(InlinePillPlaceholder) {
-          ShimmerBlock(modifier = Modifier.fillMaxSize().shimmer(shimmer), shape = InlinePillShape)
-        },
-    )
-  }
-}
-
-private val InlinePillPlaceholder = Placeholder(5.em, 1.em, Center)
-private val InlinePillShape = RoundedCornerShape(2.dp)
-private const val NAME_PLACEHOLDER_ID = "name-placeholder"
+private fun missingNameStrings(): ImmutableMap<EntityName.Missing, String> =
+  listOf(EntityName.Deleted, EntityName.UnnamedSchedule, EntityName.Blank)
+    .associateWith { stringResource(it.label()) }
+    .toImmutableMap()

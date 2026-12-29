@@ -153,6 +153,7 @@
   <string name="common_learn_more">Learn more</string>
   <string name="common_view_options">View options</string>
   <string name="common_unnamed_schedule">Unnamed schedule</string>
+  <string name="common_deleted_name">(deleted)</string>
   <string name="common_uncategorized">Uncategorized</string>
   <string name="common_match_all">Match all</string>
   <string name="common_match_any">Match any</string>

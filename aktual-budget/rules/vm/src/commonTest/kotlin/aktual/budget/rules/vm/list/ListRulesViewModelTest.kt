@@ -12,15 +12,16 @@ import aktual.budget.db.dao.ScheduleDao
 import aktual.budget.db.dao.SyncDao
 import aktual.budget.db.withoutResult
 import aktual.budget.model.BudgetId
+import aktual.budget.model.CategoryId
 import aktual.budget.model.Condition
-import aktual.budget.model.Field
 import aktual.budget.model.LocalChange
 import aktual.budget.model.PayeeId
 import aktual.budget.model.RuleAction
 import aktual.budget.model.RuleId
 import aktual.budget.model.ScheduleId
 import aktual.budget.model.untombstone
-import aktual.budget.rules.domain.NameFetcher
+import aktual.budget.rules.domain.EntityNames
+import aktual.budget.rules.domain.EntityNamesSource
 import aktual.budget.rules.domain.Rule
 import aktual.budget.rules.domain.RulesLoaderImpl
 import aktual.budget.rules.domain.RulesWriterImpl
@@ -52,18 +53,19 @@ import assertk.assertions.extracting
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import assertk.assertions.prop
 import kotlin.test.Test
 import kotlin.time.Clock
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import org.jetbrains.compose.resources.StringResource
@@ -215,6 +217,40 @@ class ListRulesViewModelTest {
   }
 
   @Test
+  fun `Rules wait for their names`() = runDatabaseTest { scope ->
+    insertRule(id = "a", conditions = listOf(Condition(Payee, Is, JsonPrimitive("p1"))))
+    val names = FakeNames(initial = null)
+    val viewModel = createViewModel(scope, names = names)
+
+    viewModel.state.test {
+      scope.advanceUntilIdle()
+      assertThat(expectMostRecentItem()).isEqualTo(Loading)
+
+      names.names.update { NAMES }
+      assertThat(awaitItem()).isInstanceOf(Success::class).prop(Success::names).isEqualTo(NAMES)
+    }
+  }
+
+  @Test
+  fun `A rename updates the names and the search without going back to loading`() =
+    runDatabaseTest { scope ->
+      insertRule(id = "a", conditions = listOf(Condition(Payee, Is, JsonPrimitive("p1"))))
+      val names = FakeNames(NAMES)
+      val viewModel = createViewModel(scope, names = names)
+      val renamed = EntityNames(payees = persistentMapOf(PayeeId("p1") to "Housing"))
+
+      viewModel.setQuery("housing")
+      viewModel.state.test {
+        assertThat(awaitResults("housing", cancel = false)).isEmpty()
+
+        names.names.update { renamed }
+        val state = awaitItem()
+        assertThat(state).isInstanceOf(Success::class).prop(Success::names).isEqualTo(renamed)
+        assertThat((state as Success).rules).extracting { it.id.value }.containsExactly("a")
+      }
+    }
+
+  @Test
   fun `A payee filter lists its rules without a query`() = runDatabaseTest { scope ->
     insertRule(id = "a", conditions = listOf(Condition(Payee, Is, JsonPrimitive("p1"))))
     insertRule(id = "b", conditions = listOf(Condition(Payee, OneOf, ids("p2", "p3"))))
@@ -226,9 +262,10 @@ class ListRulesViewModelTest {
     )
     val viewModel = createViewModel(scope, payee = PayeeId("p3"))
 
-    viewModel.payeeName.test { assertThat(awaitNonNull()).isEqualTo("landlord ltd") }
     viewModel.state.test {
-      assertThat(awaitResults("")).extracting { it.id.value }.containsExactly("b", "c")
+      val state = awaitLoaded()
+      assertThat(state).isInstanceOf(Success::class).prop(Success::payee).isEqualTo(PayeeId("p3"))
+      assertThat((state as Success).rules).extracting { it.id.value }.containsExactly("b", "c")
     }
   }
 
@@ -256,10 +293,7 @@ class ListRulesViewModelTest {
       viewModel.clearPayee()
       var state = awaitItem()
       while (state !is Success || state.rules.size != 2) state = awaitItem()
-    }
-    viewModel.payeeName.test {
-      var name = awaitItem()
-      while (name != null) name = awaitItem()
+      assertThat(state.payee).isNull()
     }
   }
 
@@ -379,12 +413,6 @@ class ListRulesViewModelTest {
     while (state !is Success || state.rules.map { it.id.value } != ids.toList()) state = awaitItem()
   }
 
-  private suspend fun ReceiveTurbine<String?>.awaitNonNull(): String {
-    var name = awaitItem()
-    while (name == null) name = awaitItem()
-    return name
-  }
-
   private suspend fun ReceiveTurbine<ListRulesState>.awaitResults(
     query: String,
     cancel: Boolean = true,
@@ -438,6 +466,7 @@ class ListRulesViewModelTest {
     payee: PayeeId? = null,
     savedState: SavedStateHandle = SavedStateHandle(),
     sync: BudgetSync = TestBudgetSync(),
+    names: EntityNamesSource = FakeNames(NAMES),
   ): ListRulesViewModel {
     return ListRulesViewModel(
       initialPayee = payee,
@@ -456,8 +485,8 @@ class ListRulesViewModelTest {
             ),
           calendar = { LocalDate(2026, 4, 1) },
         ),
-      searchText = RuleSearchText(FakeNameFetcher, FakeStringLookup),
-      nameFetcher = FakeNameFetcher,
+      searchText = RuleSearchText(FakeStringLookup),
+      entityNames = names,
       budgetScope = BudgetCoroutineScope(scope),
       viewModelContext = scope.viewModelContext,
     )
@@ -469,18 +498,8 @@ class ListRulesViewModelTest {
     override fun schedule() = Unit
   }
 
-  private object FakeNameFetcher : NameFetcher {
-    private val names =
-      mapOf("p1" to "Landlord", "p2" to "Gym", "p3" to "landlord ltd", "c1" to "Groceries")
-
-    override fun invoke(field: Field, id: String): Flow<String?> = flowOf(names[id])
-
-    override fun invoke(id: ScheduleId): Flow<String?> = flowOf("Phone bill")
-
-    override fun invoke(field: Field, ids: List<String>): Flow<JsonArray> =
-      flowOf(
-        buildJsonArray { ids.forEach { add(JsonPrimitive(names[it] ?: it)) } },
-      )
+  private class FakeNames(initial: EntityNames?) : EntityNamesSource {
+    override val names = MutableStateFlow(initial)
   }
 
   // "rules_operator_does_not_contain" -> "does not contain"
@@ -497,5 +516,19 @@ class ListRulesViewModelTest {
 
   private suspend fun SqlDriver.run(sql: String) {
     execute(identifier = null, sql = sql, parameters = 0).await()
+  }
+
+  private companion object {
+    val NAMES =
+      EntityNames(
+        categories = persistentMapOf(CategoryId("c1") to "Groceries"),
+        payees =
+          persistentMapOf(
+            PayeeId("p1") to "Landlord",
+            PayeeId("p2") to "Gym",
+            PayeeId("p3") to "landlord ltd",
+          ),
+        schedules = persistentMapOf(ScheduleId("s1") to "Phone bill"),
+      )
   }
 }
