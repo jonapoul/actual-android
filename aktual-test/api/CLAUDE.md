@@ -7,17 +7,7 @@ Test utilities for HTTP-layer code. Two things:
 
 ## Generated responses
 
-The task produces one `*Responses` object per directory holding fixture files:
-
-- `/api/actual/account/*.json` → `AccountResponses`
-- `/api/actual/sync/*.json` → `SyncResponses`
-- `/api/actual/{gocardless,simplefin,pluggyai,enablebanking}/*.json` → `GocardlessResponses` etc. (bank sync, one dir per server route prefix)
-- `/api/actual/secret/*.json` → `SecretResponses` (bank sync provider credentials)
-- `/api/actual/api-keys/*.json` → `ApiKeysResponses` (dashed directory names become PascalCase)
-- `/api/actual/admin/*.json` → `AdminResponses` (user admin and budget access)
-- `/api/github/*.json` → `GithubResponses`
-- `/api/open-street-map/*.json` → `OpenStreetMapResponses`
-- `/api/theme/*.{css,json}` → `ThemeResponses`
+The task produces one `*Responses` object per directory holding fixture files, named after the directory in PascalCase: `/api/actual/api-keys/*.json` → `ApiKeysResponses`.
 
 Filename → constant: `login-success.200.json` → `LOGIN_SUCCESS_200`. Files with `.rest` extension or `>100KB` are excluded.
 
