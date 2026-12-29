@@ -17,7 +17,7 @@ import kotlinx.datetime.yearMonth
 /** An account's balance chart. [history] is null until it's loaded. */
 @Immutable data class BalanceChartState(val range: BalanceChartRange, val history: BalanceHistory?)
 
-/** An account's balance at the end of each day or month, oldest first and ending today. */
+/** An account's balance at the end of each day up to today, or each month up to this one. */
 @Immutable
 data class BalanceHistory(val points: ImmutableList<BalancePoint>, val isDaily: Boolean) {
   val change: Amount
@@ -29,7 +29,9 @@ data class BalanceHistory(val points: ImmutableList<BalancePoint>, val isDaily: 
 /**
  * The balance over [range], from every day's [totals], oldest first. Has at least one point.
  *
- * As upstream's BalanceHistoryGraph.tsx, a year is 13 months' closing balances, counting this one.
+ * As upstream's BalanceHistoryGraph.tsx, a year is 13 months' closing balances, counting this one
+ * with any transactions later in it. Daily balances stop at today.
+ *
  * Unlike upstream it starts no earlier than the account's first transaction, and accounts newer
  * than three months are always daily, as they'd only have a few months to draw.
  */
@@ -47,7 +49,7 @@ internal fun balanceHistory(
     } else {
       val firstMonth = firstDate.yearMonth
       val yearAgo = today.yearMonth.minus(MONTHS_PER_YEAR, MONTH)
-      monthEnds(if (range == Year) maxOf(firstMonth, yearAgo) else firstMonth, today)
+      monthEnds(if (range == Year) maxOf(firstMonth, yearAgo) else firstMonth, today.yearMonth)
     }
   return BalanceHistory(points = totals.balancesOn(dates).toImmutableList(), isDaily = isDaily)
 }
@@ -55,11 +57,8 @@ internal fun balanceHistory(
 private fun datesBetween(start: LocalDate, end: LocalDate): Sequence<LocalDate> =
   generateSequence(start) { it.plus(1, DAY) }.takeWhile { it <= end }
 
-// This month has only got as far as today
-private fun monthEnds(start: YearMonth, today: LocalDate): Sequence<LocalDate> =
-  generateSequence(start) { it.plus(1, MONTH) }
-    .takeWhile { it <= today.yearMonth }
-    .map { month -> minOf(month.lastDay, today) }
+private fun monthEnds(start: YearMonth, end: YearMonth): Sequence<LocalDate> =
+  generateSequence(start) { it.plus(1, MONTH) }.takeWhile { it <= end }.map { it.lastDay }
 
 // Both the totals and the dates are oldest first
 private fun List<DailyTotal>.balancesOn(dates: Sequence<LocalDate>): List<BalancePoint> {
