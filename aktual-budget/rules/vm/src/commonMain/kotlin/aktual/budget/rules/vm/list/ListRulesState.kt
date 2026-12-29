@@ -1,5 +1,7 @@
 package aktual.budget.rules.vm.list
 
+import aktual.budget.model.PayeeId
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.Rule
 import androidx.compose.runtime.Immutable
 import kotlin.jvm.JvmInline
@@ -13,5 +15,11 @@ sealed interface ListRulesState {
 
   data object Empty : ListRulesState
 
-  data class Success(val rules: ImmutableList<Rule>, val query: String = "") : ListRulesState
+  /** @property payee the payee the list is filtered to, or null when there's no filter */
+  data class Success(
+    val rules: ImmutableList<Rule>,
+    val names: EntityNames,
+    val query: String = "",
+    val payee: PayeeId? = null,
+  ) : ListRulesState
 }

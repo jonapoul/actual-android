@@ -1,12 +1,24 @@
 package aktual.budget.rules.ui
 
+import aktual.budget.model.CategoryId
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionType
+import aktual.budget.model.PayeeId
 import aktual.budget.model.RuleAction
 import aktual.budget.model.RuleId
+import aktual.budget.model.ScheduleId
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.Rule
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.serialization.json.JsonPrimitive
+
+internal val PreviewNames =
+  EntityNames(
+    categories = persistentMapOf(CategoryId("condition-1-value") to "Groceries"),
+    payees = persistentMapOf(PayeeId("0c76632b-d784-47b0-8391-d9c3067ad6fd") to "Kroger"),
+    schedules = persistentMapOf(ScheduleId("b08a2607-399b-4a6b-9a5c-3b2d083fe07f") to "Phone bill"),
+  )
 
 internal val PreviewCondition1 =
   Condition(

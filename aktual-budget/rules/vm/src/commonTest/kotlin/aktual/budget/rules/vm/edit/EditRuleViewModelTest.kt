@@ -21,7 +21,6 @@ import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionType
-import aktual.budget.model.Field
 import aktual.budget.model.PayeeId
 import aktual.budget.model.RuleAction
 import aktual.budget.model.RuleId
@@ -29,7 +28,6 @@ import aktual.budget.model.ScheduleId
 import aktual.budget.model.TransactionId
 import aktual.budget.rules.domain.ACTION_OPS
 import aktual.budget.rules.domain.ConditionEntitiesLoaderImpl
-import aktual.budget.rules.domain.NameFetcher
 import aktual.budget.rules.domain.Rule
 import aktual.budget.rules.domain.RulesLoaderImpl
 import aktual.budget.rules.domain.RulesWriterImpl
@@ -63,13 +61,10 @@ import kotlin.test.Test
 import kotlin.time.Clock
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.datetime.LocalDate
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -636,7 +631,6 @@ class EditRuleViewModelTest {
             ),
           uuidGenerator = { "id-${nextId++}" },
         ),
-      nameFetcher = FakeNameFetcher,
       conditionEntitiesLoader =
         ConditionEntitiesLoaderImpl(
           accounts = AccountDao(this),
@@ -725,14 +719,6 @@ class EditRuleViewModelTest {
       tombstone = tombstone,
       name = id,
     )
-  }
-
-  private object FakeNameFetcher : NameFetcher {
-    override fun invoke(field: Field, id: String): Flow<String?> = emptyFlow()
-
-    override fun invoke(id: ScheduleId): Flow<String?> = emptyFlow()
-
-    override fun invoke(field: Field, ids: List<String>): Flow<JsonArray> = emptyFlow()
   }
 
   private companion object {

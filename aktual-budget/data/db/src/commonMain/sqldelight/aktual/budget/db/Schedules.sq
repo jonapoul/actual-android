@@ -120,7 +120,8 @@ LEFT JOIN rules r ON r.id = s.rule
 LEFT JOIN payee_mapping pm ON pm.id = json_extract(r.conditions, sjp.payee || '.value')
 WHERE s.tombstone = 0 AND s.id = ?;
 
-getName: SELECT name FROM schedules WHERE id = ?;
+-- Deleted ones included, so something still pointing at one can name it
+getNamesWithDeleted: SELECT id, name FROM schedules;
 
 getCustomUpcomingLength: SELECT custom_upcoming_length FROM schedules WHERE id = ?;
 

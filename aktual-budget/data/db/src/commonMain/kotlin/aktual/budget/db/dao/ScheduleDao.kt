@@ -29,9 +29,13 @@ class ScheduleDao(database: BudgetDatabase) {
   private val jsonPaths = database.schedulesJsonPathsQueries
   private val transactions = database.transactionsQueries
 
-  suspend fun name(id: ScheduleId): String? = schedules.withResult {
-    getName(id).awaitAsOneOrNull()?.name
-  }
+  // Deleted ones included
+  fun observeNames(): Flow<Map<ScheduleId, String?>> =
+    schedules
+      .getNamesWithDeleted()
+      .asFlow()
+      .map { query -> query.awaitAsList().associate { it.id to it.name } }
+      .distinctUntilChanged()
 
   suspend fun getAll(): List<GetAllActive> = schedules.withResult { getAllActive().awaitAsList() }
 

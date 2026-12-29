@@ -106,7 +106,17 @@ getName:
     FROM v_payees
     WHERE id = COALESCE((SELECT targetId FROM payee_mapping WHERE id = :id), :id);
 
-getNames: SELECT name FROM v_payees WHERE id IN ?;
+-- Named as getName does, but with deleted payees and the transfer payees of deleted accounts, so
+-- something still pointing at one can name it
+getNamesWithDeleted:
+SELECT m.id, COALESCE(a.name, p.name) AS name
+  FROM (
+    SELECT id, targetId FROM payee_mapping
+    UNION ALL
+    SELECT id, id AS targetId FROM payees WHERE id NOT IN (SELECT id FROM payee_mapping)
+  ) m
+  JOIN payees p ON p.id = COALESCE(m.targetId, m.id)
+  LEFT JOIN accounts a ON a.id = p.transfer_acct;
 
 setEditable:
   UPDATE payees

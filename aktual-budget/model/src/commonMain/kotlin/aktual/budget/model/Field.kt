@@ -38,6 +38,6 @@ fun Field?.isIdField(): Boolean {
   return this in FIELDS_WITH_IDS
 }
 
-// Make sure this stays in sync with [aktual.budget.rules.domain.NameFetcherImpl.name]
+// Make sure this stays in sync with [aktual.budget.rules.domain.EntityNames.of]
 private val FIELDS_WITH_IDS =
   setOf(Acct, Account, Field.AccountGroup, Category, CategoryGroup, Payee, Description)

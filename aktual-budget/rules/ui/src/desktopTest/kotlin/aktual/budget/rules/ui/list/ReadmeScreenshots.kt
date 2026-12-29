@@ -1,15 +1,17 @@
 package aktual.budget.rules.ui.list
 
+import aktual.budget.model.AccountId
+import aktual.budget.model.CategoryId
 import aktual.budget.model.Condition
 import aktual.budget.model.ConditionType
 import aktual.budget.model.Field
 import aktual.budget.model.Operator
+import aktual.budget.model.PayeeId
 import aktual.budget.model.RuleAction
 import aktual.budget.model.RuleId
 import aktual.budget.model.ScheduleId
-import aktual.budget.rules.domain.NameFetcher
+import aktual.budget.rules.domain.EntityNames
 import aktual.budget.rules.domain.Rule
-import aktual.budget.rules.ui.LocalNameFetcher
 import aktual.budget.rules.vm.list.ListRulesState.Success
 import aktual.test.readme.Demo
 import aktual.test.readme.Demo.Accounts
@@ -17,35 +19,30 @@ import aktual.test.readme.Demo.Categories
 import aktual.test.readme.Demo.Payees
 import aktual.test.readme.readmeScreenshot
 import aktual.theme.DarkColors
-import androidx.compose.runtime.CompositionLocalProvider
 import kotlin.test.Test
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toPersistentList
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 
 class ReadmeScreenshots {
   @Test
   fun rules() =
     readmeScreenshot("feature_rules", budgetName = Demo.BUDGET_NAME, colors = DarkColors) {
-      CompositionLocalProvider(LocalNameFetcher provides IdIsName) {
-        ListRulesScaffold(state = Success(RULES), onAction = {})
-      }
+      ListRulesScaffold(state = Success(RULES, NAMES), onAction = {})
     }
 
-  // The rules below use names as their IDs
-  private object IdIsName : NameFetcher {
-    override fun invoke(field: Field, id: String): Flow<String?> = flowOf(id)
-
-    override fun invoke(id: ScheduleId): Flow<String?> = flowOf(id.value)
-
-    override fun invoke(field: Field, ids: List<String>): Flow<JsonArray> =
-      flowOf(JsonArray(ids.map(::JsonPrimitive)))
-  }
-
   private companion object {
+    // The rules below use names as their IDs
+    val NAMES =
+      EntityNames(
+        accounts = named(Accounts.BANK_OF_AMERICA, id = ::AccountId),
+        categories = named(Categories.FOOD, id = ::CategoryId),
+        payees = named(Payees.T_MOBILE, Payees.FAST_INTERNET, Payees.KROGER, id = ::PayeeId),
+        schedules = named("Phone bills", "Internet bill", "Mortgage", id = ::ScheduleId),
+      )
+
     val RULES =
       persistentListOf(
         rule(
@@ -93,6 +90,9 @@ class ReadmeScreenshots {
           actions = listOf(schedule("Mortgage")),
         ),
       )
+
+    fun <T> named(vararg names: String, id: (String) -> T): ImmutableMap<T, String> =
+      names.associateBy(id).toImmutableMap()
 
     fun condition(field: Field, operator: Operator, value: JsonPrimitive, type: ConditionType) =
       Condition(

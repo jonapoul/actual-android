@@ -6,8 +6,12 @@ import aktual.budget.model.Operator
 import aktual.budget.model.RuleAction
 import aktual.budget.model.RuleAction.Op.Set
 import aktual.budget.model.RuleStage
+import aktual.budget.rules.domain.EntityName
 import aktual.core.l10n.Res
+import aktual.core.l10n.common_deleted_name
 import aktual.core.l10n.common_unknown
+import aktual.core.l10n.common_unnamed_schedule
+import aktual.core.l10n.reports_formula_query_nothing
 import aktual.core.l10n.rules_field_account
 import aktual.core.l10n.rules_field_account_group
 import aktual.core.l10n.rules_field_amount
@@ -126,4 +130,11 @@ fun RuleStage.label(): StringResource =
     Default -> Res.string.rules_stage_none
     Post -> Res.string.rules_stage_post
     Unknown -> Res.string.common_unknown
+  }
+
+fun EntityName.Missing.label(): StringResource =
+  when (this) {
+    Deleted -> Res.string.common_deleted_name
+    UnnamedSchedule -> Res.string.common_unnamed_schedule
+    Blank -> Res.string.reports_formula_query_nothing
   }

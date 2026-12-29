@@ -10,9 +10,8 @@ CREATE TABLE IF NOT EXISTS category_groups(
   hidden INTEGER AS Boolean NOT NULL DEFAULT 0
 );
 
-getName: SELECT name FROM category_groups WHERE id = ?;
-
-getNames: SELECT name FROM category_groups WHERE id IN ?;
+-- Deleted ones included, so something still pointing at one can name it
+getNamesWithDeleted: SELECT id, name FROM category_groups;
 
 getAllActive: SELECT id, name FROM category_groups WHERE tombstone = 0 AND hidden = 0 ORDER BY sort_order, name;
 
