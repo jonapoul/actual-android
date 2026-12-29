@@ -18,6 +18,7 @@ import aktual.prefs.BudgetFeatureFlags
 import aktual.prefs.BudgetFormatPreferences
 import aktual.test.FakeBudgetFeatureFlags
 import aktual.test.FakeBudgetFormatPreferences
+import aktual.test.FakeEntityNamesSource
 import kotlinx.collections.immutable.persistentMapOf
 
 internal fun BudgetDatabase.chartDataLoader(

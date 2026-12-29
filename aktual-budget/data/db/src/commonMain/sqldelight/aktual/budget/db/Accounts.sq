@@ -48,8 +48,6 @@ getNamesWithDeleted: SELECT id, name FROM accounts;
 
 getAllActive: SELECT id, name FROM accounts WHERE tombstone = 0 AND closed = 0 ORDER BY sort_order, name;
 
-getAllNames: SELECT id, name FROM accounts WHERE tombstone = 0;
-
 -- Including closed accounts, so something linked to one can still name it
 getAllWithStatus:
 SELECT id, name, closed, offbudget FROM accounts WHERE tombstone = 0 ORDER BY sort_order, name;

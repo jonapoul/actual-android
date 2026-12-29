@@ -15,7 +15,6 @@ import aktual.budget.model.SORT_INCREMENT
 import aktual.budget.model.WidgetId
 import aktual.budget.reports.vm.AllFlagsOn
 import aktual.budget.reports.vm.DashboardSync
-import aktual.budget.reports.vm.FakeEntityNamesSource
 import aktual.budget.reports.vm.FormulaData
 import aktual.budget.reports.vm.FormulaOutput
 import aktual.budget.reports.vm.QueryEditorDataLoader
@@ -27,6 +26,7 @@ import aktual.budget.rules.domain.ConditionEntitiesLoaderImpl
 import aktual.core.utils.Calendar
 import aktual.di.BudgetCoroutineScope
 import aktual.test.FakeBudgetFeatureFlags
+import aktual.test.FakeEntityNamesSource
 import aktual.test.TestCoroutineContexts
 import aktual.test.viewModelContext
 import app.cash.turbine.ReceiveTurbine

@@ -1,7 +1,5 @@
 package aktual.budget.schedules.domain
 
-import aktual.budget.db.dao.AccountDao
-import aktual.budget.db.dao.PayeeDao
 import aktual.budget.db.dao.PreferencesDao
 import aktual.budget.db.dao.ScheduleDao
 import aktual.budget.db.schedules.GetAllActive
@@ -18,6 +16,8 @@ import aktual.budget.model.SyncedPrefKey.Global.UpcomingScheduledTransactionLeng
 import aktual.budget.model.UpcomingLength
 import aktual.budget.model.occurrencesBetween
 import aktual.budget.model.upcomingDays
+import aktual.budget.rules.domain.EntityNames
+import aktual.budget.rules.domain.EntityNamesSource
 import aktual.core.utils.Calendar
 import aktual.di.BudgetScope
 import aktual.log
@@ -27,6 +27,8 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -38,20 +40,20 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 @ContributesBinding(BudgetScope::class)
 class SchedulesLoaderImpl(
   private val scheduleDao: ScheduleDao,
-  private val accountDao: AccountDao,
-  private val payeeDao: PayeeDao,
   private val preferencesDao: PreferencesDao,
+  private val entityNames: EntityNamesSource,
   private val calendar: Calendar,
 ) : SchedulesLoader {
   override suspend fun load(): ImmutableList<Schedule> {
     val rows = scheduleDao.getAll()
     val latestTxDates = scheduleDao.latestTransactionDates(rows.minFromDate(calendar.today()))
     val globalLength = preferencesDao[UpcomingScheduledTransactionLength].toUpcomingLength()
-    return toSchedules(rows, latestTxDates, globalLength)
+    return toSchedules(rows, loadNames(), latestTxDates, globalLength)
   }
 
   override fun observe(): Flow<ImmutableList<Schedule>> =
@@ -61,8 +63,9 @@ class SchedulesLoaderImpl(
         combine(
           scheduleDao.observeLatestTransactionDates(rows.minFromDate(calendar.today())),
           preferencesDao.observe(UpcomingScheduledTransactionLength),
-        ) { latestTxDates, globalLength ->
-          toSchedules(rows, latestTxDates, globalLength.toUpcomingLength())
+          entityNames.names.filterNotNull(),
+        ) { latestTxDates, globalLength, names ->
+          toSchedules(rows, names, latestTxDates, globalLength.toUpcomingLength())
         }
       }
       .distinctUntilChanged()
@@ -78,44 +81,39 @@ class SchedulesLoaderImpl(
   override suspend fun load(id: ScheduleId): Schedule? {
     val today = calendar.today()
     val row = scheduleDao[id] ?: return null
-    val payeeNames = payeeDao.getAllActive().associate { it.id to it.name }
-    val accountNames = accountDao.nameMap()
     val fromDate = row.next_date?.minus(value = MAX_EARLY_DAYS, unit = DAY) ?: today
     val latestTxDates = scheduleDao.latestTransactionDates(fromDate)
     val globalLength = preferencesDao[UpcomingScheduledTransactionLength].toUpcomingLength()
-    return toSchedule(row, today, payeeNames, accountNames, latestTxDates, globalLength)
+    return toSchedule(row, today, loadNames(), latestTxDates, globalLength)
   }
 
-  private suspend fun toSchedules(
+  private suspend fun loadNames(): EntityNames = entityNames.names.filterNotNull().first()
+
+  private fun toSchedules(
     rows: List<GetAllActive>,
+    names: EntityNames,
     latestTxDates: Map<ScheduleId, LocalDate>,
     globalLength: UpcomingLength?,
   ): ImmutableList<Schedule> {
     val today = calendar.today()
-    val payeeNames = payeeDao.getAllActive().associate { it.id to it.name }
-    val accountNames = accountDao.nameMap()
     return rows
-      .mapNotNull { toSchedule(it, today, payeeNames, accountNames, latestTxDates, globalLength) }
+      .mapNotNull { toSchedule(it, today, names, latestTxDates, globalLength) }
       .sortedWith(compareBy({ it.nextDate }, { it.status.ordinal }))
       .toImmutableList()
   }
 
-  @Suppress("ReturnCount", "LongParameterList")
+  @Suppress("ReturnCount")
   private fun toSchedule(
     row: GetAllActive,
     today: LocalDate,
-    payeeNames: Map<PayeeId, String?>,
-    accountNames: Map<AccountId, String?>,
+    names: EntityNames,
     latestTxDates: Map<ScheduleId, LocalDate>,
     globalLength: UpcomingLength?,
   ): Schedule? {
     val nextDate = row.next_date ?: return null
     val ruleId = row.rule ?: return null
-    val payeeId = row._payee ?: return null
+    val payeeId = row._payee ?: row.unmappedPayee() ?: return null
     val accountId = row._account?.let { AccountId(it) } ?: return null
-
-    val payeeName = payeeNames[payeeId] ?: return null
-    val accountName = accountNames[accountId].orEmpty()
 
     val amount = row._amount?.toLongOrNull()?.let { Amount(it) } ?: Zero
     val amountOp = row._amountOp?.let { Operator.parse(it) as? AmountOperator } ?: IsApprox
@@ -131,14 +129,23 @@ class SchedulesLoaderImpl(
       postsTransaction = row.posts_transaction == true,
       customUpcomingLength = customUpcomingLength,
       payeeId = payeeId,
-      payeeName = payeeName,
+      payeeName = names[payeeId],
       accountId = accountId,
-      accountName = accountName,
+      accountName = names[accountId],
       amount = amount,
       amountOp = amountOp,
       date = parseDateField(row._date, nextDate),
       status = row.status(nextDate, today, latestTxDates, globalLength),
     )
+  }
+
+  // The payee's mapping can be missing along with the payee itself
+  private fun GetAllActive.unmappedPayee(): PayeeId? {
+    val condition = _conditions?.firstOrNull {
+      it.operator == Is && (it.field == Payee || it.field == Description)
+    }
+    val value = condition?.value as? JsonPrimitive
+    return value?.contentOrNull?.let(::PayeeId)
   }
 
   // _date is either a plain "YYYY-MM-DD" or a RecurConfig JSON object {"start":"YYYY-MM-DD",...}

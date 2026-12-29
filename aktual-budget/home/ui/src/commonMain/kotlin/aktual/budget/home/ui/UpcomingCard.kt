@@ -193,14 +193,21 @@ private fun UpcomingRow(
 
     Column(modifier = Modifier.weight(1f), verticalArrangement = spacedBy(Dimens.Small)) {
       Text(
-        text = schedule.name?.takeIf { it.isNotBlank() } ?: schedule.payeeName,
+        text =
+          schedule.name?.takeIf { it.isNotBlank() }
+            ?: schedule.payeeName
+            ?: Strings.commonDeletedName,
         style = typography.bodyLarge,
         maxLines = 1,
         overflow = Ellipsis,
       )
 
       Text(
-        text = Strings.homeUpcomingRowDetail(schedule.accountName, schedule.dueString(today)),
+        text =
+          Strings.homeUpcomingRowDetail(
+            schedule.accountName ?: Strings.commonDeletedName,
+            schedule.dueString(today),
+          ),
         style = typography.bodySmall,
         color = if (isOverdue) colors.errorText else colors.textTertiary,
         maxLines = 1,

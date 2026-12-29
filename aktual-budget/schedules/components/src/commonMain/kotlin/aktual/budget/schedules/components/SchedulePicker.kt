@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle.Companion.Italic
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
@@ -167,8 +168,8 @@ private fun List<Schedule>.matching(
   (statuses.isEmpty() || schedule.status in statuses) &&
     (query.isEmpty() ||
       schedule.name?.contains(query, ignoreCase = true) == true ||
-      schedule.payeeName.contains(query, ignoreCase = true) ||
-      schedule.accountName.contains(query, ignoreCase = true))
+      schedule.payeeName?.contains(query, ignoreCase = true) == true ||
+      schedule.accountName?.contains(query, ignoreCase = true) == true)
 }
   .toImmutableList()
 
@@ -228,14 +229,16 @@ private fun ScheduleItem(
     supportingContent = {
       Column {
         Text(
-          text = schedule.payeeName,
+          text = schedule.payeeName ?: Strings.commonDeletedName,
           color = colors.textTertiary,
+          fontStyle = if (schedule.payeeName == null) Italic else null,
           maxLines = 1,
           overflow = Ellipsis,
         )
         Text(
-          text = schedule.accountName,
+          text = schedule.accountName ?: Strings.commonDeletedName,
           color = colors.textTertiary,
+          fontStyle = if (schedule.accountName == null) Italic else null,
           maxLines = 1,
           overflow = Ellipsis,
         )

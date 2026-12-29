@@ -3,9 +3,7 @@ package aktual.budget.rules.vm.list
 import aktual.budget.db.BudgetDatabase
 import aktual.budget.db.Rules
 import aktual.budget.db.buildDatabase
-import aktual.budget.db.dao.AccountDao
 import aktual.budget.db.dao.DatabaseTables.RULES
-import aktual.budget.db.dao.PayeeDao
 import aktual.budget.db.dao.PreferencesDao
 import aktual.budget.db.dao.RulesDao
 import aktual.budget.db.dao.ScheduleDao
@@ -25,7 +23,6 @@ import aktual.budget.rules.domain.EntityNamesSource
 import aktual.budget.rules.domain.Rule
 import aktual.budget.rules.domain.RulesLoaderImpl
 import aktual.budget.rules.domain.RulesWriterImpl
-import aktual.budget.rules.vm.FakeEntityNamesSource
 import aktual.budget.rules.vm.RuleSearchText
 import aktual.budget.rules.vm.list.ListRulesEvent.DeleteFailed
 import aktual.budget.rules.vm.list.ListRulesEvent.LinkedToSchedule
@@ -37,6 +34,7 @@ import aktual.budget.schedules.domain.SchedulesLoaderImpl
 import aktual.budget.utils.BudgetSync
 import aktual.core.l10n.StringLookup
 import aktual.di.BudgetCoroutineScope
+import aktual.test.FakeEntityNamesSource
 import aktual.test.TestBudgetSync
 import aktual.test.TestCoroutineContexts
 import aktual.test.inMemoryDriverFactory
@@ -476,13 +474,12 @@ class ListRulesViewModelTest {
       schedulesLoader =
         SchedulesLoaderImpl(
           scheduleDao = ScheduleDao(this),
-          accountDao = AccountDao(this),
-          payeeDao = PayeeDao(this),
           preferencesDao =
             PreferencesDao(
               this,
               TestCoroutineContexts(StandardTestDispatcher(scope.testScheduler)),
             ),
+          entityNames = FakeEntityNamesSource(),
           calendar = { LocalDate(2026, 4, 1) },
         ),
       searchText = RuleSearchText(FakeStringLookup),

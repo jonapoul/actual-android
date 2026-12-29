@@ -9,11 +9,11 @@ import aktual.budget.db.dao.CategoryGroupDao
 import aktual.budget.db.dao.PayeeDao
 import aktual.budget.db.dao.ReportsDao
 import aktual.budget.db.dao.TagsDao
-import aktual.budget.reports.vm.FakeEntityNamesSource
 import aktual.budget.reports.vm.QueryEditorDataLoader
 import aktual.budget.rules.domain.ConditionEntitiesLoaderImpl
 import aktual.core.utils.Calendar
 import aktual.core.utils.CoroutineContexts
+import aktual.test.FakeEntityNamesSource
 
 internal fun BudgetDatabase.editorDataLoader(contexts: CoroutineContexts, calendar: Calendar) =
   CustomReportEditorDataLoader(

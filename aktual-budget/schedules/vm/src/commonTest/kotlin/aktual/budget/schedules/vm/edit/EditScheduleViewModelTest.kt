@@ -11,6 +11,7 @@ import aktual.budget.db.dao.RulesDao
 import aktual.budget.db.dao.ScheduleDao
 import aktual.budget.db.dao.SyncDao
 import aktual.budget.db.dao.TransactionDao
+import aktual.budget.db.withoutResult
 import aktual.budget.model.AccountId
 import aktual.budget.model.Amount
 import aktual.budget.model.BudgetId
@@ -30,6 +31,7 @@ import aktual.test.TestBudgetSync
 import aktual.test.TestClock
 import aktual.test.TestCoroutineContexts
 import aktual.test.assertThatNextEmissionIsEqualTo
+import aktual.test.entityNames
 import aktual.test.inMemoryDriverFactory
 import aktual.test.insertSchedule
 import aktual.test.runDatabaseTest
@@ -65,6 +67,21 @@ class EditScheduleViewModelTest {
         prop(EditScheduleState.Loaded::isNew).isFalse()
         prop(EditScheduleState.Loaded::hasChanges).isFalse()
         prop(EditScheduleState.Loaded::canSave).isFalse()
+      }
+    }
+  }
+
+  @Test
+  fun `Deleted payee is still named but isn't offered`() = runDatabaseTest { scope ->
+    insertSchedule(id = "a", name = "Rent", payee = "Landlord", account = "Current")
+    payeesQueries.withoutResult {
+      insert(PayeeId("a-payee"), "Landlord", null, true, null, false, null)
+    }
+
+    createViewModel(scope, ScheduleId("a")).state.test {
+      assertThat(awaitLoaded()).all {
+        prop(EditScheduleState.Loaded::payeeName).isEqualTo("Landlord")
+        prop(EditScheduleState.Loaded::payees).isEmpty()
       }
     }
   }
@@ -341,11 +358,11 @@ class EditScheduleViewModelTest {
       loader =
         SchedulesLoaderImpl(
           scheduleDao = ScheduleDao(this),
-          accountDao = AccountDao(this),
-          payeeDao = PayeeDao(this),
           preferencesDao = PreferencesDao(this, TestCoroutineContexts(dispatcher)),
           calendar = TODAY,
+          entityNames = entityNames(scope),
         ),
+      entityNames = entityNames(scope),
       writer =
         ScheduleWriter(
           scheduleDao = ScheduleDao(this),

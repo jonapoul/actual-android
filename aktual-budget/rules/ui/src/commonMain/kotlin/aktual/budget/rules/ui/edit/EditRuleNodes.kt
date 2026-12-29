@@ -79,6 +79,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontStyle.Companion.Italic
 import androidx.compose.ui.text.font.FontWeight.Companion.Medium
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.tooling.preview.Preview
@@ -543,8 +545,8 @@ private fun ScheduleSummary(schedule: Schedule, modifier: Modifier = Modifier) =
       overflow = Ellipsis,
     )
     AnimatedFlowRow(horizontalSpacing = Dimens.VeryLarge) {
-      item { ScheduleDetail(schedule.payeeName) }
-      item { ScheduleDetail(schedule.accountName) }
+      item { ScheduleName(schedule.payeeName) }
+      item { ScheduleName(schedule.accountName) }
       item {
         ScheduleDetail(
           text =
@@ -556,12 +558,25 @@ private fun ScheduleSummary(schedule: Schedule, modifier: Modifier = Modifier) =
     }
   }
 
+// A payee or account, null if there's no record of it
 @Composable
-private fun ScheduleDetail(text: String, color: Color = colors.textTertiary) =
+private fun ScheduleName(name: String?) =
+  ScheduleDetail(
+    text = name ?: Strings.commonDeletedName,
+    fontStyle = if (name == null) Italic else null,
+  )
+
+@Composable
+private fun ScheduleDetail(
+  text: String,
+  color: Color = colors.textTertiary,
+  fontStyle: FontStyle? = null,
+) =
   Text(
     text = text,
     style = typography.bodySmall,
     color = color,
+    fontStyle = fontStyle,
     maxLines = 1,
     overflow = Ellipsis,
   )

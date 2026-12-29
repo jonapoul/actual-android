@@ -212,16 +212,16 @@ internal constructor(
 
   private fun Schedule.matches(query: String): Boolean =
     name?.contains(query, ignoreCase = true) == true ||
-      payeeName.contains(query, ignoreCase = true) ||
-      accountName.contains(query, ignoreCase = true)
+      payeeName?.contains(query, ignoreCase = true) == true ||
+      accountName?.contains(query, ignoreCase = true) == true
 
   private fun ScheduleSort.comparator(): Comparator<Schedule> {
     val byField =
       when (field) {
         NextDate -> compareBy<Schedule> { it.nextDate }.thenBy { it.status.ordinal }
         Name -> compareBy(nullsLast()) { it.name?.lowercase() }
-        Payee -> compareBy { it.payeeName.lowercase() }
-        Account -> compareBy { it.accountName.lowercase() }
+        Payee -> compareBy(nullsLast()) { it.payeeName?.lowercase() }
+        Account -> compareBy(nullsLast()) { it.accountName?.lowercase() }
         Amount -> compareBy { it.amount }
         Status -> compareBy { it.status.ordinal }
       }

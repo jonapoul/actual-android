@@ -20,9 +20,10 @@ data class Schedule(
   val postsTransaction: Boolean,
   val customUpcomingLength: UpcomingLength?,
   val payeeId: PayeeId,
-  val payeeName: String,
+  // The names are kept after deletion, and null if there's no record of it at all
+  val payeeName: String?,
   val accountId: AccountId,
-  val accountName: String,
+  val accountName: String?,
   val amount: Amount,
   val amountOp: AmountOperator,
   val date: LocalDate,

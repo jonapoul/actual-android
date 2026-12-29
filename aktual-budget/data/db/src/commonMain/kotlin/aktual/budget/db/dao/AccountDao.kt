@@ -107,12 +107,6 @@ class AccountDao(database: BudgetDatabase) {
   suspend fun maxSortOrder(offBudget: Boolean): Double? = queries.withResult {
     getMaxSortOrder(offBudget).awaitAsOneOrNull()?.sort_order
   }
-
-  // All non-tombstoned accounts (including closed) keyed by ID - schedules may reference closed
-  // accounts
-  suspend fun nameMap(): Map<AccountId, String?> = queries.withResult {
-    getAllNames().awaitAsList().associate { it.id to it.name }
-  }
 }
 
 data class AccountProperties(val balance: Amount, val transactionCount: Long)
