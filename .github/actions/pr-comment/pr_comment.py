@@ -34,6 +34,7 @@ ORDER = [
     "tests",
     "other-checks",
     "readme-screenshots",
+    "dependencies",
     "modules",
 ]
 MAX_ITEMS = 15
