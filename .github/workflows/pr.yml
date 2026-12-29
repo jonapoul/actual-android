@@ -29,6 +29,7 @@ jobs:
     outputs:
       renovate: ${{ steps.filter.outputs.renovate }}
       wrapper: ${{ steps.filter.outputs.wrapper }}
+      catalog: ${{ steps.filter.outputs.catalog }}
       shell: ${{ steps.filter.outputs.shell }}
       kotlin: ${{ steps.filter.outputs.kotlin }}
       gradle: ${{ steps.gradle-filter.outputs.gradle }}
@@ -75,6 +76,8 @@ jobs:
               - 'gradle/wrapper/**'
               - 'gradlew'
               - 'gradlew.bat'
+            catalog:
+              - 'gradle/libs.versions.toml'
             shell:
               - '**/*.sh'
             kotlin:
@@ -821,11 +824,11 @@ jobs:
             Use the repository's CLAUDE.md for guidance on style and conventions.
           claude_args: '--allowed-tools "Bash(gh api:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*)"'
 
-  # Looks for upstream changes in Renovate PRs that the app should react to. Advisory only, so it
-  # never fails the PR
+  # Looks for upstream changes in Renovate's Gradle dependency PRs that the app should react to.
+  # Advisory only, so it never fails the PR
   dependency-review:
     needs: [ changed-files, validation ]
-    if: ${{ !cancelled() && needs.validation.result == 'success' && needs.changed-files.outputs.comment-id && github.event.pull_request.user.login == 'renovate[bot]' }}
+    if: ${{ !cancelled() && needs.validation.result == 'success' && needs.changed-files.outputs.catalog == 'true' && needs.changed-files.outputs.comment-id && github.event.pull_request.user.login == 'renovate[bot]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # Claude reads untrusted release notes here, so keep the token read-only and the secrets out
