@@ -28,6 +28,7 @@ import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
+import assertk.assertions.each
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
@@ -280,6 +281,57 @@ internal class BankSyncImporterTest {
         prop(Transactions::cleared).isNotNull().isTrue()
       }
     }
+  }
+
+  // The split parent tests are ported from upstream's
+  // packages/loot-core/src/server/accounts/sync.test.ts (actualbudget/actual#10065)
+  @Test
+  fun `A split parent is cleared when an import clears all its children`() = runBankSyncTest {
+    insertSplit(importedId = null, cleared = false)
+
+    val result = import(bankTx("-6.00"), bankTx("-4.00"))
+
+    assertThat(result.added).isEmpty()
+    assertThat(result.updated).containsExactlyInAnyOrder(CHILD_1, CHILD_2, PARENT)
+    assertThat(listOf(CHILD_1, CHILD_2, PARENT).map { row(it).cleared }).each { it.isEqualTo(true) }
+  }
+
+  @Test
+  fun `A split parent is cleared when a later import clears its last child`() = runBankSyncTest {
+    insertSplit(importedId = null, cleared = false)
+
+    import(bankTx("-6.00", transactionId = "t1"))
+    assertThat(row(CHILD_1).cleared).isEqualTo(true)
+    assertThat(row(PARENT).cleared).isEqualTo(false)
+
+    import(bankTx("-4.00", transactionId = "t2"))
+    assertThat(row(CHILD_2).cleared).isEqualTo(true)
+    assertThat(row(PARENT).cleared).isEqualTo(true)
+  }
+
+  @Test
+  fun `A split parent is cleared when its children match on imported_id`() = runBankSyncTest {
+    insertSplit(importedId = null, cleared = false)
+    import(
+      bankTx("-6.00", booked = false, transactionId = "t1"),
+      bankTx("-4.00", booked = false, transactionId = "t2"),
+    )
+    assertThat(row(PARENT).cleared).isEqualTo(false)
+
+    import(bankTx("-6.00", transactionId = "t1"), bankTx("-4.00", transactionId = "t2"))
+
+    assertThat(row(PARENT).cleared).isEqualTo(true)
+  }
+
+  @Test
+  fun `A split parent the import also matches is only updated once`() = runBankSyncTest {
+    insertSplit(importedId = null, cleared = false)
+
+    val result = import(bankTx("-10.00"), bankTx("-6.00"), bankTx("-4.00"))
+
+    assertThat(result.added).isEmpty()
+    assertThat(result.updated.filter { it == PARENT }).hasSize(1)
+    assertThat(row(PARENT).cleared).isEqualTo(true)
   }
 
   @Test

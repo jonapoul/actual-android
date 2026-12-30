@@ -6,8 +6,8 @@
 -- are reimported. The caller takes the first match of each ID, since there's no index on them and
 -- one query per ID would read the whole account every time
 bankSyncMatchAlive:
-SELECT v.id, v.is_parent, v.date, v.payee, v.category, v.notes, v.imported_id, v.imported_payee,
-  v.cleared, v.reconciled, t.raw_synced_data
+SELECT v.id, v.is_parent, t.isChild, t.parent_id, v.date, v.payee, v.category, v.notes,
+  v.imported_id, v.imported_payee, v.cleared, v.reconciled, t.raw_synced_data
 FROM v_transactions v
 JOIN transactions t ON t.id = v.id
 WHERE v.imported_id IN :importedIds AND v.account = :account
@@ -16,8 +16,8 @@ ORDER BY v.date DESC, v.starting_balance_flag, v.sort_order DESC, v.id;
 -- As above, but deleted transactions match too and so aren't reimported. SQLDelight can't type the
 -- view's computed category either, so it's mapped here and cleared for split parents by the caller
 bankSyncMatchAny:
-SELECT v.id, v.is_parent, v.date, v.payee, cm.transferId AS category, v.notes, v.imported_id,
-  v.imported_payee, v.cleared, v.reconciled, t.raw_synced_data
+SELECT v.id, v.is_parent, t.isChild, t.parent_id, v.date, v.payee, cm.transferId AS category,
+  v.notes, v.imported_id, v.imported_payee, v.cleared, v.reconciled, t.raw_synced_data
 FROM v_transactions_internal v
 JOIN transactions t ON t.id = v.id
 LEFT JOIN category_mapping cm ON cm.id = t.category
@@ -53,6 +53,13 @@ SELECT v.id
 FROM v_transactions v
 JOIN transactions t ON t.id = v.id
 WHERE v.is_child = 1 AND t.parent_id = :parent;
+
+-- getSplitParentsToClear(), the split parent along with its children
+bankSyncSplitCleared:
+SELECT v.id, v.cleared
+FROM v_transactions v
+JOIN transactions t ON t.id = v.id
+WHERE t.id = :parent OR (t.isChild = 1 AND t.parent_id = :parent);
 
 -- packages/loot-core/src/server/db/index.ts getCategories()
 bankSyncCategoryIds:
