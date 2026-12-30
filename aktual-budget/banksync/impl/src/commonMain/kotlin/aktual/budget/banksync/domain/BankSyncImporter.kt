@@ -137,6 +137,8 @@ internal constructor(
       }
     }
 
+    updates += splitParentsToClear(matched, updates)
+
     // Keep the server's order
     val now = clock.now().toEpochMilliseconds()
     val added = inserts.mapIndexed { index, t ->
@@ -329,6 +331,36 @@ internal constructor(
         }
     }
     return updates
+  }
+
+  // An import can match the children of a split one by one, so clear the parent once they all are.
+  // Ported from getSplitParentsToClear() in upstream's
+  // packages/loot-core/src/server/accounts/sync.ts (actualbudget/actual#10065)
+  private suspend fun splitParentsToClear(
+    matched: List<Matched>,
+    updates: List<TransactionUpdate>,
+  ): List<TransactionUpdate> {
+    val newlyCleared = updates.filter { it.cleared == true }.mapTo(mutableSetOf()) { it.id }
+    val parents = mutableSetOf<TransactionId>()
+    for (transaction in matched) {
+      val match = transaction.match
+      if (match != null && match.id in newlyCleared) match.parentId?.let { parents += it }
+    }
+    return (parents - newlyCleared)
+      .filter { allChildrenCleared(it, newlyCleared) }
+      .map { TransactionUpdate(id = it, cleared = true) }
+  }
+
+  // False if the parent is already cleared
+  private suspend fun allChildrenCleared(
+    parent: TransactionId,
+    newlyCleared: Set<TransactionId>,
+  ): Boolean {
+    val saved = dao.splitCleared(parent)
+    val children = saved - parent
+    return saved[parent] == false &&
+      children.isNotEmpty() &&
+      children.all { [id, cleared] -> cleared || id in newlyCleared }
   }
 
   // The insert branch of reconcileTransactions()

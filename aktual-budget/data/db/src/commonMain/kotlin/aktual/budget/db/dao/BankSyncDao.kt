@@ -81,6 +81,12 @@ class BankSyncDao(database: BudgetDatabase) {
     bankSyncChildIds(parent).awaitAsList()
   }
 
+  // Whether the split parent and each of its children are cleared
+  suspend fun splitCleared(parent: TransactionId): Map<TransactionId, Boolean> =
+    queries.withResult {
+      bankSyncSplitCleared(parent) { id, cleared -> id to (cleared == true) }.awaitAsList().toMap()
+    }
+
   suspend fun accounts(): List<BankSyncAccount> = queries.withResult {
     bankSyncAccounts { id, name, accountId, source, bankId, bankName ->
       BankSyncAccount(
@@ -125,6 +131,8 @@ class BankSyncDao(database: BudgetDatabase) {
 private fun matchRow(
   id: TransactionId,
   isParent: Boolean?,
+  isChild: Boolean?,
+  parentId: TransactionId?,
   date: LocalDate,
   payee: PayeeId?,
   category: CategoryId?,
@@ -139,6 +147,7 @@ private fun matchRow(
     id = id,
     date = date,
     isParent = isParent == true,
+    parentId = parentId.takeIf { isChild == true },
     payee = payee,
     // As v_transactions_internal does
     category = category.takeUnless { isParent == true },
