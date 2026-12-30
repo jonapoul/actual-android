@@ -55,7 +55,6 @@ internal constructor(
       ActionTemplating,
       FormulaMode,
       CurrencySupport,
-      MobileCalculator,
       NewSidebarUi,
       BalanceForecastReport,
       BudgetAnalysisReport -> true
