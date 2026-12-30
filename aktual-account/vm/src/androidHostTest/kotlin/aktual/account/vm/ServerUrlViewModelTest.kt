@@ -215,11 +215,14 @@ class ServerUrlViewModelTest {
   @Test
   fun `Show login page error if a web page answers`() = runServerUrlTest {
     viewModel.error.test(timeout = TURBINE_TIMEOUT) {
-      // Given a login page in front of the server
+      // Given a login page in front of the server, with a spare response since choosing the server
+      // also sends a request
       assertThatNextEmission().isNull()
       mockEngine.clear()
-      mockEngine += {
-        respond("<html></html>", headers = headersOf(HttpHeaders.ContentType, "text/html"))
+      repeat(2) {
+        mockEngine += {
+          respond("<html></html>", headers = headersOf(HttpHeaders.ContentType, "text/html"))
+        }
       }
 
       // When
