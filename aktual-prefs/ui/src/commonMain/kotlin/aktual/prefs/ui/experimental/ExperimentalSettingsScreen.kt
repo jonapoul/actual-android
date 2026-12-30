@@ -85,7 +85,6 @@ private fun FeatureFlag.title(): String =
     ActionTemplating -> Strings.settingsExperimentalActionTemplating
     FormulaMode -> Strings.settingsExperimentalFormulaMode
     CurrencySupport -> Strings.settingsExperimentalCurrency
-    MobileCalculator -> Strings.settingsExperimentalMobileCalculator
     NewSidebarUi -> Strings.settingsExperimentalNewSidebar
     BalanceForecastReport -> Strings.settingsExperimentalBalanceForecastReport
     BudgetAnalysisReport -> Strings.settingsExperimentalBudgetAnalysisReport

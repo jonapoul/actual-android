@@ -112,7 +112,6 @@ sealed interface SyncedPrefKey {
     ActionTemplating("flags.actionTemplating"),
     FormulaMode("flags.formulaMode"),
     CurrencySupport("flags.currency"),
-    MobileCalculator("flags.mobileCalculator"),
     NewSidebarUi("flags.newSidebarUI"),
     BalanceForecastReport("flags.balanceForecastReport"),
     BudgetAnalysisReport("flags.budgetAnalysisReport"),
