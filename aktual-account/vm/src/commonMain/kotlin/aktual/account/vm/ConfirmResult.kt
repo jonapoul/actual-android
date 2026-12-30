@@ -13,6 +13,9 @@ internal sealed interface ConfirmResult {
   // Failed to connect to a local network address without the permission
   data object LocalNetworkBlocked : ConfirmResult
 
+  // A web page answered instead of the server, usually a login page in front of it
+  data object BehindLoginPage : ConfirmResult
+
   // The server's certificate was refused, and the user can choose to trust it
   data class UntrustedCertificate(
     val url: ServerUrl,

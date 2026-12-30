@@ -528,6 +528,7 @@
   <string name="server_url_message">There is no server configured. After running the server, specify the URL here to use the app. You can always change this later. We will validate that Actual is running at this URL.</string>
   <string name="server_url_try_demo">Try the demo budget</string>
   <string name="server_url_local_network_blocked">Couldn’t reach the server on your local network. Give Aktual the Nearby devices permission in system settings, then try again.</string>
+  <string name="server_url_behind_login_page">Something answered at this address, but Aktual couldn’t read the reply. This usually means a login page (such as Authentik, Authelia or Cloudflare Access) protects the server, and Aktual can’t sign in through it.</string>
   <string name="server_url_not_trusted">Not connected. This device doesn’t trust the certificate from %1$s. Tap to view it.</string>
   <string name="server_cert_title_new">Certificate not trusted</string>
   <string name="server_cert_title_changed">Certificate has changed</string>

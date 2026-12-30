@@ -13,6 +13,7 @@ import aktual.core.model.Password
 import aktual.core.model.Token
 
 interface AccountApi {
+  /** Throws [HtmlResponseException] if a web page answers instead */
   suspend fun needsBootstrap(): NeedsBootstrapResponse.Success
 
   suspend fun loginMethods(): LoginMethodsResponse.Success

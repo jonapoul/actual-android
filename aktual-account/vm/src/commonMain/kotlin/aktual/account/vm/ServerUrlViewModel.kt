@@ -79,6 +79,7 @@ internal constructor(
       when (val result = confirmResult) {
         is Failed -> ServerUrlError.Failed(message = "Failed: ${result.reason}")
         LocalNetworkBlocked -> ServerUrlError.LocalNetworkBlocked
+        BehindLoginPage -> ServerUrlError.BehindLoginPage
         is UntrustedCertificate ->
           if (isSheetOpen) null else ServerUrlError.UntrustedCertificate(result.hostAndPort)
         is Succeeded,
@@ -247,6 +248,7 @@ internal constructor(
       null -> null
       is Failed -> null
       LocalNetworkBlocked -> null
+      BehindLoginPage -> null
       is UntrustedCertificate -> null
       is Succeeded -> if (isBootstrapped) ToLogin else ToBootstrap
     }

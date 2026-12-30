@@ -137,6 +137,7 @@ private fun ServerUrlError.message(): String =
   when (this) {
     is Failed -> message
     LocalNetworkBlocked -> Strings.serverUrlLocalNetworkBlocked
+    BehindLoginPage -> Strings.serverUrlBehindLoginPage
     is UntrustedCertificate -> Strings.serverUrlNotTrusted(hostAndPort.toString())
   }
 

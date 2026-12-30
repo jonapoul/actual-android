@@ -21,14 +21,28 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.request
+import io.ktor.http.ContentType.Text.Html
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 
 @ContributesBinding(ServerChosenScope::class)
 class AccountApiImpl(
   @param:AktualClient private val client: HttpClient,
   private val serverUrl: ServerUrl,
 ) : AccountApi {
-  override suspend fun needsBootstrap(): NeedsBootstrapResponse.Success =
-    client.get { url(serverUrl, "/account/needs-bootstrap") }.body<NeedsBootstrapResponse.Success>()
+  override suspend fun needsBootstrap(): NeedsBootstrapResponse.Success {
+    val response =
+      try {
+        client.get { url(serverUrl, "/account/needs-bootstrap") }
+      } catch (e: ResponseException) {
+        if (e.response.status in LOGIN_STATUSES) e.response.requireNotHtml()
+        throw e
+      }
+    response.requireNotHtml()
+    return response.body<NeedsBootstrapResponse.Success>()
+  }
 
   override suspend fun loginMethods(): LoginMethodsResponse.Success =
     client.get { url(serverUrl, "/account/login-methods") }.body<LoginMethodsResponse.Success>()
@@ -114,3 +128,11 @@ class AccountApiImpl(
       e.response.body<ValidateResponse.Failure>()
     }
 }
+
+private fun HttpResponse.requireNotHtml() {
+  if (contentType()?.match(Html) == true) throw HtmlResponseException(request.url.toString())
+}
+
+// What a login page answers with if it doesn't redirect. Other errors are more likely a broken
+// proxy or a wrong address
+private val LOGIN_STATUSES = setOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden)
