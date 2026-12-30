@@ -9,8 +9,16 @@ import aktual.test.latestRequest
 import aktual.test.respondJson
 import aktual.test.testHttpClient
 import app.cash.burst.InterceptTest
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.ResponseException
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
 
@@ -30,4 +38,27 @@ class AccountApiTest {
     val request = mockEngine.latestRequest()
     assertThat(request.headers[AktualHeaders.PASSWORD]).isEqualTo("P@ssw0rd!")
   }
+
+  @Test
+  fun `A login page in front of the server is recognised`() = runTest {
+    for (status in listOf<HttpStatusCode>(OK, Unauthorized, Forbidden)) {
+      mockEngine += { respondHtml(status) }
+
+      assertFailure { api.needsBootstrap() }.isInstanceOf<HtmlResponseException>()
+    }
+  }
+
+  @Test
+  fun `An error page from a proxy isn't taken for a login page`() = runTest {
+    mockEngine += { respondHtml(BadGateway) }
+
+    assertFailure { api.needsBootstrap() }.isInstanceOf<ResponseException>()
+  }
+
+  private fun MockRequestHandleScope.respondHtml(status: HttpStatusCode) =
+    respond(
+      content = "<html></html>",
+      status = status,
+      headers = headersOf(HttpHeaders.ContentType, "text/html; charset=utf-8"),
+    )
 }

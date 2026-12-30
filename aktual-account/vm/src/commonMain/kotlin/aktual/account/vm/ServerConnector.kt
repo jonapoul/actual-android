@@ -1,6 +1,7 @@
 package aktual.account.vm
 
 import aktual.api.client.AccountApi
+import aktual.api.client.HtmlResponseException
 import aktual.api.model.account.NeedsBootstrapResponse
 import aktual.core.model.ServerUrl
 import aktual.core.tls.RejectedCertificates
@@ -108,6 +109,9 @@ internal class ServerConnector(
           certificate = rejected,
           previous = trustedCertificates[hostAndPort],
         )
+      // Upstream's packages/desktop-client/src/util/serverLoginPage.ts (actualbudget/actual#9955)
+      // guesses this from a failed request, since browsers hide the reply
+      e is HtmlResponseException -> BehindLoginPage
       isPermissionMissing && !localNetworkPermission.isGranted() -> LocalNetworkBlocked
       else -> ConfirmResult.Failed(reason = e.requireMessage())
     }

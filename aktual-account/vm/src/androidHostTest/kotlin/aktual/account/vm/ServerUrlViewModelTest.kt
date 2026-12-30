@@ -41,6 +41,9 @@ import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.createDynamicGraph
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.headersOf
 import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -205,6 +208,28 @@ class ServerUrlViewModelTest {
         .isInstanceOf<ServerUrlError.Failed>()
         .prop(ServerUrlError.Failed::message)
         .contains(reason)
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun `Show login page error if a web page answers`() = runServerUrlTest {
+    viewModel.error.test(timeout = TURBINE_TIMEOUT) {
+      // Given a login page in front of the server, with a spare response since choosing the server
+      // also sends a request
+      assertThatNextEmission().isNull()
+      mockEngine.clear()
+      repeat(2) {
+        mockEngine += {
+          respond("<html></html>", headers = headersOf(HttpHeaders.ContentType, "text/html"))
+        }
+      }
+
+      // When
+      confirmExampleUrl()
+
+      // Then
+      assertThatNextEmission().isEqualTo(BehindLoginPage)
       cancelAndIgnoreRemainingEvents()
     }
   }
