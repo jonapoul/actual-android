@@ -340,20 +340,27 @@ internal constructor(
     matched: List<Matched>,
     updates: List<TransactionUpdate>,
   ): List<TransactionUpdate> {
-    val newlyCleared = updates.filter { it.cleared == true }.map { it.id }.toSet()
-    val parents =
-      matched.mapNotNull { it.match }.filter { it.id in newlyCleared }.mapNotNull { it.parentId }
-    return parents
-      .distinct()
-      .filter { parent ->
-        val saved = dao.splitCleared(parent)
-        val children = saved.keys - parent
-        parent !in newlyCleared &&
-          saved[parent] == false &&
-          children.isNotEmpty() &&
-          children.all { it in newlyCleared || saved[it] == true }
-      }
+    val newlyCleared = updates.filter { it.cleared == true }.mapTo(mutableSetOf()) { it.id }
+    val parents = mutableSetOf<TransactionId>()
+    for (transaction in matched) {
+      val match = transaction.match
+      if (match != null && match.id in newlyCleared) match.parentId?.let { parents += it }
+    }
+    return (parents - newlyCleared)
+      .filter { allChildrenCleared(it, newlyCleared) }
       .map { TransactionUpdate(id = it, cleared = true) }
+  }
+
+  // False if the parent is already cleared
+  private suspend fun allChildrenCleared(
+    parent: TransactionId,
+    newlyCleared: Set<TransactionId>,
+  ): Boolean {
+    val saved = dao.splitCleared(parent)
+    val children = saved - parent
+    return saved[parent] == false &&
+      children.isNotEmpty() &&
+      children.all { [id, cleared] -> cleared || id in newlyCleared }
   }
 
   // The insert branch of reconcileTransactions()
