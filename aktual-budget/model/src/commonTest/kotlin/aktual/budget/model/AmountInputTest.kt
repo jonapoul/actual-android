@@ -33,6 +33,23 @@ class AmountInputTest {
   }
 
   @Test
+  fun `Pasted sums are totalled`() {
+    assertThat(parsePastedAmount("=10+5")).isEqualTo(Amount(1_500L))
+    assertThat(parsePastedAmount("-(10+5)")).isEqualTo(Amount(-1_500L))
+    assertThat(parsePastedAmount("$10 + $5")).isEqualTo(Amount(1_500L))
+  }
+
+  @Test
+  fun `Pasted amounts with a currency keep their sign`() {
+    assertThat(parsePastedAmount("-$45.00")).isEqualTo(Amount(-4_500L))
+    assertThat(parsePastedAmount("$-45.00")).isEqualTo(Amount(-4_500L))
+    assertThat(parsePastedAmount("USD-50")).isEqualTo(Amount(-5_000L))
+    assertThat(parsePastedAmount("−1.200,50 €")).isEqualTo(Amount(-120_050L))
+    assertThat(parsePastedAmount("\u200E-50")).isEqualTo(Amount(-5_000L))
+    assertThat(parsePastedAmount("-1'200.50")).isEqualTo(Amount(-120_050L))
+  }
+
+  @Test
   fun `Pasted text without an amount is null`() {
     assertThat(parsePastedAmount("")).isNull()
     assertThat(parsePastedAmount("abc")).isNull()
@@ -62,6 +79,35 @@ class AmountInputTest {
     assertThat(evaluateAmountInput("-25")).isEqualTo(Amount(-2_500L))
     assertThat(evaluateAmountInput("10 − 25")).isEqualTo(Amount(-1_500L))
     assertThat(evaluateAmountInput("10 * -2")).isEqualTo(Amount(-2_000L))
+  }
+
+  // The next three are ported from upstream's packages/loot-core/src/shared/arithmetic.test.ts
+  // (actualbudget/actual#10148)
+  @Test
+  fun `Arithmetic allows a leading equals sign`() {
+    assertThat(evaluateAmountInput("=50+25")).isEqualTo(Amount(7_500L))
+    assertThat(evaluateAmountInput(" = 50 + 25")).isEqualTo(Amount(7_500L))
+    assertThat(evaluateAmountInput("=")).isNull()
+    assertThat(evaluateAmountInput("5=5")).isNull()
+  }
+
+  @Test
+  fun `Arithmetic allows parentheses`() {
+    assertThat(evaluateAmountInput("(10+5)*2")).isEqualTo(Amount(3_000L))
+    assertThat(evaluateAmountInput("-(10+5)")).isEqualTo(Amount(-1_500L))
+    assertThat(evaluateAmountInput("20*-(2+1)")).isEqualTo(Amount(-6_000L))
+    assertThat(evaluateAmountInput("20--(5)")).isEqualTo(Amount(2_500L))
+    assertThat(evaluateAmountInput("-(-(5))")).isEqualTo(Amount(500L))
+    assertThat(evaluateAmountInput("-(10+5")).isNull()
+    assertThat(evaluateAmountInput("10+5)")).isNull()
+    assertThat(evaluateAmountInput("()")).isNull()
+  }
+
+  @Test
+  fun `Arithmetic allows a minus in front of another`() {
+    assertThat(evaluateAmountInput("--50")).isEqualTo(Amount(5_000L))
+    assertThat(evaluateAmountInput("--(10+5)")).isEqualTo(Amount(1_500L))
+    assertThat(evaluateAmountInput("--")).isNull()
   }
 
   @Test

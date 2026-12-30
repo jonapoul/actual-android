@@ -62,11 +62,14 @@ private const val CENTS_PER_UNIT = 100.0
 /**
  * Reads typed arithmetic like "120 + 35.50" or "-1,200 ÷ 3", as upstream's amount inputs do with
  * evalArithmetic. Operands are read by [parseAmountInput], with [format] if given, × and ÷ bind
- * tighter than + and −, and the result is rounded to the cent. Blank input is zero.
+ * tighter than + and −, and the result is rounded to the cent. Parentheses and a leading = are
+ * allowed, as in a spreadsheet. Blank input is zero.
+ *
+ * Ported from upstream's packages/loot-core/src/shared/arithmetic.ts (actualbudget/actual#10148)
  */
 fun evaluateAmountInput(text: String, format: NumberFormat? = null): Amount? {
   if (text.isBlank()) return Zero
-  val tokens = tokenise(text, format) ?: return null
+  val tokens = tokenise(text.trimStart().removePrefix("="), format) ?: return null
   return ArithmeticParser(tokens).parse()?.let { Amount(round(it * CENTS_PER_UNIT).toLong()) }
 }
 
@@ -92,14 +95,21 @@ private fun isKeypadNumber(text: String): Boolean {
 }
 
 /**
- * Reads text pasted over an amount, like "1,200.50", "-12" or "$45.00". It's read as arithmetic
- * where it can be, and otherwise by [parseAmountInput], which skips anything but digits and
- * separators. Blank text is null, so pasting nothing leaves the amount alone.
+ * Reads text pasted over an amount, like "1,200.50", "-$45.00" or "USD 10 + 5". It's read as
+ * arithmetic where it can be, without any currency. Otherwise [parseAmountInput] reads it, which
+ * skips anything but digits and separators. Blank text is null, so pasting nothing leaves the
+ * amount alone.
  */
 fun parsePastedAmount(text: String): Amount? {
   if (text.isBlank()) return null
-  return evaluateAmountInput(text) ?: parseAmountInput(text)
+  val sum = text.filterNot(::isIgnoredInPaste).takeIf { it.isNotBlank() }
+  return sum?.let { evaluateAmountInput(it) } ?: parseAmountInput(text)
 }
+
+// Currency codes and symbols, direction marks, and apostrophes between thousands. Upstream strips
+// these in packages/desktop-client/src/hooks/useFormat.ts and arithmetic.ts
+private fun isIgnoredInPaste(char: Char): Boolean =
+  char.isLetter() || char in "'’" || char.category == CURRENCY_SYMBOL || char.category == FORMAT
 
 /** Like [toInputText], with a leading minus when negative */
 fun Amount.toSignedInputText(): String = if (this < Zero) "-${toInputText()}" else toInputText()
@@ -125,6 +135,7 @@ private fun tokenise(text: String, format: NumberFormat?): List<Token>? {
     val operator = OPERATORS[char]
     when {
       char.isDigit() || isSeparator(char) -> number.append(char)
+      char == '(' || char == ')' -> if (flush()) tokens += Token.Operator(char) else return null
       operator != null -> if (flush()) tokens += Token.Operator(operator) else return null
       char.isWhitespace() -> continue
       else -> return null
@@ -168,9 +179,13 @@ private class ArithmeticParser(private val tokens: List<Token>) {
       is Token.Number -> token.value
       is Token.Operator if token.symbol == '-' -> unary()?.let { -it }
       is Token.Operator if token.symbol == '+' -> unary()
+      is Token.Operator if token.symbol == '(' -> sum()?.takeIf { closesParenthesis() }
       is Token.Operator,
       null -> null
     }
+
+  private fun closesParenthesis(): Boolean =
+    (tokens.getOrNull(position++) as? Token.Operator)?.symbol == ')'
 }
 
 // Typed and keypad symbols, mapped to what the parser reads
