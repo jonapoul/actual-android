@@ -41,8 +41,7 @@ class AccountApiTest {
 
   @Test
   fun `A login page in front of the server is recognised`() = runTest {
-    for (status in
-      listOf(HttpStatusCode.OK, HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden)) {
+    for (status in listOf<HttpStatusCode>(OK, Unauthorized, Forbidden)) {
       mockEngine += { respondHtml(status) }
 
       assertFailure { api.needsBootstrap() }.isInstanceOf<HtmlResponseException>()

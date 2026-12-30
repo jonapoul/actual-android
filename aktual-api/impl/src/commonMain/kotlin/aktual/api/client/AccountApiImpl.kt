@@ -135,4 +135,4 @@ private fun HttpResponse.requireNotHtml() {
 
 // What a login page answers with if it doesn't redirect. Other errors are more likely a broken
 // proxy or a wrong address
-private val LOGIN_STATUSES = setOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden)
+private val LOGIN_STATUSES = setOf<HttpStatusCode>(Unauthorized, Forbidden)
