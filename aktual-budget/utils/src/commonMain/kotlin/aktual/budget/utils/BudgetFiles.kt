@@ -66,8 +66,14 @@ class BudgetFiles(val fileSystem: FileSystem, val directoryPath: Path) : AutoClo
 
   fun exportZip(id: BudgetId, mkdirs: Boolean = false): Path = tmp(mkdirs) / "$id-export.zip"
 
-  fun writeMetadata(id: BudgetId, server: ServerUrl?, metadata: DbMetadata) {
-    val path = metadata(id, server, mkdirs = true)
+  /** Without [mkdirs], fails if the budget's directory has been deleted. */
+  fun writeMetadata(
+    id: BudgetId,
+    server: ServerUrl?,
+    metadata: DbMetadata,
+    mkdirs: Boolean = true,
+  ) {
+    val path = metadata(id, server, mkdirs)
     val json = Json.encodeToString(DbMetadata.serializer(), metadata)
     fileSystem.sink(path).buffer().use { sink -> sink.writeUtf8(json) }
   }

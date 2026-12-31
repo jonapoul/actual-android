@@ -19,6 +19,7 @@ import app.cash.burst.InterceptTest
 import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -177,6 +178,22 @@ class BudgetLocalPreferencesTest {
 
     // then
     assertThat(files.readMetadata(BUDGET_ID, server = null)?.get(BudgetName)).isEqualTo("Newer")
+  }
+
+  @Test
+  fun `A late write does not bring back a deleted budget`() = runTest {
+    // given
+    files.writeMetadata(BUDGET_ID, server = null, TEST_METADATA)
+    buildPreferences(TEST_METADATA)
+    val directory = files.directory(BUDGET_ID, server = null)
+
+    // when
+    preferences.update { existing -> existing + (BudgetName to "Hello World") }
+    files.fileSystem.deleteRecursively(directory)
+    advanceUntilIdle()
+
+    // then
+    assertThat(files.fileSystem.exists(directory)).isFalse()
   }
 
   // Holds on to everything launched on it, as a busy thread pool can

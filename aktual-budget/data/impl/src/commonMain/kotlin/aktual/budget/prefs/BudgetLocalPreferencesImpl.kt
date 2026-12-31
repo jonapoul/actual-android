@@ -60,7 +60,7 @@ private constructor(
         writeMutex.withLock {
           try {
             // Writes can run out of order, so always write the latest rather than this update
-            files.writeMetadata(id, server, delegate.value)
+            files.writeMetadata(id, server, delegate.value, mkdirs = false)
           } catch (e: IOException) {
             // The budget's directory can be deleted while this is pending, e.g. closing the demo
             log.e(TAG, e) { "Failed writing metadata for $id" }
