@@ -102,7 +102,15 @@ internal fun CustomBarChart(
             rotationDegrees = BAR_LABEL_ROTATION,
           ),
         marker =
-          if (compact) null else rememberMarker(valueFormatter = markerFormatter, lineCount = 2),
+          if (compact) {
+            null
+          } else {
+            rememberMarker(
+              valueFormatter = markerFormatter,
+              lineCount = 2,
+              labelPosition = AroundPoint,
+            )
+          },
         markerVisibilityListener = rememberMarkerHaptics(),
         markerController =
           rememberDrilldownController(
@@ -166,7 +174,11 @@ internal fun CustomStackedBarChart(
           if (compact) {
             null
           } else {
-            rememberMarker(valueFormatter = markerFormatter, lineCount = markerLines(legend.size))
+            rememberMarker(
+              valueFormatter = markerFormatter,
+              lineCount = markerLines(legend.size),
+              labelPosition = AroundPoint,
+            )
           },
         markerVisibilityListener = rememberMarkerHaptics(),
         markerController =
@@ -436,7 +448,7 @@ private const val AMOUNT_LABELS = 8
 private const val MAX_AXIS_LABELS = 12
 internal const val MAX_MARKER_ROWS = 10
 
-// Vico reserves the marker's height above the chart, so size it to the rows the stack can show:
-// the interval label, a row per group, the "…" when rows are cut and the total
+// Vico cuts off lines past the marker's line count, so size it to the rows the stack can show: the
+// interval label, a row per group, the "…" when rows are cut and the total
 internal fun markerLines(groups: Int): Int =
   1 + groups.coerceAtMost(MAX_MARKER_ROWS) + (if (groups > MAX_MARKER_ROWS) 1 else 0) + 1
