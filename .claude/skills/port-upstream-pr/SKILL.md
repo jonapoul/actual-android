@@ -1,10 +1,10 @@
 ---
 name: port-upstream-pr
-description: Port a specific upstream Actual PR to Aktual - read the PR, decide whether it applies, implement it with matching tests, and open a draft PR (with before/after screenshots if UI changed). Backs out without changes if the PR isn't relevant or is already done. Use when given an actualbudget/actual PR number or URL to port.
+description: Port a specific upstream Actual PR to Aktual - read the PR, decide whether it applies, implement it with matching tests, and open a PR. Backs out without changes if the PR isn't relevant or is already done. Use when given an actualbudget/actual PR number or URL to port.
 argument-hint: "<upstream-pr-number-or-url>"
 ---
 
-Port one upstream [actualbudget/actual](https://github.com/actualbudget/actual) PR to Aktual and open a draft PR for it.
+Port one upstream [actualbudget/actual](https://github.com/actualbudget/actual) PR to Aktual and open a PR for it.
 
 Don't ask clarifying questions unless the backout decision is genuinely ambiguous (step 3). Otherwise execute.
 
@@ -100,6 +100,6 @@ Also run `./scripts/unusedStrings.sh` if strings were added or removed, and the 
 
 ## 7. Open a PR
 
-Push the branch and open a PR against `main` on `jonapoul/aktual`. Use `gh pr create --body-file <file>` if `gh` works, otherwise the GitHub MCP `create_pull_request`.
+Push the branch and open a PR against `main` on `jonapoul/aktual`. Use `gh pr create --body-file <file>`. In a cloud session where `gh` isn't available, use the GitHub MCP `create_pull_request` instead.
 
 Report the PR URL when done.
