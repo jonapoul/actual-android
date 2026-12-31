@@ -8,9 +8,9 @@ Navigation host: `AktualNavHost`, `AktualAppContent`, `RootViewModel`, and `UseC
 ## Conventions
 - One navigator per file, co-located with its `NavKey` route (e.g., `ListBudgetsNavigator.kt` holds `ListBudgetsNavigator` + `ListBudgetsNavRoute`)
 - Navigator is `@Immutable` with `operator fun invoke(...)` that pushes its route onto the stack
-- `BackNavigator` (no route) handles `debugPop()`
+- `BackNavigator` (no route) pops the stack: `BackNavigator(stack)`
 - Pass navigator instances directly to screen composables (e.g., `back: BackNavigator, toSettings: SettingsNavigator`)
-- For complex stack ops (e.g., `debugPopUpToAndPush`), pass lambdas from the `NavEntryContributor` instead
+- For other stack operations, pass lambdas from the `NavEntryContributor` instead
 
 ## Decentralized entries
 

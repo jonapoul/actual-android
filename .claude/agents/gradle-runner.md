@@ -26,7 +26,7 @@ script which handles output capture, filtering, and exit-code propagation:
 ./scripts/gradle-run.sh :<module>:compileAll
 
 # Run tests for one module - `:<module>:test` is AMBIGUOUS in this project; use a
-# concrete task: `testAll`, `testAndroidHostTest`, or `testAndroid`
+# concrete task: `testAll`, `testAndroidHostTest`, or `desktopTest`
 ./scripts/gradle-run.sh :<module>:testAndroidHostTest --continue
 
 # Format check

@@ -87,16 +87,8 @@ find ~/.gradle/caches/modules-2/files-2.1/<group>/<artifact>/<version> \
 If no JAR is found, also check the Gradle modules cache at:
 `~/.gradle/caches/modules-*/files-*/`
 
-If still not found, use Gradle to fetch and resolve it first:
-
-```bash
-./gradlew --quiet --no-configuration-cache \
-  -Pdep.group=<group> -Pdep.artifact=<artifact> -Pdep.version=<version> \
-  dependencies 2>&1 | grep -i "could not\|error"
-```
-
-Then advise the caller to ensure the dependency appears in any configuration in
-`build.gradle.kts` so Gradle resolves it.
+If still not found, stop and tell the caller it isn't in the Gradle cache. Gradle downloads it
+once a module's `build.gradle.kts` depends on it and that module compiles.
 
 ### 3 - Create the target directory and extract
 

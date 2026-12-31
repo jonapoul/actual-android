@@ -27,7 +27,7 @@ src/test/           -> Standard JVM test (JVM-only modules)
 
 Use Glob to check: `<module-path>/src/*test*/` and `<module-path>/src/*Test*/`
 
-The module path on disk uses `/` separators (e.g., `aktual-core/api/src/commonTest`), but the Gradle path uses `:` (e.g., `:aktual-api`).
+The module path on disk uses `/` separators (e.g., `aktual-account/vm/src/commonTest`), but the Gradle path uses `:` (e.g., `:aktual-account:vm`).
 
 ### 2. Determine the module type
 
