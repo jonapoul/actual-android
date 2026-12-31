@@ -16,6 +16,7 @@ import aktual.core.l10n.Strings
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.typography
 import aktual.core.ui.BottomSpacing
+import aktual.core.ui.CardColumn
 import aktual.core.ui.ColorParameters
 import aktual.core.ui.Dimens.Large
 import aktual.core.ui.Dimens.Medium
@@ -28,11 +29,9 @@ import aktual.core.ui.SearchMessage
 import aktual.core.ui.blockClicks
 import aktual.core.ui.rememberHighlighted
 import aktual.core.ui.scrollbar
-import aktual.core.ui.searchResultCard
 import aktual.theme.Colors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -128,9 +127,10 @@ private fun ResultItem(
   val typeName = item.type.string()
   val subtitle = item.content?.takeIf { it.isNotBlank() } ?: typeName.takeIf { item.name != null }
 
-  Column(
-    modifier = modifier.searchResultCard(colors, onClick),
+  CardColumn(
+    modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(Small),
+    onClick = onClick,
   ) {
     Text(
       text = rememberHighlighted(item.name?.takeIf { it.isNotBlank() } ?: typeName, query),

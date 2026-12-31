@@ -27,7 +27,7 @@ import aktual.core.ui.AktualSlidingToggleButton
 import aktual.core.ui.AktualTextField
 import aktual.core.ui.AmountKeypad
 import aktual.core.ui.AnimatedFlowRow
-import aktual.core.ui.BottomSheetListItem
+import aktual.core.ui.BottomSheetChoiceItem
 import aktual.core.ui.Chip
 import aktual.core.ui.DialogTextButton
 import aktual.core.ui.Dimens
@@ -435,7 +435,7 @@ private fun EntitySheet(
     val listState = rememberLazyListState()
     LazyColumn(modifier = Modifier.scrollbar(listState), state = listState) {
       items(filtered, key = ConditionEntity::id) { entity ->
-        BottomSheetListItem(
+        BottomSheetChoiceItem(
           label = if (entity == NOTHING) nothing else entity.name,
           isSelected = entity == selected,
           onClick = { close { onSelect(entity) } },

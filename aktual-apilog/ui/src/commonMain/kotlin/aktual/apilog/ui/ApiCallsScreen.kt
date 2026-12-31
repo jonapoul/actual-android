@@ -365,6 +365,7 @@ private fun ApiCallsList(
           NoticeBanner(
             text = Strings.apiCallsRecordingOff,
             onClick = { onAction(OpenSettings) },
+            onClickLabel = Strings.apiCallsOpenSettings,
           )
         }
       }

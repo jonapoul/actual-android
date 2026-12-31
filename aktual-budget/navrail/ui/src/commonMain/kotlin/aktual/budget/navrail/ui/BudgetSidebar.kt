@@ -23,7 +23,6 @@ import aktual.budget.navrail.vm.SidebarAccountsState
 import aktual.budget.navrail.vm.SidebarSection
 import aktual.budget.navrail.vm.SidebarSyncStatus
 import aktual.core.icons.AktualIcons
-import aktual.core.icons.CheveronDown
 import aktual.core.icons.CheveronDownUp
 import aktual.core.icons.CheveronUpDown
 import aktual.core.icons.CloudCheck
@@ -222,6 +221,7 @@ internal fun ColumnScope.BudgetSidebarContent(
         modifier = Modifier.padding(bottom = Dimens.VeryLarge),
         text = Strings.passwordWarningTitle,
         onClick = { onAction(OpenPasswordWarning) },
+        onClickLabel = Strings.commonLearnMore,
       )
     }
 
@@ -230,6 +230,7 @@ internal fun ColumnScope.BudgetSidebarContent(
         modifier = Modifier.padding(bottom = Dimens.VeryLarge),
         text = Strings.syncHistoryWarningTitle,
         onClick = { onAction(OpenSyncHistoryWarning) },
+        onClickLabel = Strings.commonLearnMore,
       )
     }
 
@@ -239,6 +240,7 @@ internal fun ColumnScope.BudgetSidebarContent(
         text = Strings.budgetNavNightlyBanner,
         icon = AktualIcons.CloudDownload,
         onClick = { onAction(OpenNightlyUpdate) },
+        onClickLabel = Strings.budgetNavNightlyView,
       )
     }
 
@@ -651,8 +653,6 @@ private fun AccountSectionHeader(
       }
     BasicIconButton(
       modifier = Modifier.size(SectionChevronSize),
-      imageVector = AktualIcons.CheveronDown,
-      contentDescription = toggleDescription,
       colors =
         IconButtonColorProvider { theme, state ->
           theme.bareIconButton(state).copy(contentColor = color)

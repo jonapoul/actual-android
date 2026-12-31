@@ -337,7 +337,10 @@ private fun Content(
       }
     }
 
-    VersionsText(modifier = Modifier.align(Alignment.End), versions = versions)
+    VersionsText(
+      modifier = Modifier.align(Alignment.End).padding(Dimens.Huge),
+      versions = versions,
+    )
 
     BottomSpacing()
   }

@@ -360,8 +360,6 @@ internal fun FormulaReportScaffold(
           onDiscard = { onAction(Revert) },
           isSaveVisible = loaded?.hasChanges == true,
           isExpanded = scrollState.isScrollingUp(),
-          saveModifier = Modifier.testTag(Tags.SaveReport),
-          discardModifier = Modifier.testTag(Tags.RevertReport),
         )
         BottomSpacing()
       }

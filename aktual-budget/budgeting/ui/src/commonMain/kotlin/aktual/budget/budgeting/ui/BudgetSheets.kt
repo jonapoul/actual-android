@@ -24,6 +24,7 @@ import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.textSizes
 import aktual.core.ui.AktualTheme.typography
 import aktual.core.ui.AmountField
+import aktual.core.ui.BottomSheetChoiceItem
 import aktual.core.ui.BottomSheetListItem
 import aktual.core.ui.DialogTextButton
 import aktual.core.ui.Dimens
@@ -598,13 +599,13 @@ private fun MoneySheet(
     onDismiss = onDismiss,
     onConfirm = { onConfirm(input.text.toString(), picked) },
   ) {
-    AmountField(modifier = Modifier.fillMaxWidth(), state = input, keypad = true)
+    AmountField(modifier = Modifier.fillMaxWidth(), state = input)
 
     if (options != null) {
       if (optionsLabel != null) Text(text = optionsLabel, style = typography.labelLarge)
       Column {
         for (option in options) {
-          BottomSheetListItem(
+          BottomSheetChoiceItem(
             label = option.name,
             isSelected = option == picked,
             onClick = { picked = option },

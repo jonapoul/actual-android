@@ -231,8 +231,8 @@ class ReportScaffoldTest {
 
     // when
     onNodeWithTag(Tags.DiscardReport).performClick()
-    onNodeWithTag(Tags.RevertReport).performClick()
-    onNodeWithTag(Tags.SaveReport).performClick()
+    onNodeWithTag(CoreTags.EditDiscard).performClick()
+    onNodeWithTag(CoreTags.EditSave).performClick()
 
     // then
     assertThat(actions).containsExactly(Action.NavBack, Action.RevertSettings, Action.SaveSettings)
@@ -244,8 +244,8 @@ class ReportScaffoldTest {
     setPreviewContent { ReportScaffold(isWide = false, state = STATE, onAction = {}) }
 
     // then
-    onNodeWithTag(Tags.RevertReport).assertDoesNotExist()
-    onNodeWithTag(Tags.SaveReport).assertDoesNotExist()
+    onNodeWithTag(CoreTags.EditDiscard).assertDoesNotExist()
+    onNodeWithTag(CoreTags.EditSave).assertDoesNotExist()
   }
 
   @Test

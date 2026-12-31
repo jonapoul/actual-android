@@ -57,7 +57,13 @@ private fun ExperimentalSettingsScaffold(
   ) {
     item { WarningBanner(text = Strings.settingsExperimentalDesc) }
 
-    item { NoticeBanner(text = Strings.settingsExperimentalDocs, onClick = onOpenDocs) }
+    item {
+      NoticeBanner(
+        text = Strings.settingsExperimentalDocs,
+        onClick = onOpenDocs,
+        onClickLabel = Strings.commonLearnMore,
+      )
+    }
 
     item {
       PreferenceGroup(

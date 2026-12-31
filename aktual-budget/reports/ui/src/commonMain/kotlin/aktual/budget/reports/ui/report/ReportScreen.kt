@@ -319,8 +319,6 @@ private fun ReportBody(
         onSave = onSave,
         onDiscard = { onAction(RevertSettings) },
         isSaveVisible = hasChanges,
-        saveModifier = Modifier.testTag(Tags.SaveReport),
-        discardModifier = Modifier.testTag(Tags.RevertReport),
       )
       BottomSpacing()
     }

@@ -44,6 +44,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 
+/**
+ * [clearable] shows a clear button at the end while there's text. It has no effect with a
+ * [trailingIcon], which goes in the same place.
+ */
 @Composable
 fun AktualTextField(
   state: TextFieldState,

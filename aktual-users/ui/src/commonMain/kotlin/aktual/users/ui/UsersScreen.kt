@@ -243,6 +243,7 @@ private fun UsersContent(
               modifier = Modifier.padding(top = Dimens.ScreenPadding),
               text = Strings.usersMessage,
               onClick = { onAction(LearnMore) },
+              onClickLabel = Strings.commonLearnMore,
             )
           }
 

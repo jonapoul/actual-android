@@ -37,6 +37,7 @@ import aktual.core.ui.PortraitPreview
 import aktual.core.ui.PreviewWithColorParams
 import aktual.core.ui.ScrollToTopOnNewQuery
 import aktual.core.ui.SearchCornerFabs
+import aktual.core.ui.VerticalSpacer
 import aktual.core.ui.WavyBackground
 import aktual.core.ui.hazedTopBar
 import aktual.core.ui.isScrollingUp
@@ -63,6 +64,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment.Companion.CenterHorizontally
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -354,8 +356,10 @@ private fun StateContent(
         is Loading -> ShimmerBudgetList(state.numLoadingItems)
 
         // The column already scrolls, and FailureScreen's own scroll can't nest in it
-        is Failure ->
+        is Failure -> {
+          VerticalSpacer(weight = 1f)
           FailureCard(
+            modifier = Modifier.align(CenterHorizontally),
             title = Strings.budgetFailureMessage,
             icon = AktualIcons.CloudWarning,
             reason = state.reason ?: Strings.budgetFailureDefaultMessage,
@@ -366,6 +370,8 @@ private fun StateContent(
                 icon = AktualIcons.Refresh,
               ),
           )
+          VerticalSpacer(weight = 1f)
+        }
 
         is Success -> ContentEmpty(serverName = serverName, onAction = onAction)
       }

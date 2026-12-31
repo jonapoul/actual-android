@@ -274,13 +274,14 @@ private fun ServerUrlContent(
             ErrorBanner(
               text = message,
               onClick = { onAction(ViewCertificate) }.takeIf { isErrorClickable },
+              onClickLabel = Strings.serverUrlViewCertificate,
             )
           }
         }
       }
     }
 
-    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.Huge)) {
+    Box(modifier = Modifier.fillMaxWidth().padding(Dimens.Huge)) {
       VersionsText(modifier = Modifier.align(BottomEnd), versions = versions)
     }
 

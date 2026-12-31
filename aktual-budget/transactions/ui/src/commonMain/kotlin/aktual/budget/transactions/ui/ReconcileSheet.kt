@@ -66,7 +66,6 @@ private fun ReconcileFields(start: ReconcileStart, state: TextFieldState) =
     AmountField(
       modifier = Modifier.fillMaxWidth(),
       state = state,
-      keypad = true,
       onToggleSign = state::toggleSign,
     )
 

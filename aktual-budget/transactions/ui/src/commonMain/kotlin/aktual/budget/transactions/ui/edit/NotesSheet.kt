@@ -137,7 +137,7 @@ private fun NotesSheetContent(
       ) {
         items(matches.orEmpty(), key = { it.id.value }) { option ->
           TagChip(
-            text = option.name,
+            name = option.name,
             color = option.color,
             onClick = { select(query, option.name) },
           )
@@ -177,7 +177,7 @@ private fun CreateTagChip(name: String, onClick: () -> Unit) =
       modifier = Modifier.size(NotesSheetDS.createIconSize),
     )
     Text(text = Strings.commonCreateTag, maxLines = 1)
-    TagChip(text = name, color = null, size = Small)
+    TagChip(name = name, color = null, size = Small)
   }
 
 // Replaces the text the edit covers, leaving the cursor after what it put in

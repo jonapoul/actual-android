@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment.Companion.BottomEnd
 import androidx.compose.ui.Alignment.Companion.BottomStart
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 
 /**
  * Toolbar back button that turns into a red cross once there are unsaved changes. The cross should
@@ -75,8 +76,6 @@ fun EditFabs(
   onSave: () -> Unit,
   onDiscard: () -> Unit,
   modifier: Modifier = Modifier,
-  saveModifier: Modifier = Modifier,
-  discardModifier: Modifier = Modifier,
   isSaveVisible: Boolean = true,
   isDiscardVisible: Boolean = isSaveVisible,
   canSave: Boolean = true,
@@ -88,7 +87,7 @@ fun EditFabs(
       modifier.fillMaxWidth().padding(start = Dimens.Huge, end = Dimens.Huge, bottom = Dimens.Huge),
   ) {
     AktualFab(
-      modifier = discardModifier.align(BottomStart),
+      modifier = Modifier.testTag(Tags.EditDiscard).align(BottomStart),
       text = discardText,
       icon = MaterialIcons.Undo,
       kind = Destructive,
@@ -100,7 +99,7 @@ fun EditFabs(
     )
 
     AktualFab(
-      modifier = saveModifier.align(BottomEnd),
+      modifier = Modifier.testTag(Tags.EditSave).align(BottomEnd),
       text = saveText,
       icon = AktualIcons.Check,
       isVisible = isSaveVisible,

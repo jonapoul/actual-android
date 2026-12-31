@@ -110,8 +110,7 @@ fun AktualButton(
       Secondary -> themeColors.secondaryButtonBorder(kind, enabled)
     }
 
-  BasicTextButton(
-    text = text,
+  TextButtonLayout(
     colors = colors,
     onClick = onClick,
     modifier = modifier,
@@ -120,9 +119,6 @@ fun AktualButton(
     shape = shape,
     border = border,
     interactionSource = interactionSource,
-    style = style,
-    fontSize = fontSize,
-    icon = icon,
   ) {
     LoadingTextButtonContent(isLoading, colors(Idle).contentColor) {
       DefaultTextButtonContent(text, style, fontSize, icon)
@@ -155,8 +151,7 @@ fun AktualFab(
     enter = slideInVertically { it } + scaleIn(initialScale = FAB_HIDDEN_SCALE) + fadeIn(),
     exit = slideOutVertically { it } + scaleOut(targetScale = FAB_HIDDEN_SCALE) + fadeOut(),
   ) {
-    BasicTextButton(
-      text = text,
+    TextButtonLayout(
       colors = { state -> themeColors.fabColors(kind, state) },
       onClick = onClick,
       modifier = Modifier.graphicsLayer { alpha = fadeAlpha },
@@ -232,8 +227,7 @@ fun DialogTextButton(
     }
   val style = typography.buttonTextStyle
 
-  BasicTextButton(
-    text = text,
+  TextButtonLayout(
     colors = { state ->
       ButtonColors(
         containerColor = tint.tintFor(state),
@@ -245,7 +239,6 @@ fun DialogTextButton(
     onClick = onClick,
     modifier = modifier,
     isEnabled = isEnabled && !isLoading,
-    style = style,
   ) {
     LoadingTextButtonContent(isLoading, tint) {
       DefaultTextButtonContent(text, style, fontSize = Unspecified, icon = null)
@@ -370,9 +363,31 @@ fun BasicTextButton(
   style: TextStyle = LocalTextStyle.current,
   fontSize: TextUnit = Unspecified,
   icon: ImageVector? = null,
-  content: @Composable RowScope.() -> Unit = {
+) =
+  TextButtonLayout(
+    colors = colors,
+    onClick = onClick,
+    modifier = modifier,
+    isEnabled = isEnabled,
+    contentPadding = contentPadding,
+    shape = shape,
+    border = border,
+    interactionSource = interactionSource,
+  ) {
     DefaultTextButtonContent(text, style, fontSize, icon)
-  },
+  }
+
+@Composable
+private fun TextButtonLayout(
+  colors: @Composable (state: InteractionState) -> ButtonColors,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  isEnabled: Boolean = true,
+  contentPadding: PaddingValues = DefaultButtonPadding,
+  shape: Shape = ButtonShape,
+  border: BorderStroke? = null,
+  interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+  content: @Composable RowScope.() -> Unit,
 ) {
   val buttonColors = colors(interactionSource.collectInteractionState())
   val containerColor =
@@ -466,12 +481,9 @@ fun AktualIconButton(
     }
 
   BasicIconButton(
-    imageVector = imageVector,
-    contentDescription = contentDescription,
     onClick = onClick,
     colors = colors,
     modifier = modifier,
-    size = size,
     isEnabled = isEnabled && !isLoading,
     shape = shape,
     interactionSource = interactionSource,
@@ -505,9 +517,28 @@ fun BasicIconButton(
   isEnabled: Boolean = true,
   shape: Shape = ButtonShape,
   interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-  content: @Composable () -> Unit = {
+) =
+  BasicIconButton(
+    onClick = onClick,
+    colors = colors,
+    modifier = modifier,
+    isEnabled = isEnabled,
+    shape = shape,
+    interactionSource = interactionSource,
+  ) {
     DefaultIconButtonContent(imageVector, contentDescription, size)
-  },
+  }
+
+/** For content that isn't a plain icon. The [content] describes itself to screen readers */
+@Composable
+fun BasicIconButton(
+  onClick: () -> Unit,
+  colors: IconButtonColorProvider,
+  modifier: Modifier = Modifier,
+  isEnabled: Boolean = true,
+  shape: Shape = ButtonShape,
+  interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+  content: @Composable () -> Unit,
 ) {
   val state = interactionSource.collectInteractionState()
   val buttonColors = colors(AktualTheme.colors, state)

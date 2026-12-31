@@ -85,7 +85,9 @@ fun evaluateKeypadInput(text: String): Amount? {
 }
 
 /** The text without the operators, and any spaces, at its end */
-fun String.trimTrailingOperators(): String = trimEnd { it in OPERATORS || it.isWhitespace() }
+private fun String.trimTrailingOperators(): String = trimEnd {
+  it in OPERATORS || it.isWhitespace()
+}
 
 private fun isKeypadNumber(text: String): Boolean {
   val point = text.indexOfFirst(::isSeparator)
