@@ -29,6 +29,7 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 @Stable
 @AssistedInject
@@ -104,7 +106,10 @@ internal constructor(
     val local = localColors() ?: return
     val edited = local.toCustomColors(local.name, local.repo, overrides = mapOf(attribute to color))
     setLoaded(edited)
-    viewModelScope.launch { saveMutex.withLock { cache.save(edited) } }
+    viewModelScope.launch {
+      // Going back straight after an edit shouldn't lose it
+      withContext(NonCancellable) { saveMutex.withLock { cache.save(edited) } }
+    }
   }
 
   fun delete() {

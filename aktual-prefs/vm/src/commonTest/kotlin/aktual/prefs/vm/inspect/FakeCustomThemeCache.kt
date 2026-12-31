@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 class FakeCustomThemeCache : CustomThemeCache {
   val themes = MutableStateFlow(emptyMap<CustomThemeRepo, CustomColors>())
   var summaries = emptyList<CustomThemeSummary>()
+  var beforeSave: suspend () -> Unit = {}
 
   override suspend fun repos(): List<CustomThemeRepo> = themes.value.keys.toList()
 
@@ -32,6 +33,7 @@ class FakeCustomThemeCache : CustomThemeCache {
   }
 
   override suspend fun save(theme: CustomColors) {
+    beforeSave()
     themes.update { it + (theme.repo to theme) }
   }
 

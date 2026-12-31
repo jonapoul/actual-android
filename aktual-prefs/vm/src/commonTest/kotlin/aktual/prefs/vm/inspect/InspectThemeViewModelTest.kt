@@ -18,6 +18,7 @@ import aktual.theme.ThemeResolver
 import aktual.theme.attributes
 import aktual.theme.toCustomColors
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsOnly
@@ -26,12 +27,15 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import kotlin.test.Test
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 class InspectThemeViewModelTest {
@@ -131,6 +135,27 @@ class InspectThemeViewModelTest {
       assertThat(saved.tableBackground).isEqualTo(LightColors.tableBackground)
       cancelAndIgnoreRemainingEvents()
     }
+  }
+
+  @Test
+  fun `Leaving while a colour is saving still saves it`() = runTest {
+    val local = LightColors.toCustomColors("Mine", CustomThemeRepo.local("abc"))
+    cache.save(local)
+    val viewModel = buildViewModel(local.id)
+    viewModel.state.filterIsInstance<Loaded>().test {
+      awaitItem()
+      cancelAndIgnoreRemainingEvents()
+    }
+
+    val gate = CompletableDeferred<Unit>()
+    cache.beforeSave = { gate.await() }
+    viewModel.setColor("pageBackground", Red)
+    runCurrent()
+    viewModel.viewModelScope.cancel()
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    assertThat(cache.themes.value.getValue(local.repo).pageBackground).isEqualTo(Red)
   }
 
   @Test
