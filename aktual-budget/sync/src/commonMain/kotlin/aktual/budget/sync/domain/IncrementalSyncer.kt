@@ -92,8 +92,7 @@ internal constructor(
       serverMerkle = response.merkle
     }
 
-    val currentMerkle = syncDao.getCurrentMerkle()
-    val applyResult = syncDao.applyMessages(serverMessages.values.toList(), currentMerkle)
+    val applyResult = syncDao.applyMessages(serverMessages.values.toList())
 
     val responseMerkle by requireNotNull(serverMerkle)
     val diffTime = MerkleOperations.diff(responseMerkle, applyResult.merkle)

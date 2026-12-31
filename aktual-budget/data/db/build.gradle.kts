@@ -34,6 +34,7 @@ kotlin {
     api(project(":aktual-core:utils"))
     implementation(libs.sqldelight.coroutines)
     implementation(libs.sqldelight.runtime)
+    implementation(project(":aktual-di:core"))
   }
 
   commonTestDependencies {
