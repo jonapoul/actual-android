@@ -69,6 +69,7 @@ private fun UpdateSettingsScaffold(
       NoticeBanner(
         text = Strings.settingsUpdatesObtainium,
         onClick = onOpenObtainium,
+        onClickLabel = Strings.commonLearnMore,
         extra = {
           Image(
             modifier = Modifier.align(Center).height(48.dp),

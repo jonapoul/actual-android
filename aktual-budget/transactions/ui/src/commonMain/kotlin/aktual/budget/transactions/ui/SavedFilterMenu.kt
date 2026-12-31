@@ -8,6 +8,7 @@ import aktual.core.ui.AktualAlertDialog
 import aktual.core.ui.AktualAlertDialogContent
 import aktual.core.ui.AktualTextField
 import aktual.core.ui.AktualTheme.typography
+import aktual.core.ui.BottomSheetChoiceItem
 import aktual.core.ui.BottomSheetListItem
 import aktual.core.ui.Chip
 import aktual.core.ui.ChipDefaults
@@ -78,7 +79,7 @@ internal fun SavedFilterSheet(
         style = typography.headlineSmall,
       )
       saved.filters.fastForEach { filter ->
-        BottomSheetListItem(
+        BottomSheetChoiceItem(
           label = filter.name,
           isSelected = filter.id == applied?.id,
           onClick = { dismiss { onAction(Action.ApplySavedFilter(filter)) } },

@@ -39,6 +39,7 @@ fun NoticeBanner(
   modifier: Modifier = Modifier,
   icon: ImageVector? = AktualIcons.InformationOutline,
   onClick: (() -> Unit)? = null,
+  onClickLabel: String? = null,
   extra: (@Composable BoxScope.() -> Unit)? = null,
 ) =
   Banner(
@@ -48,6 +49,7 @@ fun NoticeBanner(
     content = colors.noticeText,
     modifier = modifier,
     onClick = onClick,
+    onClickLabel = onClickLabel,
     extra = extra,
   )
 
@@ -79,6 +81,7 @@ fun ErrorBanner(
   modifier: Modifier = Modifier,
   icon: ImageVector? = AktualIcons.ExclamationOutline,
   onClick: (() -> Unit)? = null,
+  onClickLabel: String? = null,
 ) =
   Banner(
     text = text,
@@ -87,6 +90,7 @@ fun ErrorBanner(
     content = colors.errorTextDarker,
     modifier = modifier,
     onClick = onClick,
+    onClickLabel = onClickLabel,
   )
 
 @Composable

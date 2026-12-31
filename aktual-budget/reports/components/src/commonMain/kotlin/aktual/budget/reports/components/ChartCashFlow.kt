@@ -13,6 +13,7 @@ import aktual.core.ui.ColorParams
 import aktual.core.ui.ColorParamsProvider
 import aktual.core.ui.Dimens
 import aktual.core.ui.PreviewWithColorParams
+import aktual.core.ui.TableColumn
 import aktual.core.ui.WrapWidthTable
 import aktual.core.ui.formattedString
 import aktual.core.ui.formattedText
@@ -252,8 +253,8 @@ private fun RegularHeader(
               summaryData.transfers.formattedString(),
             ),
           ),
-        textStyles = persistentListOf(normalStyle, boldStyle),
-        paddings = persistentListOf(padding, padding),
+        columns =
+          persistentListOf(TableColumn(normalStyle, padding), TableColumn(boldStyle, padding)),
       )
 
       Text(

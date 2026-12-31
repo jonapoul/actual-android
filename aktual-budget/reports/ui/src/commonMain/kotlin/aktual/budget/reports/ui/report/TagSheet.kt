@@ -56,7 +56,7 @@ internal fun TagSheet(
           checkbox = {
             Checkbox(checked = isChecked, onCheckedChange = null, colors = colors.checkbox())
           },
-          label = { TagChip(text = tag.name, color = tag.color) },
+          label = { TagChip(name = tag.name, color = tag.color) },
         )
       }
     }

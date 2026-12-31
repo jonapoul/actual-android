@@ -10,20 +10,23 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight.Companion.SemiBold
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 
+/** Adds the leading '#' to [name] */
 @Composable
 fun TagChip(
-  text: String,
+  name: String,
   color: Color?,
   modifier: Modifier = Modifier,
   size: ChipSize = Regular,
   onClick: (() -> Unit)? = null,
-) = TagChip(AnnotatedString("#$text"), color, modifier, size, onClick)
+) = TagChip(AnnotatedString("#$name"), color, modifier, size, onClick)
 
-// [text] includes the leading '#'. Upstream falls back to the theme's note-tag colors when a tag
-// has no explicit color
+/**
+ * [label] is drawn as is, so it includes the leading '#'. Upstream falls back to the theme's
+ * note-tag colors when a tag has no explicit color
+ */
 @Composable
 fun TagChip(
-  text: AnnotatedString,
+  label: AnnotatedString,
   color: Color?,
   modifier: Modifier = Modifier,
   size: ChipSize = Regular,
@@ -40,6 +43,6 @@ fun TagChip(
     textStyle = typography.bodyMedium.copy(fontWeight = SemiBold),
     onClick = onClick,
   ) {
-    Text(text = text, maxLines = 1, overflow = Ellipsis)
+    Text(text = label, maxLines = 1, overflow = Ellipsis)
   }
 }

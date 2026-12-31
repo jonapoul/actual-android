@@ -23,6 +23,7 @@ import aktual.core.ui.AktualModalBottomSheet
 import aktual.core.ui.AktualTextField
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.textSizes
+import aktual.core.ui.BottomSheetChoiceItem
 import aktual.core.ui.BottomSheetIcon
 import aktual.core.ui.BottomSheetListItem
 import aktual.core.ui.BottomSheetMessage
@@ -259,7 +260,7 @@ internal fun PayeePicker(
 
     if (selected != null && name.isEmpty()) {
       item {
-        BottomSheetListItem(
+        BottomSheetChoiceItem(
           label = Strings.commonNone,
           isSelected = false,
           onClick = {
@@ -301,7 +302,7 @@ private fun LazyListScope.nearbyPayeeItems(
   onDismiss: () -> Unit,
 ) =
   items(payees, key = { it.id.toString() }) { payee ->
-    BottomSheetListItem(
+    BottomSheetChoiceItem(
       label = payee.name,
       isSelected = payee.id == selected,
       trailingContent = {
@@ -325,7 +326,7 @@ private fun LazyListScope.payeeItems(
   onDismiss: () -> Unit,
 ) =
   items(payees, key = { it.id.toString() }) { payee ->
-    BottomSheetListItem(
+    BottomSheetChoiceItem(
       label = payee.name,
       isSelected = payee.id == selected,
       onClick = {
@@ -415,7 +416,7 @@ private fun LazyListScope.accountItems(
   onDismiss: () -> Unit,
 ) =
   items(accounts, key = { it.id.toString() }) { account ->
-    BottomSheetListItem(
+    BottomSheetChoiceItem(
       modifier = Modifier.animateItem(),
       label = account.name,
       isSelected = account.id == selected,
@@ -510,7 +511,7 @@ internal fun CategoryPicker(
 
     if (name.isEmpty()) {
       item(key = NONE_KEY) {
-        BottomSheetListItem(
+        BottomSheetChoiceItem(
           modifier = Modifier.animateItem(),
           label = Strings.commonNone,
           isSelected = selected == null,
@@ -534,7 +535,7 @@ internal fun CategoryPicker(
       }
 
       items(group.categories, key = { it.id.toString() }) { category ->
-        BottomSheetListItem(
+        BottomSheetChoiceItem(
           modifier = Modifier.animateItem(),
           // A hidden group already says so
           label =

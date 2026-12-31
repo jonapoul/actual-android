@@ -6,7 +6,6 @@ import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.typography
 import aktual.core.ui.Dimens.Large
 import aktual.theme.Colors
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -198,14 +197,6 @@ fun SearchMessage(
       )
     }
   }
-
-fun Modifier.searchResultCard(
-  colors: Colors,
-  onClick: () -> Unit,
-  padding: PaddingValues = PaddingValues(12.dp),
-  enabled: Boolean = true,
-): Modifier =
-  fillMaxWidth().card(colors).clickable(enabled = enabled, onClick = onClick).padding(padding)
 
 // Bolds each case-insensitive match of query in text
 @Composable

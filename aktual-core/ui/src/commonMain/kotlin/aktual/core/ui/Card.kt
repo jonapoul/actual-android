@@ -20,6 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 
+/** [enabled] only controls whether [onClick] works, it doesn't fade the content */
 @Composable
 fun CardColumn(
   modifier: Modifier = Modifier,
@@ -29,15 +30,18 @@ fun CardColumn(
   horizontalAlignment: Alignment.Horizontal = Alignment.Start,
   onClick: (() -> Unit)? = null,
   onClickLabel: String? = null,
+  enabled: Boolean = true,
   content: @Composable ColumnScope.() -> Unit,
 ) =
   Column(
-    modifier = modifier.cardContainer(colors, shape, contentPadding, onClick, onClickLabel),
+    modifier =
+      modifier.cardContainer(colors, shape, contentPadding, onClick, onClickLabel, enabled),
     verticalArrangement = verticalArrangement,
     horizontalAlignment = horizontalAlignment,
     content = content,
   )
 
+/** [enabled] only controls whether [onClick] works, it doesn't fade the content */
 @Composable
 fun CardRow(
   modifier: Modifier = Modifier,
@@ -47,10 +51,12 @@ fun CardRow(
   verticalAlignment: Alignment.Vertical = Alignment.Top,
   onClick: (() -> Unit)? = null,
   onClickLabel: String? = null,
+  enabled: Boolean = true,
   content: @Composable RowScope.() -> Unit,
 ) =
   Row(
-    modifier = modifier.cardContainer(colors, shape, contentPadding, onClick, onClickLabel),
+    modifier =
+      modifier.cardContainer(colors, shape, contentPadding, onClick, onClickLabel, enabled),
     horizontalArrangement = horizontalArrangement,
     verticalAlignment = verticalAlignment,
     content = content,
@@ -62,13 +68,14 @@ private fun Modifier.cardContainer(
   contentPadding: PaddingValues,
   onClick: (() -> Unit)?,
   onClickLabel: String?,
+  enabled: Boolean,
 ): Modifier =
   card(colors, shape)
     .then(
       if (onClick == null) {
         Modifier
       } else {
-        Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick)
+        Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, onClick = onClick)
       },
     )
     .padding(contentPadding)

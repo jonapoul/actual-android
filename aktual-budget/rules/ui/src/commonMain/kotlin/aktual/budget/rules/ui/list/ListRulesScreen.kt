@@ -298,6 +298,7 @@ private fun ContentSuccess(
         NoticeBanner(
           text = rulesHeaderText(),
           onClick = { onAction(OpenUrl(LEARN_MORE_URL)) },
+          onClickLabel = Strings.commonLearnMore,
         )
       }
 

@@ -83,7 +83,7 @@ fun <T : Any> ListBottomSheet(
     val listState = rememberLazyListState()
     LazyColumn(modifier = Modifier.scrollbar(listState), state = listState) {
       items(filtered, key) { item ->
-        BottomSheetListItem(
+        BottomSheetChoiceItem(
           modifier = Modifier.animateItem(),
           label = string(item),
           isSelected = item == value,
@@ -116,22 +116,81 @@ internal fun <T : Any> filterOptions(
       .toImmutableList()
   }
 
-/**
- * Row in a bottom sheet list. Pass [isSelected] for a list of choices, which shows a radio button
- * and highlights the chosen row. Leave it null for a list of actions.
- */
+/** An action in a bottom sheet list. Use [BottomSheetChoiceItem] for a list of choices. */
 @Composable
 fun BottomSheetListItem(
   label: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  isSelected: Boolean? = null,
   enabled: Boolean = true,
   leadingContent: (@Composable () -> Unit)? = null,
   trailingContent: (@Composable () -> Unit)? = null,
   labelColor: Color = Unspecified,
+) =
+  BottomSheetRow(
+    label = label,
+    isChosen = false,
+    enabled = enabled,
+    labelColor = labelColor,
+    leadingContent = leadingContent,
+    trailingContent = trailingContent,
+    modifier = modifier,
+    interaction = Modifier.clickable(enabled, onClick = onClick),
+  )
+
+/** A choice in a bottom sheet list, with a radio button and a highlight on the chosen row */
+@Composable
+fun BottomSheetChoiceItem(
+  label: String,
+  isSelected: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  leadingContent: (@Composable () -> Unit)? = null,
+  trailingContent: (@Composable () -> Unit)? = null,
+  labelColor: Color = Unspecified,
+) =
+  BottomSheetRow(
+    label = label,
+    isChosen = isSelected && enabled,
+    enabled = enabled,
+    labelColor = labelColor,
+    leadingContent = leadingContent,
+    trailingContent = {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(Dimens.Large),
+        verticalAlignment = CenterVertically,
+      ) {
+        trailingContent?.invoke()
+        RadioButton(
+          selected = isSelected,
+          onClick = null,
+          enabled = enabled,
+          colors = colors.radioButton(),
+        )
+      }
+    },
+    modifier = modifier,
+    interaction =
+      Modifier.selectable(
+        selected = isSelected,
+        enabled = enabled,
+        role = Role.RadioButton,
+        onClick = onClick,
+      ),
+  )
+
+@Composable
+private fun BottomSheetRow(
+  label: String,
+  isChosen: Boolean,
+  enabled: Boolean,
+  labelColor: Color,
+  leadingContent: (@Composable () -> Unit)?,
+  trailingContent: (@Composable () -> Unit)?,
+  interaction: Modifier,
+  modifier: Modifier = Modifier,
 ) {
-  val isChosen = isSelected == true && enabled
   val contentColor =
     when {
       !enabled -> colors.text.disabled
@@ -145,18 +204,7 @@ fun BottomSheetListItem(
         modifier
           .fillMaxWidth()
           .drawBehind { drawRect(background) }
-          .then(
-            if (isSelected == null) {
-              Modifier.clickable(enabled, onClick = onClick)
-            } else {
-              Modifier.selectable(
-                selected = isSelected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onClick,
-              )
-            },
-          )
+          .then(interaction)
           .heightIn(min = MinRowHeight)
           .padding(horizontal = Dimens.Huge, vertical = Dimens.Large),
       horizontalArrangement = Arrangement.spacedBy(Dimens.Huge),
@@ -177,22 +225,7 @@ fun BottomSheetListItem(
         style = AktualTheme.typography.bodyLarge,
       )
 
-      if (isSelected != null || trailingContent != null) {
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(Dimens.Large),
-          verticalAlignment = CenterVertically,
-        ) {
-          trailingContent?.invoke()
-          if (isSelected != null) {
-            RadioButton(
-              selected = isSelected,
-              onClick = null,
-              enabled = enabled,
-              colors = colors.radioButton(),
-            )
-          }
-        }
-      }
+      trailingContent?.invoke()
     }
   }
 }

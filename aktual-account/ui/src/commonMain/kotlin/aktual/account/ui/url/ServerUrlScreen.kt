@@ -274,6 +274,7 @@ private fun ServerUrlContent(
             ErrorBanner(
               text = message,
               onClick = { onAction(ViewCertificate) }.takeIf { isErrorClickable },
+              onClickLabel = Strings.serverUrlViewCertificate,
             )
           }
         }

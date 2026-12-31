@@ -26,6 +26,7 @@ import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.lineHeights
 import aktual.core.ui.AktualTheme.typography
 import aktual.core.ui.BottomSpacing
+import aktual.core.ui.CardRow
 import aktual.core.ui.ColorParams
 import aktual.core.ui.ColorParamsProvider
 import aktual.core.ui.Dimens.Large
@@ -44,7 +45,6 @@ import aktual.core.ui.SearchScaffold
 import aktual.core.ui.disabled
 import aktual.core.ui.rememberHighlighted
 import aktual.core.ui.scrollbar
-import aktual.core.ui.searchResultCard
 import aktual.prefs.vm.search.BudgetSettingsPages
 import aktual.prefs.vm.search.SearchSettingsState
 import aktual.prefs.vm.search.SearchSettingsState.NoResults
@@ -59,8 +59,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -183,16 +183,13 @@ private fun ResultItem(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) =
-  Row(
-    modifier =
-      modifier.searchResultCard(
-        colors = colors,
-        onClick = onClick,
-        padding = PaddingValues(horizontal = VeryLarge, vertical = Large),
-        enabled = setting.isEnabled,
-      ),
+  CardRow(
+    modifier = modifier.fillMaxWidth(),
+    contentPadding = PaddingValues(horizontal = VeryLarge, vertical = Large),
     horizontalArrangement = Arrangement.spacedBy(VeryLarge),
     verticalAlignment = CenterVertically,
+    onClick = onClick,
+    enabled = setting.isEnabled,
   ) {
     Icon(
       modifier = Modifier.size(20.dp),

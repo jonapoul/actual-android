@@ -272,6 +272,7 @@ private fun UserAccessContent(
               modifier = Modifier.padding(top = Dimens.ScreenPadding),
               text = Strings.userAccessMessage,
               onClick = { onAction(AccessLearnMore) },
+              onClickLabel = Strings.commonLearnMore,
             )
           }
 

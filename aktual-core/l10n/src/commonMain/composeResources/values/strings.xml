@@ -530,6 +530,7 @@
   <string name="server_url_local_network_blocked">Couldn’t reach the server on your local network. Give Aktual the Nearby devices permission in system settings, then try again.</string>
   <string name="server_url_behind_login_page">Something answered at this address, but Aktual couldn’t read the reply. This usually means a login page (such as Authentik, Authelia or Cloudflare Access) protects the server, and Aktual can’t sign in through it.</string>
   <string name="server_url_not_trusted">Not connected. This device doesn’t trust the certificate from %1$s. Tap to view it.</string>
+  <string name="server_url_view_certificate">View certificate</string>
   <string name="server_cert_title_new">Certificate not trusted</string>
   <string name="server_cert_title_changed">Certificate has changed</string>
   <string name="server_cert_message_new">This device doesn’t trust the certificate from %1$s. That’s normal if your server uses a self-signed certificate.</string>
@@ -2617,6 +2618,7 @@
   <string name="budget_nav_menu_privacy_off">Disable privacy mode</string>
 
   <string name="budget_nav_nightly_banner">A new nightly build is available</string>
+  <string name="budget_nav_nightly_view">View update</string>
 
   <string name="budget_nav_accounts_find">Find account</string>
 

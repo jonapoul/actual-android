@@ -16,6 +16,7 @@ import aktual.core.ui.ColorParamsProvider
 import aktual.core.ui.Dimens
 import aktual.core.ui.HorizontalSpacer
 import aktual.core.ui.PreviewWithColorParams
+import aktual.core.ui.TableColumn
 import aktual.core.ui.WrapWidthTable
 import aktual.core.ui.formattedString
 import aktual.core.ui.formattedText
@@ -215,8 +216,11 @@ private fun RegularLegend(
             mtdSpending.comparison.formattedString(),
           ),
         ),
-      textStyles = persistentListOf(style, style.copy(fontWeight = W600)),
-      paddings = persistentListOf(padding, padding),
+      columns =
+        persistentListOf(
+          TableColumn(style, padding),
+          TableColumn(style.copy(fontWeight = W600), padding),
+        ),
     )
   }
 

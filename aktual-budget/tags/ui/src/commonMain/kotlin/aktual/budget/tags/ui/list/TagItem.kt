@@ -128,7 +128,7 @@ private fun TagItemRow(
       modifier = Modifier.weight(1f).alpha(if (tag.hidden) ListTagsDS.HIDDEN_ALPHA else 1f),
       verticalArrangement = Arrangement.spacedBy(ListTagsDS.itemContentSpacing),
     ) {
-      TagChip(text = rememberHighlighted("#${tag.tag}", query), color = tag.color)
+      TagChip(label = rememberHighlighted("#${tag.tag}", query), color = tag.color)
 
       Text(
         text =

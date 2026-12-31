@@ -480,7 +480,7 @@ fun AktualIconButton(
       IconButtonColorProvider { theme, state -> theme.iconButtonColors(kind, state) }
     }
 
-  IconButtonLayout(
+  BasicIconButton(
     onClick = onClick,
     colors = colors,
     modifier = modifier,
@@ -518,7 +518,7 @@ fun BasicIconButton(
   shape: Shape = ButtonShape,
   interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) =
-  IconButtonLayout(
+  BasicIconButton(
     onClick = onClick,
     colors = colors,
     modifier = modifier,
@@ -529,8 +529,9 @@ fun BasicIconButton(
     DefaultIconButtonContent(imageVector, contentDescription, size)
   }
 
+/** For content that isn't a plain icon. The [content] describes itself to screen readers */
 @Composable
-private fun IconButtonLayout(
+fun BasicIconButton(
   onClick: () -> Unit,
   colors: IconButtonColorProvider,
   modifier: Modifier = Modifier,

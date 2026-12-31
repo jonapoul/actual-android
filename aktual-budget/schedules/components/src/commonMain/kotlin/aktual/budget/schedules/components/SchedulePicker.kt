@@ -15,7 +15,7 @@ import aktual.core.ui.AktualTextField
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.textSizes
 import aktual.core.ui.AnimatedFlowRow
-import aktual.core.ui.BottomSheetListItem
+import aktual.core.ui.BottomSheetChoiceItem
 import aktual.core.ui.BottomSheetMessage
 import aktual.core.ui.Chip
 import aktual.core.ui.ChipDefaults
@@ -128,7 +128,7 @@ private fun SchedulePickerContent(
   LazyColumn(modifier = Modifier.scrollbar(listState), state = listState) {
     if (onUnlink != null && selected != null && !isFiltering) {
       item(key = "none") {
-        BottomSheetListItem(
+        BottomSheetChoiceItem(
           modifier = Modifier.animateItem(),
           label = Strings.commonNone,
           isSelected = false,
