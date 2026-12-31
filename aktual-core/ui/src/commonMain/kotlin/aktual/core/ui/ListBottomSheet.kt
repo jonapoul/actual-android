@@ -135,7 +135,7 @@ fun BottomSheetListItem(
     leadingContent = leadingContent,
     trailingContent = trailingContent,
     modifier = modifier,
-    interaction = Modifier.clickable(enabled, onClick = onClick),
+    clickModifier = Modifier.clickable(enabled, onClick = onClick),
   )
 
 /** A choice in a bottom sheet list, with a radio button and a highlight on the chosen row */
@@ -171,7 +171,7 @@ fun BottomSheetChoiceItem(
       }
     },
     modifier = modifier,
-    interaction =
+    clickModifier =
       Modifier.selectable(
         selected = isSelected,
         enabled = enabled,
@@ -188,8 +188,8 @@ private fun BottomSheetRow(
   labelColor: Color,
   leadingContent: (@Composable () -> Unit)?,
   trailingContent: (@Composable () -> Unit)?,
-  interaction: Modifier,
   modifier: Modifier = Modifier,
+  clickModifier: Modifier = Modifier,
 ) {
   val contentColor =
     when {
@@ -204,7 +204,7 @@ private fun BottomSheetRow(
         modifier
           .fillMaxWidth()
           .drawBehind { drawRect(background) }
-          .then(interaction)
+          .then(clickModifier)
           .heightIn(min = MinRowHeight)
           .padding(horizontal = Dimens.Huge, vertical = Dimens.Large),
       horizontalArrangement = Arrangement.spacedBy(Dimens.Huge),

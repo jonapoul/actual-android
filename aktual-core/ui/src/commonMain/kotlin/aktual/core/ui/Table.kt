@@ -27,12 +27,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
-@Immutable
-data class TableColumn(
-  val style: TextStyle,
-  val padding: PaddingValues = PaddingValues(all = 0.dp),
-)
-
 /**
  * Each column is as wide as its widest cell. A row with fewer cells than [columns] ends in blanks
  */
@@ -73,6 +67,12 @@ fun WrapWidthTable(
     }
   }
 }
+
+@Immutable
+data class TableColumn(
+  val style: TextStyle,
+  val padding: PaddingValues = PaddingValues(all = 0.dp),
+)
 
 private fun ImmutableList<AnnotatedString>.cell(index: Int) =
   getOrNull(index) ?: AnnotatedString("")

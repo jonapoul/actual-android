@@ -215,8 +215,6 @@ internal fun TonalRowButton(
 ) {
   BasicIconButton(
     modifier = modifier,
-    imageVector = imageVector,
-    contentDescription = contentDescription,
     onClick = onClick,
     isEnabled = isEnabled,
     colors = { theme, state -> theme.bareIconButton(state) },
