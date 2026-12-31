@@ -227,6 +227,7 @@ private fun BudgetViewModel.write(action: BudgetWrite) {
     is ToggleCarryover -> setCarryover(action.month, action.category, action.enabled)
     is HoldBudget -> hold(action.month, action.input)
     is ResetHold -> resetHold(action.month)
+    is SetNote -> setNote(action.target, action.note)
     is TransferAvailable -> transferAvailable(action.month, action.input, action.category)
     is CoverOverbudgeted -> coverOverbudgeted(action.month, action.category, action.input)
   }

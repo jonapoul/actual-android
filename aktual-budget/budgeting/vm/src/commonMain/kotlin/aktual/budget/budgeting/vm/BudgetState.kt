@@ -1,5 +1,6 @@
 package aktual.budget.budgeting.vm
 
+import aktual.budget.budgeting.domain.NoteTarget
 import aktual.budget.model.Amount
 import aktual.budget.model.BudgetType
 import aktual.budget.model.CategoryGroupId
@@ -7,6 +8,8 @@ import aktual.budget.model.CategoryId
 import aktual.budget.model.Goal
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.plus
 
@@ -32,6 +35,8 @@ sealed interface BudgetState {
     val showHidden: Boolean,
     // Whether the goal templates feature is on
     val templatesEnabled: Boolean = false,
+    /** Keyed by [NoteTarget.id], without the empty ones */
+    val notes: ImmutableMap<String, String> = persistentMapOf(),
   ) : BudgetState {
     val lastMonth: YearMonth
       get() = month.plus(monthCount - 1, MONTH)
@@ -44,6 +49,8 @@ sealed interface BudgetState {
 
     val isEmpty: Boolean
       get() = months.firstOrNull()?.isEmpty == true
+
+    fun note(target: NoteTarget): String = notes[target.id].orEmpty()
 
     operator fun get(month: YearMonth): MonthBudget? = months.firstOrNull { it.month == month }
   }

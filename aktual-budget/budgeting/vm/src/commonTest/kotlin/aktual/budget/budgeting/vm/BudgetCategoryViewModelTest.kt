@@ -1,9 +1,11 @@
 package aktual.budget.budgeting.vm
 
 import aktual.budget.budgeting.domain.BudgetMonthCalculatorImpl
+import aktual.budget.budgeting.domain.NoteTarget
 import aktual.budget.db.BudgetDatabase
 import aktual.budget.db.buildDatabase
 import aktual.budget.db.dao.BudgetDao
+import aktual.budget.db.dao.NotesDao
 import aktual.budget.db.dao.PreferencesDao
 import aktual.budget.model.Amount
 import aktual.budget.model.BudgetId
@@ -213,6 +215,19 @@ class BudgetCategoryViewModelTest {
   private fun monthly(amount: Double) =
     Template.Periodic(amount, Template.Period(Month, amount = 1), priority = 1)
 
+  @Test
+  fun `Loads and sets the note`() = runCategoryTest { viewModel, _ ->
+    viewModel.state.test {
+      assertThat(awaitLoaded().note).isEqualTo("Weekly shop")
+      cancelAndIgnoreRemainingEvents()
+    }
+
+    viewModel.setNote("Monthly shop")
+    advanceUntilIdle()
+    assertThat(writer.calls)
+      .containsExactly(listOf("setNote", NoteTarget.Category(FOOD), "Monthly shop"))
+  }
+
   private suspend fun ReceiveTurbine<BudgetCategoryState>.awaitLoaded():
     BudgetCategoryState.Loaded {
     var item = awaitItem()
@@ -238,6 +253,7 @@ class BudgetCategoryViewModelTest {
           writer = writer,
           automations = automations,
           templates = templates,
+          notesDao = NotesDao(database),
           calendar = calendar,
           viewModelContext = viewModelContext,
         ),
@@ -279,6 +295,7 @@ class BudgetCategoryViewModelTest {
         "INSERT INTO categories(id, name, is_income, cat_group, sort_order) VALUES ('gifts', 'Gifts', 0, 'rare', 1)",
         "INSERT INTO category_mapping(id, transferId) VALUES ('food', 'food'), ('salary', 'salary'), ('old', 'old'), ('gifts', 'gifts')",
         "INSERT INTO accounts(id, name, offbudget) VALUES ('on', 'On', 0)",
+        "INSERT INTO notes(id, note) VALUES ('food', 'Weekly shop')",
         "INSERT INTO transactions(id, acct, category, amount, date) VALUES ('t1', 'on', 'salary', 300000, 20260301)",
         "INSERT INTO transactions(id, acct, category, amount, date) VALUES ('t2', 'on', 'food', -3000, 20260302)",
         "INSERT INTO transactions(id, acct, category, amount, date) VALUES ('t3', 'on', 'food', -50000, 20260402)",

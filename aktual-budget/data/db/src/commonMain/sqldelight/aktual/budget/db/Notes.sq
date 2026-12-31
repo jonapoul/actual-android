@@ -5,3 +5,6 @@ CREATE TABLE IF NOT EXISTS notes(
 
 getNote:
 SELECT note FROM notes WHERE id = :id;
+
+getNonEmptyNotes:
+SELECT id, note FROM notes WHERE note != '';

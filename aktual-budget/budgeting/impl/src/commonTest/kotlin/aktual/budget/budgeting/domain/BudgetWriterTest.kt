@@ -623,6 +623,40 @@ internal class BudgetWriterTest {
   }
 
   @Test
+  fun `Setting a note`() = runWriterTest {
+    run("INSERT INTO notes(id, note) VALUES ('budget-2024-01', 'Existing')")
+
+    val token = writer.setNote(NoteTarget.Month(JAN), "Edited")
+
+    assertThat(syncCalls.single())
+      .containsExactly(localChange(NOTES, "budget-2024-01", "note", "Edited"))
+    assertThat(note(JAN)).isEqualTo("Edited")
+
+    writer.undo(requireNotNull(token))
+    assertThat(note(JAN)).isEqualTo("Existing")
+  }
+
+  @Test
+  fun `Undoing a new note clears it`() = runWriterTest {
+    val token = writer.setNote(NoteTarget.Month(JAN), "New")
+    writer.undo(requireNotNull(token))
+    assertThat(note(JAN)).isNull()
+  }
+
+  @Test
+  fun `Setting the same note changes nothing`() = runWriterTest {
+    assertThat(writer.setNote(NoteTarget.Category(CAT1), "")).isNull()
+    assertThat(syncCalls).isEmpty()
+  }
+
+  @Test
+  fun `Notes are stored under upstream's IDs`() {
+    assertThat(NoteTarget.Category(CAT1).id).isEqualTo("cat1")
+    assertThat(NoteTarget.Group(CategoryGroupId("group1")).id).isEqualTo("group1")
+    assertThat(NoteTarget.Month(JAN).id).isEqualTo("budget-2024-01")
+  }
+
+  @Test
   fun `Hiding a category`() = runWriterTest {
     writer.setCategoryHidden(CAT1, hidden = true)
 

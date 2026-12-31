@@ -1,5 +1,6 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.budgeting.domain.NoteTarget
 import aktual.budget.model.BudgetType
 import aktual.budget.model.CategoryGroupId
 import aktual.budget.model.CategoryId
@@ -48,7 +49,7 @@ internal data class DeleteGroup(val id: CategoryGroupId, val name: String) : Cat
 // Handled by the scaffold, which shows the sheet
 internal data class OpenSheet(val sheet: SheetRequest) : BudgetAction
 
-// Changes the budget's amounts
+// Changes the budget's amounts or notes
 internal sealed interface BudgetWrite : BudgetAction
 
 internal data class SetBudget(val month: YearMonth, val category: CategoryId, val input: String) :
@@ -89,6 +90,8 @@ internal data class ToggleCarryover(
 ) : BudgetWrite
 
 internal data class HoldBudget(val month: YearMonth, val input: String) : BudgetWrite
+
+internal data class SetNote(val target: NoteTarget, val note: String) : BudgetWrite
 
 internal data class ResetHold(val month: YearMonth) : BudgetWrite
 

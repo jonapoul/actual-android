@@ -188,6 +188,7 @@ private fun LazyListScope.budgetColumns(
     stuckHeader(key = "group-${group.id.value}", stuck = stuck) { modifier ->
       GroupHeaderRow(
         modifier = modifier,
+        month = template.month,
         group = group,
         isIncome = false,
         onAction = onAction,
@@ -271,6 +272,7 @@ private fun LazyListScope.incomeColumns(
   stuckHeader(key = "group-${income.id.value}", stuck = stuck) { modifier ->
     GroupHeaderRow(
       modifier = modifier,
+      month = state.month,
       group = income,
       isIncome = true,
       onAction = onAction,

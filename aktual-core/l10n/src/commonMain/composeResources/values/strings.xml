@@ -790,6 +790,10 @@
   <string name="budgeting_average_12">Yearly average</string>
   <string name="budgeting_copy_year_end">Copy to year end</string>
 
+  <string name="budgeting_notes_edit">Edit notes</string>
+  <string name="budgeting_notes_title">Notes for %1$s</string>
+  <string name="budgeting_notes_none">No notes</string>
+
   <string name="budgeting_category_history">History</string>
   <string name="budgeting_category_failure">Couldn't load this category</string>
   <string name="budgeting_category_select_month">Show %1$s</string>

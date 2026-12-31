@@ -56,6 +56,15 @@ internal constructor(
     return UndoToken(listOf(localChange(CATEGORIES, category.value, "hidden", !hidden)))
   }
 
+  // packages/loot-core/src/server/notes/app.ts updateNotes()
+  override suspend fun setNote(target: NoteTarget, note: String): UndoToken? {
+    val previous = notesDao.getNote(target.id)
+    if (note == previous.orEmpty()) return null
+    val change = localChange(NOTES, target.id, "note", note)
+    budgetSync(change)
+    return UndoToken(listOf(change.copy(value = previous.messageValue())))
+  }
+
   // setCategoryCarryover()
   override suspend fun setCarryover(
     from: YearMonth,
@@ -309,7 +318,7 @@ internal constructor(
     from: String,
     to: String,
   ) {
-    val id = "budget-${sheet.month}"
+    val id = NoteTarget.Month(sheet.month).id
     val stored = notesDao.getNote(id)
     val existing = stored.orEmpty()
     val displayAmount =

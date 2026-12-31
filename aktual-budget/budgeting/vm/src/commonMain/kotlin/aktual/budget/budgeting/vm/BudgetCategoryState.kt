@@ -29,6 +29,7 @@ sealed interface BudgetCategoryState {
     val history: ImmutableList<CategoryHistoryMonth>,
     // Null if goal templates are off, or the category can't have them
     val automations: AutomationsSummary? = null,
+    val note: String = "",
   ) : BudgetCategoryState {
     val selectedMonth: CategoryHistoryMonth?
       get() = history.firstOrNull { it.month == selected }
