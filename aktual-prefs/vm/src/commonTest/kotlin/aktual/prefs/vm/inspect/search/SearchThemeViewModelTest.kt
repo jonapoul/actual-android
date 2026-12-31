@@ -2,6 +2,7 @@ package aktual.prefs.vm.inspect.search
 
 import aktual.core.model.ThemeId
 import aktual.prefs.vm.inspect.ThemeProperty
+import aktual.prefs.vm.inspect.search.SearchThemeState.NoResults
 import aktual.prefs.vm.inspect.search.SearchThemeState.Results
 import aktual.prefs.vm.inspect.toHexString
 import aktual.prefs.vm.theme.properties
@@ -55,7 +56,7 @@ class SearchThemeViewModelTest {
     viewModel.state.test {
       assertThatNextEmissionIsEqualTo(NoQuery)
       viewModel.setQuery("definitely not a property")
-      assertThatNextEmissionIsEqualTo(NoResults)
+      assertThatNextEmissionIsEqualTo(NoResults("definitely not a property"))
     }
   }
 

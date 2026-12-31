@@ -4,6 +4,7 @@ import aktual.budget.model.PayeeLocationId
 import aktual.budget.payees.domain.AddressLookup
 import aktual.budget.payees.domain.AddressResult.Found
 import aktual.budget.payees.vm.locations.SearchPayeeLocationsState.Failure
+import aktual.budget.payees.vm.locations.SearchPayeeLocationsState.NoResults
 import aktual.budget.payees.vm.locations.SearchPayeeLocationsState.Results
 import aktual.budget.rules.domain.normalise
 import aktual.core.model.Coordinates
@@ -113,7 +114,7 @@ internal constructor(
         .filter { normalised in it.payeeName || it.address?.contains(normalised) == true }
         .map { it.location }
     return if (matching.isEmpty()) {
-      NoResults
+      NoResults(trimmed)
     } else {
       Results(trimmed, matching.toImmutableList())
     }

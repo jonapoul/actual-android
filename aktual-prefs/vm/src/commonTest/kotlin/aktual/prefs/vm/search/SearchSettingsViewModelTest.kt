@@ -5,6 +5,7 @@ import aktual.core.l10n.StringLookup
 import aktual.core.model.Coordinates
 import aktual.core.utils.LocationProvider
 import aktual.prefs.vm.FakeNightlyUpdates
+import aktual.prefs.vm.search.SearchSettingsState.NoResults
 import aktual.prefs.vm.search.SearchSettingsState.Results
 import aktual.prefs.vm.security.ShouldShowSecuritySettings
 import aktual.test.assertThatNextEmissionIsEqualTo
@@ -47,7 +48,7 @@ class SearchSettingsViewModelTest {
     viewModel.state.test {
       assertThatNextEmissionIsEqualTo(NoQuery)
       viewModel.setQuery("definitely not a setting")
-      assertThatNextEmissionIsEqualTo(NoResults)
+      assertThatNextEmissionIsEqualTo(NoResults("definitely not a setting"))
     }
   }
 
@@ -138,7 +139,7 @@ class SearchSettingsViewModelTest {
         assertThat(awaitResults().map { it.page }).containsExactly(SettingsPage.Security)
       } else {
         advanceUntilIdle()
-        assertThat(expectMostRecentItem()).isEqualTo(NoResults)
+        assertThat(expectMostRecentItem()).isEqualTo(NoResults("app lock"))
       }
     }
   }
@@ -162,7 +163,7 @@ class SearchSettingsViewModelTest {
 
     viewModel.state.test {
       advanceUntilIdle()
-      assertThat(expectMostRecentItem()).isEqualTo(NoResults)
+      assertThat(expectMostRecentItem()).isEqualTo(NoResults("nightly"))
     }
   }
 
@@ -185,7 +186,7 @@ class SearchSettingsViewModelTest {
     hidden.setQuery("symbol position")
     hidden.state.test {
       advanceUntilIdle()
-      assertThat(expectMostRecentItem()).isEqualTo(NoResults)
+      assertThat(expectMostRecentItem()).isEqualTo(NoResults("symbol position"))
     }
 
     val shown = buildViewModel(budgetName = "My Budget", flags = setOf(CurrencySupport))
@@ -201,7 +202,7 @@ class SearchSettingsViewModelTest {
     hidden.setQuery("goal templates ui")
     hidden.state.test {
       advanceUntilIdle()
-      assertThat(expectMostRecentItem()).isEqualTo(NoResults)
+      assertThat(expectMostRecentItem()).isEqualTo(NoResults("goal templates ui"))
     }
 
     val shown = buildViewModel(budgetName = "My Budget", flags = setOf(GoalTemplates))

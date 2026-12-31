@@ -19,6 +19,7 @@ import aktual.core.ui.SearchScaffold
 import aktual.core.ui.scrollbar
 import aktual.prefs.ui.inspect.ThemePropertyRow
 import aktual.prefs.vm.inspect.search.SearchThemeState
+import aktual.prefs.vm.inspect.search.SearchThemeState.NoResults
 import aktual.prefs.vm.inspect.search.SearchThemeState.Results
 import aktual.prefs.vm.inspect.search.SearchThemeViewModel
 import aktual.prefs.vm.theme.properties
@@ -98,10 +99,10 @@ private fun SearchThemeScaffold(
       when (animatedState) {
         NoQuery -> SearchMessage(text = Strings.settingsThemeInspectSearchPrompt)
 
-        NoResults ->
+        is NoResults ->
           SearchMessage(
             icon = MaterialIcons.SearchOff,
-            text = Strings.settingsThemeInspectSearchNoResults(query.trim()),
+            text = Strings.settingsThemeInspectSearchNoResults(animatedState.query),
           )
 
         is Results -> ResultsList(results = animatedState, listState = listState)
@@ -145,7 +146,7 @@ private data class SearchThemeParams(val query: String, val state: SearchThemeSt
 private class SearchThemeScaffoldProvider :
   ColorParamsProvider<SearchThemeParams>(
     "No query" to SearchThemeParams(query = "", state = NoQuery),
-    "No results" to SearchThemeParams(query = "xyz", state = NoResults),
+    "No results" to SearchThemeParams(query = "xyz", state = NoResults("xyz")),
     "Results" to
       SearchThemeParams(
         query = "page",

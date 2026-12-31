@@ -47,6 +47,7 @@ import aktual.core.ui.scrollbar
 import aktual.core.ui.searchResultCard
 import aktual.prefs.vm.search.BudgetSettingsPages
 import aktual.prefs.vm.search.SearchSettingsState
+import aktual.prefs.vm.search.SearchSettingsState.NoResults
 import aktual.prefs.vm.search.SearchSettingsState.Results
 import aktual.prefs.vm.search.SearchSettingsViewModel
 import aktual.prefs.vm.search.SettingsPage
@@ -131,10 +132,10 @@ private fun SearchSettingsScaffold(
       when (animatedState) {
         NoQuery -> SearchMessage(text = Strings.settingsSearchPrompt)
 
-        NoResults ->
+        is NoResults ->
           SearchMessage(
             icon = MaterialIcons.SearchOff,
-            text = Strings.settingsSearchNoResults(query.trim()),
+            text = Strings.settingsSearchNoResults(animatedState.query),
           )
 
         is Results ->
@@ -316,7 +317,7 @@ private data class SearchSettingsParams(val query: String, val state: SearchSett
 private class SearchSettingsScaffoldProvider :
   ColorParamsProvider<SearchSettingsParams>(
     "No query" to SearchSettingsParams(query = "", state = NoQuery),
-    "No results" to SearchSettingsParams(query = "xyz", state = NoResults),
+    "No results" to SearchSettingsParams(query = "xyz", state = NoResults("xyz")),
     "Results" to
       SearchSettingsParams(
         query = "blur",

@@ -10,7 +10,7 @@ sealed interface SearchPayeeLocationsState {
 
   data object Loading : SearchPayeeLocationsState
 
-  data object NoResults : SearchPayeeLocationsState
+  @JvmInline value class NoResults(val query: String) : SearchPayeeLocationsState
 
   @JvmInline value class Failure(val cause: String?) : SearchPayeeLocationsState
 

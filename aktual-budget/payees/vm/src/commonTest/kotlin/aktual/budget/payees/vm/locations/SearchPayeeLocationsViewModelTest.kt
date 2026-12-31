@@ -5,6 +5,7 @@ import aktual.budget.model.PayeeLocationId
 import aktual.budget.payees.domain.Address
 import aktual.budget.payees.domain.AddressBook
 import aktual.budget.payees.domain.AddressResult.Found
+import aktual.budget.payees.vm.locations.SearchPayeeLocationsState.NoResults
 import aktual.budget.payees.vm.locations.SearchPayeeLocationsState.Results
 import aktual.test.TestBudgetSync
 import aktual.test.assertThatNextEmissionIsEqualTo
@@ -113,7 +114,7 @@ class SearchPayeeLocationsViewModelTest {
     viewModel.state.test {
       var state = awaitItem()
       while (state == NoQuery || state == Loading) state = awaitItem()
-      assertThat(state).isEqualTo(NoResults)
+      assertThat(state).isEqualTo(NoResults("xyz"))
     }
   }
 
