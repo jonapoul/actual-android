@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.CenterHorizontally
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.valentinilk.shimmer.Shimmer
@@ -40,29 +42,18 @@ internal fun StorageHeader(
   fraction: () -> Float,
   modifier: Modifier = Modifier,
 ) {
-  val f = fraction()
-  val donutSize = lerp(ExpandedDonut, CollapsedDonut, f)
-  val donutTop = lerp(0.dp, (CollapsedHeight - CollapsedDonut) / 2, f)
   val total = state.totalSize.toString()
   val percent = percentTotalStorage(state)
 
-  BoxWithConstraints(
-    modifier = modifier.fillMaxWidth().height(lerp(ExpandedHeight, CollapsedHeight, f)),
-  ) {
-    val donutStart = lerp((maxWidth - donutSize) / 2, CollapsedStart, f)
-    val expandedAlpha = (1f - f * 2f).coerceIn(0f, 1f)
-    val collapsedAlpha = (f * 2f - 1f).coerceIn(0f, 1f)
-
-    PieChart(
-      slices = slices,
-      modifier = Modifier.offset(x = donutStart, y = donutTop).size(donutSize),
-    )
+  // Reads fraction only in layout and draw, so scrolling doesn't recompose the header
+  Box(modifier = modifier.fillMaxWidth().layoutHeight(fraction)) {
+    PieChart(slices = slices, modifier = Modifier.donutPlacement(fraction))
 
     Column(
       modifier =
-        Modifier.offset(x = (maxWidth - ExpandedDonut) / 2, y = 0.dp)
-          .size(ExpandedDonut)
-          .graphicsLayer { alpha = expandedAlpha },
+        Modifier.align(TopCenter).size(ExpandedDonut).graphicsLayer {
+          alpha = expandedAlpha(fraction())
+        },
       horizontalAlignment = CenterHorizontally,
       verticalArrangement = Arrangement.Center,
     ) {
@@ -73,7 +64,7 @@ internal fun StorageHeader(
     Text(
       modifier =
         Modifier.fillMaxWidth().offset(y = ExpandedDonut + 8.dp).graphicsLayer {
-          alpha = expandedAlpha
+          alpha = expandedAlpha(fraction())
         },
       text = percent,
       style = typography.labelMedium,
@@ -85,7 +76,7 @@ internal fun StorageHeader(
       modifier =
         Modifier.offset(x = CollapsedStart + CollapsedDonut + Dimens.VeryLarge, y = 0.dp)
           .height(CollapsedHeight)
-          .graphicsLayer { alpha = collapsedAlpha },
+          .graphicsLayer { alpha = collapsedAlpha(fraction()) },
       verticalArrangement = Arrangement.Center,
     ) {
       Text(
@@ -97,6 +88,26 @@ internal fun StorageHeader(
     }
   }
 }
+
+private fun Modifier.layoutHeight(fraction: () -> Float) = layout { measurable, constraints ->
+  val height = lerp(ExpandedHeight, CollapsedHeight, fraction()).roundToPx()
+  val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+  layout(placeable.width, height) { placeable.place(0, 0) }
+}
+
+// Shrinks the donut and moves it from the centre to the start as the header collapses
+private fun Modifier.donutPlacement(fraction: () -> Float) = layout { measurable, constraints ->
+  val f = fraction()
+  val size = lerp(ExpandedDonut, CollapsedDonut, f).roundToPx()
+  val top = lerp(0.dp, (CollapsedHeight - CollapsedDonut) / 2, f).roundToPx()
+  val start = lerp(((constraints.maxWidth - size) / 2).toDp(), CollapsedStart, f).roundToPx()
+  val placeable = measurable.measure(Constraints.fixed(size, size))
+  layout(constraints.maxWidth, top + size) { placeable.place(start, top) }
+}
+
+private fun expandedAlpha(fraction: Float) = (1f - fraction * 2f).coerceIn(0f, 1f)
+
+private fun collapsedAlpha(fraction: Float) = (fraction * 2f - 1f).coerceIn(0f, 1f)
 
 /** Keep in sync with the expanded [StorageHeader] */
 @Composable

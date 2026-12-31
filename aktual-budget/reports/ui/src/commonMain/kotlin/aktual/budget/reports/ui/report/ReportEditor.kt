@@ -27,7 +27,6 @@ import aktual.core.ui.Dimens
 import aktual.core.ui.EditFabs
 import aktual.core.ui.FabClearance
 import aktual.core.ui.OnAction
-import aktual.core.ui.VerticalSpacer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -35,6 +34,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
@@ -155,7 +156,13 @@ internal fun ReportEditorContent(
 @Composable
 internal fun FabSpace(isVisible: Boolean) {
   val height by animateDpAsState(if (isVisible) FabClearance else 0.dp)
-  VerticalSpacer(height)
+  Spacer(
+    Modifier.layout { measurable, constraints ->
+      val px = height.roundToPx()
+      val placeable = measurable.measure(constraints.copy(minHeight = px, maxHeight = px))
+      layout(placeable.width, px) { placeable.place(0, 0) }
+    },
+  )
 }
 
 @Composable

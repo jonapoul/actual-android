@@ -77,7 +77,6 @@ import androidx.compose.ui.Alignment.Companion.Center
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -319,8 +318,10 @@ private fun ReorderList(
           val rowModifier =
             Modifier.zIndex(if (isDragged) 1f else 0f)
               .then(if (isDragged) Modifier else Modifier.animateItem())
-              .graphicsLayer { translationY = reorder.offsetOf(row.key) }
-              .shadow(elevation)
+              .graphicsLayer {
+                translationY = reorder.offsetOf(row.key)
+                shadowElevation = elevation.toPx()
+              }
               .semantics {
                 customActions = buildList {
                   if (reorder.canMoveBy(row, -1)) {

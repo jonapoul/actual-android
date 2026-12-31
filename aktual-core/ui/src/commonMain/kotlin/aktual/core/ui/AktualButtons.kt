@@ -62,9 +62,11 @@ import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
@@ -144,7 +146,7 @@ fun AktualFab(
   isLoading: Boolean = false,
 ) {
   val themeColors = AktualTheme.colors
-  val alpha by animateFloatAsState(if (isFaded) FAB_FADED_ALPHA else 1f)
+  val fadeAlpha by animateFloatAsState(if (isFaded) FAB_FADED_ALPHA else 1f)
   val enabled = isEnabled && !isLoading
 
   AnimatedVisibility(
@@ -157,7 +159,7 @@ fun AktualFab(
       text = text,
       colors = { state -> themeColors.fabColors(kind, state) },
       onClick = onClick,
-      modifier = Modifier.alpha(alpha),
+      modifier = Modifier.graphicsLayer { alpha = fadeAlpha },
       isEnabled = enabled,
       contentPadding = FabPadding,
       shape = RounderCardShape,
@@ -524,7 +526,7 @@ fun BasicIconButton(
       modifier =
         modifier
           .clip(shape)
-          .background(background)
+          .drawBehind { drawRect(background) }
           .clickable(
             onClick = onClick,
             enabled = isEnabled,
