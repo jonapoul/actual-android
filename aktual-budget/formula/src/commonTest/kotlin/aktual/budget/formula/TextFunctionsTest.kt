@@ -177,4 +177,27 @@ class TextFunctionsTest {
   fun `SPLIT needs a whole index`() = runTest {
     assertThat(evaluate("""=SPLIT("a b c",1.5)""")).isError(Num, IntegerExpected)
   }
+
+  // From HyperFormula 3.5.0's TextPlugin
+  @Test
+  fun `VALUE reads text as a number`() = runTest {
+    assertThat(evaluate("""=VALUE("123.45")""")).isEqualTo(NumberValue(123.45))
+    assertThat(evaluate("""=VALUE(" 50% ")""")).isEqualTo(NumberValue(0.5))
+    assertThat(evaluate("""=VALUE("(12)")""")).isEqualTo(NumberValue(-12.0))
+    assertThat(evaluate("=VALUE(7)")).isEqualTo(NumberValue(7.0))
+    assertThat(evaluate("""=VALUE("")""")).isError(Value, NumberCoercion)
+    assertThat(evaluate("""=VALUE("x")""")).isError(Value, NumberCoercion)
+    assertThat(evaluate("=VALUE(TRUE())")).isError(Value, NumberCoercion)
+    assertThat(evaluate("=VALUE(1/0)")).isError(DivByZero)
+  }
+
+  @Test
+  fun `T keeps text and N keeps numbers`() = runTest {
+    assertThat(evaluate("""=T("a")""")).isEqualTo(TextValue("a"))
+    assertThat(evaluate("=T(1)")).isEqualTo(TextValue(""))
+    assertThat(evaluate("=N(2)")).isEqualTo(NumberValue(2.0))
+    assertThat(evaluate("=N(TRUE())")).isEqualTo(NumberValue(1.0))
+    assertThat(evaluate("""=N("2")""")).isEqualTo(NumberValue(0.0))
+    assertThat(evaluate("=N(1/0)")).isError(DivByZero)
+  }
 }

@@ -147,6 +147,7 @@ If you try it, please say how it went on [issue 167](https://github.com/jonapoul
 ### Schedules, rules, payees and tags
 - Create and edit schedules, and post upcoming ones early
 - Create and edit rules, with date and amount range conditions
+- Run rules that use formulas (experimental in Actual). They can't be edited yet
 - Manage and merge payees
 - Manage tags
 
@@ -232,7 +233,7 @@ If you try it, please say how it went on [issue 167](https://github.com/jonapoul
 # Not yet supported
 
 - Importing from files (CSV, OFX, QIF) or other apps (YNAB, nYNAB). Importing an Actual budget export works
-- Rule action templating and formulas
+- Rule action templating
 - Stable releases. Only nightly builds are available
 
 # Compatibility

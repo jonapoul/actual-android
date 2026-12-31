@@ -148,7 +148,7 @@ class SplitActionsTest {
   }
 
   @Test
-  fun `Formula split amounts are skipped`() {
+  fun `Formula split amounts are taken off before the remainder`() {
     val rule =
       splitRule(
         action(
@@ -158,7 +158,7 @@ class SplitActionsTest {
         ),
         splitAmount(2, Remainder),
       )
-    assertThat(rule.amounts(1000)).isEqualToList(0L, 1000L)
+    assertThat(rule.amounts(50000)).isEqualToList(30000L, 20000L)
   }
 
   @Test

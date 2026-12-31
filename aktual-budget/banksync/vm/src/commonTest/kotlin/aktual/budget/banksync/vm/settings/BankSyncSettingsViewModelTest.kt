@@ -31,6 +31,8 @@ import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.transactions.domain.TransactionWriterImpl
 import aktual.budget.utils.BudgetSync
 import aktual.di.BudgetCoroutineScope
+import aktual.test.FakeBudgetFormatPreferences
+import aktual.test.TestCalendar
 import aktual.test.TestCoroutineContexts
 import aktual.test.inMemoryDriverFactory
 import aktual.test.viewModelContext
@@ -52,6 +54,7 @@ import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 class BankSyncSettingsViewModelTest {
   @Test
@@ -289,6 +292,8 @@ class BankSyncSettingsViewModelTest {
                 TransactionRulesLoaderImpl(
                   rulesDao = RulesDao(database),
                   contextDao = RuleContextDao(database),
+                  calendar = TestCalendar(LocalDate(2026, 1, 1)),
+                  formatPreferences = FakeBudgetFormatPreferences(),
                   uuidGenerator = { Uuid.random().toString() },
                 ),
               uuidGenerator = { Uuid.random().toString() },

@@ -40,8 +40,10 @@ import aktual.budget.rules.vm.edit.EditRuleState.Success
 import aktual.budget.schedules.domain.SchedulesLoaderImpl
 import aktual.budget.transactions.domain.RuleMatcherImpl
 import aktual.budget.transactions.domain.TransactionWriterImpl
+import aktual.test.FakeBudgetFormatPreferences
 import aktual.test.FakeEntityNamesSource
 import aktual.test.TestBudgetSync
+import aktual.test.TestCalendar
 import aktual.test.TestCoroutineContexts
 import aktual.test.runDatabaseTest
 import aktual.test.viewModelContext
@@ -611,6 +613,8 @@ class EditRuleViewModelTest {
             TransactionRulesLoaderImpl(
               rulesDao = RulesDao(this),
               contextDao = RuleContextDao(this),
+              calendar = TestCalendar(LocalDate(2026, 1, 1)),
+              formatPreferences = FakeBudgetFormatPreferences(),
               uuidGenerator = { "id-${nextId++}" },
             ),
           writer =
@@ -625,6 +629,8 @@ class EditRuleViewModelTest {
                 TransactionRulesLoaderImpl(
                   rulesDao = RulesDao(this),
                   contextDao = RuleContextDao(this),
+                  calendar = TestCalendar(LocalDate(2026, 1, 1)),
+                  formatPreferences = FakeBudgetFormatPreferences(),
                   uuidGenerator = { "id-${nextId++}" },
                 ),
               uuidGenerator = { "id-${nextId++}" },

@@ -54,7 +54,7 @@ class RulesEngineTest {
       )
 
     val result =
-      engine.run(tx(importedPayee = "123 kroger", date = "2020-08-11", amount = 50), context())
+      engine.runNow(tx(importedPayee = "123 kroger", date = "2020-08-11", amount = 50), context())
     assertThat(result)
       .isEqualTo(
         tx(
@@ -71,7 +71,7 @@ class RulesEngineTest {
   fun `Payee is nothing matches a transaction without a payee`() {
     var engine =
       RulesEngine(listOf(rule("a", listOf(cond(Payee, Is, null)), listOf(set(Notes, "no payee")))))
-    assertThat(engine.run(tx(importedPayee = "kroger"), context()).notes).isEqualTo("no payee")
+    assertThat(engine.runNow(tx(importedPayee = "kroger"), context()).notes).isEqualTo("no payee")
 
     // A payee set by a rule action is kept
     engine =
@@ -81,7 +81,7 @@ class RulesEngineTest {
           rule("b", listOf(cond(Payee, Is, null)), listOf(set(Payee, "kroger"))),
         ),
       )
-    val result = engine.run(tx(importedPayee = "kroger"), context())
+    val result = engine.runNow(tx(importedPayee = "kroger"), context())
     assertThat(result.payee).isEqualTo(PayeeId("kroger"))
     assertThat(result.notes).isEqualTo("no payee")
   }
@@ -90,7 +90,7 @@ class RulesEngineTest {
   fun `Category is nothing matches a transaction without a category`() {
     val engine =
       RulesEngine(listOf(rule("a", listOf(cond(Category, Is, null)), listOf(set(Notes, "none")))))
-    assertThat(engine.run(tx(payee = "kroger"), context()).notes).isEqualTo("none")
+    assertThat(engine.runNow(tx(payee = "kroger"), context()).notes).isEqualTo("none")
   }
 
   @Test
@@ -109,9 +109,11 @@ class RulesEngineTest {
             CategoryId("movies") to CategoryGroupId("fun"),
           ),
       )
-    assertThat(engine.run(tx(category = "electric", notes = ""), context).notes)
+    assertThat(engine.runNow(tx(category = "electric", notes = ""), context).notes)
       .isEqualTo("bills-matched")
-    assertThat(engine.run(tx(category = "movies", notes = ""), context).notes).isNotNull().isEmpty()
+    assertThat(engine.runNow(tx(category = "movies", notes = ""), context).notes)
+      .isNotNull()
+      .isEmpty()
   }
 
   @Test
@@ -135,7 +137,7 @@ class RulesEngineTest {
       )
     val context =
       context(categoryGroups = mapOf(CategoryId("electric") to CategoryGroupId("bills")))
-    val result = engine.run(tx(payee = "power_co", notes = ""), context)
+    val result = engine.runNow(tx(payee = "power_co", notes = ""), context)
     assertThat(result.category).isEqualTo(CategoryId("electric"))
     assertThat(result.notes).isEqualTo("bills-matched")
   }
@@ -155,9 +157,9 @@ class RulesEngineTest {
         ),
       )
     val context = accountGroupContext()
-    assertThat(engine.run(tx(account = SAVER, notes = ""), context).notes)
+    assertThat(engine.runNow(tx(account = SAVER, notes = ""), context).notes)
       .isEqualTo("savings-matched")
-    assertThat(engine.run(tx(account = LOOSE, notes = ""), context).notes).isNotNull().isEmpty()
+    assertThat(engine.runNow(tx(account = LOOSE, notes = ""), context).notes).isNotNull().isEmpty()
   }
 
   @Test
@@ -172,7 +174,7 @@ class RulesEngineTest {
           ),
         ),
       )
-    assertThat(engine.run(tx(account = LOOSE, notes = ""), accountGroupContext()).notes)
+    assertThat(engine.runNow(tx(account = LOOSE, notes = ""), accountGroupContext()).notes)
       .isEqualTo("not-savings")
   }
 
@@ -196,7 +198,7 @@ class RulesEngineTest {
         ),
       )
     val result =
-      engine.run(tx(account = LOOSE, payee = "bank_id", notes = ""), accountGroupContext())
+      engine.runNow(tx(account = LOOSE, payee = "bank_id", notes = ""), accountGroupContext())
     assertThat(result.account).isEqualTo(SAVER)
     assertThat(result.notes).isEqualTo("savings-matched")
   }
@@ -216,7 +218,7 @@ class RulesEngineTest {
         ),
       )
     val context = context(payees = listOf(RulePayee(PayeeId("amazon_id"), "Amazon")))
-    val result = engine.run(tx(importedPayee = "AMZN MKTP"), context)
+    val result = engine.runNow(tx(importedPayee = "AMZN MKTP"), context)
     assertThat(result.payee).isEqualTo(PayeeId("amazon_id"))
     assertThat(result.category).isEqualTo(CategoryId("shopping"))
   }
@@ -235,7 +237,7 @@ class RulesEngineTest {
           rule("b", listOf(cond(PayeeName, Is, "amazon")), listOf(set(Notes, "renamed"))),
         ),
       )
-    assertThat(engine.run(tx(importedPayee = "AMZN"), context()).notes).isEqualTo("renamed")
+    assertThat(engine.runNow(tx(importedPayee = "AMZN"), context()).notes).isEqualTo("renamed")
   }
 
   @Test
@@ -255,9 +257,9 @@ class RulesEngineTest {
           ),
         ),
       )
-    assertThat(engine.run(tx(importedPayee = "Big Shop"), context()).category)
+    assertThat(engine.runNow(tx(importedPayee = "Big Shop"), context()).category)
       .isEqualTo(CategoryId("specific"))
-    assertThat(engine.run(tx(importedPayee = "Small shop"), context()).category)
+    assertThat(engine.runNow(tx(importedPayee = "Small shop"), context()).category)
       .isEqualTo(CategoryId("general"))
   }
 
@@ -276,7 +278,7 @@ class RulesEngineTest {
           ),
         idMappings = mapOf("old-payee" to "new-payee", "old-category" to "new-category"),
       )
-    val result = engine.run(tx(payee = "new-payee"), context())
+    val result = engine.runNow(tx(payee = "new-payee"), context())
     assertThat(result.category).isEqualTo(CategoryId("new-category"))
     assertThat(result.notes).isEqualTo("oneOf")
   }
@@ -308,13 +310,13 @@ class RulesEngineTest {
       )
 
     val fromSchedule = tx(amount = 100).copy(schedule = ScheduleId("schedule-1"))
-    val result = engine.run(fromSchedule, context())
+    val result = engine.runNow(fromSchedule, context())
     assertThat(result.category).isEqualTo(CategoryId("rent"))
     assertThat(result.notes).isNull()
     assertThat(result.cleared).isFalse()
 
     // Without a schedule, every rule runs on its conditions
-    val plain = engine.run(tx(amount = 100), context())
+    val plain = engine.runNow(tx(amount = 100), context())
     assertThat(plain.schedule).isEqualTo(ScheduleId("schedule-2"))
     assertThat(plain.notes).isEqualTo("other")
     assertThat(plain.category).isNull()
@@ -336,12 +338,13 @@ class RulesEngineTest {
         completedScheduleRules = setOf(RuleId("completed-rule")),
       )
 
-    val plain = engine.run(tx(amount = 100), context())
+    val plain = engine.runNow(tx(amount = 100), context())
     assertThat(plain.schedule).isNull()
     assertThat(plain.notes).isNull()
     assertThat(plain.cleared).isFalse()
 
-    val linked = engine.run(tx(amount = 100).copy(schedule = ScheduleId("schedule-1")), context())
+    val linked =
+      engine.runNow(tx(amount = 100).copy(schedule = ScheduleId("schedule-1")), context())
     assertThat(linked.notes).isEqualTo("completed")
   }
 
@@ -359,8 +362,8 @@ class RulesEngineTest {
           ),
         ),
       )
-    assertThat(engine.run(tx(payee = "b", importedPayee = "other"), context()).notes).isNull()
-    assertThat(engine.run(tx(payee = "b", importedPayee = "xenon"), context()).notes)
+    assertThat(engine.runNow(tx(payee = "b", importedPayee = "other"), context()).notes).isNull()
+    assertThat(engine.runNow(tx(payee = "b", importedPayee = "xenon"), context()).notes)
       .isEqualTo("ran")
   }
 
@@ -382,7 +385,7 @@ class RulesEngineTest {
           ),
         ),
       )
-    val result = engine.run(tx(importedPayee = "shop", amount = -1001, payee = "p"), context())
+    val result = engine.runNow(tx(importedPayee = "shop", amount = -1001, payee = "p"), context())
     assertThat(result.notes).isEqualTo("split")
     assertThat(result.payee).isNull()
     assertThat(result.subtransactions.map { it.amount.toLong() }).isEqualToList(-500L, -501L)

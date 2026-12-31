@@ -57,7 +57,9 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
 import kotlinx.coroutines.flow.Flow
@@ -177,6 +179,7 @@ internal constructor(
     }
 
   private var rules: LoadedRules? = null
+  private var rulesJob: Job? = null
   // What a new transaction started as
   private var initial: TransactionDraft? = null
   // What a restored draft of a saved transaction was based on, until it's loaded again
@@ -750,14 +753,29 @@ internal constructor(
     if (mutableIsWorking.value) return
     val current = currentDraft() ?: return
     val updated = current.withFields(makeCopy(current.fields))
-    val runsRules = field != null && target is New
-    val draft = if (runsRules) withRules(updated, field) else updated
-    mutableDraft.update { draft }
+    mutableDraft.update { updated }
+    if (field != null && target is New) runRules(field)
+  }
+
+  // Finishes before returning, unless a rule's formula has to query a balance. If the draft is
+  // edited in the meantime, the rules run again on the edited one
+  private fun runRules(updated: TransactionField) {
+    rulesJob?.cancel()
+    rulesJob =
+      viewModelScope.launch(start = UNDISPATCHED) {
+        do {
+          val draft = mutableDraft.value ?: return@launch
+          val ruled = withRules(draft, updated)
+        } while (!mutableDraft.compareAndSet(draft, ruled))
+      }
   }
 
   // As onUpdate() in upstream's TransactionEdit.tsx, which only runs rules on new transactions. A
   // rule that splits the transaction gives it its parts, unless it has some already
-  private fun withRules(draft: TransactionDraft, updated: TransactionField): TransactionDraft {
+  private suspend fun withRules(
+    draft: TransactionDraft,
+    updated: TransactionField,
+  ): TransactionDraft {
     val rules = rules ?: return draft
     val fields = draft.fields
     emptied = if (fields.isEmpty(updated)) emptied + updated else emptied - updated
@@ -786,6 +804,19 @@ internal constructor(
   fun save() {
     if (mutableIsWorking.value) return
     commitAmount()
+    val pendingRules = rulesJob?.takeIf { it.isActive }
+    if (pendingRules == null) {
+      saveDraft()
+    } else {
+      viewModelScope.launch {
+        pendingRules.join()
+        saveDraft()
+      }
+    }
+  }
+
+  private fun saveDraft() {
+    if (mutableIsWorking.value) return
     val draft = mutableDraft.value ?: return
     if (draft.splitDifference != null) return
     when (target) {

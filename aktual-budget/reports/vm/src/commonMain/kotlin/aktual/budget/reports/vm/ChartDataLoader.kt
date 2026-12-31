@@ -25,6 +25,7 @@ import aktual.budget.formula.FormulaFormat
 import aktual.budget.formula.FormulaValue
 import aktual.budget.formula.NumberValue
 import aktual.budget.formula.TextValue
+import aktual.budget.formula.formulaFormat
 import aktual.budget.model.AccountId
 import aktual.budget.model.Amount
 import aktual.budget.model.BudgetType

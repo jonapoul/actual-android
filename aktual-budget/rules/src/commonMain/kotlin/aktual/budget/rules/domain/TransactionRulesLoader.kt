@@ -20,10 +20,10 @@ interface TransactionRulesLoader {
 interface LoadedRules {
   val createdPayees: Map<PayeeId, String>
 
-  fun run(transaction: RuleTransaction): RuleTransaction
+  suspend fun run(transaction: RuleTransaction): RuleTransaction
 
   // Runs one rule's actions without checking its conditions. Null if any action is invalid
-  fun runActions(
+  suspend fun runActions(
     rule: RuleId,
     actions: List<RuleAction>,
     transaction: RuleTransaction,

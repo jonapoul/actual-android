@@ -19,4 +19,8 @@ internal data class RuleSubject(
   // A "set payee_name" action ran, so the payee should be looked up by [payeeName]. Upstream marks
   // this by setting the payee to the string "new"
   val newPayeePending: Boolean = false,
+  // The whole transaction as it was before any rules ran, which formulas take balances from
+  val original: RuleTransaction = transaction,
+  // For a split being built, the transaction it's split from
+  val splitParent: RuleTransaction? = null,
 )

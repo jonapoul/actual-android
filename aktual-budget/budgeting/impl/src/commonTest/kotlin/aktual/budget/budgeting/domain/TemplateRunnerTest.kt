@@ -24,6 +24,7 @@ import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.utils.BudgetSync
 import aktual.core.utils.Calendar
 import aktual.test.FakeBudgetFormatPreferences
+import aktual.test.TestCalendar
 import aktual.test.TestCoroutineContexts
 import aktual.test.inMemoryDriverFactory
 import app.cash.sqldelight.db.SqlDriver
@@ -228,9 +229,13 @@ internal class TemplateRunnerTest {
             formatPreferences = FakeBudgetFormatPreferences(),
             scheduleDao = ScheduleDao(database),
             rulesLoader =
-              TransactionRulesLoaderImpl(RulesDao(database), RuleContextDao(database)) {
-                "id"
-              },
+              TransactionRulesLoaderImpl(
+                RulesDao(database),
+                RuleContextDao(database),
+                TestCalendar(LocalDate(2026, 1, 1)),
+                FakeBudgetFormatPreferences(),
+                uuidGenerator = { "id" },
+              ),
           ),
       )
 

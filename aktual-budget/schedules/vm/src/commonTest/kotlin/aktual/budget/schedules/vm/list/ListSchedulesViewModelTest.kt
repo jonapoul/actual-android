@@ -32,8 +32,10 @@ import aktual.core.utils.Calendar
 import aktual.core.utils.UuidGenerator
 import aktual.prefs.SchedulePreferences
 import aktual.prefs.SchedulePreferencesImpl
+import aktual.test.FakeBudgetFormatPreferences
 import aktual.test.TestBudgetLocalPreferences
 import aktual.test.TestBudgetSync
+import aktual.test.TestCalendar
 import aktual.test.TestClock
 import aktual.test.TestCoroutineContexts
 import aktual.test.buildPreferences
@@ -644,6 +646,8 @@ class ListSchedulesViewModelTest {
               TransactionRulesLoaderImpl(
                 rulesDao = RulesDao(this),
                 contextDao = RuleContextDao(this),
+                calendar = TestCalendar(LocalDate(2026, 1, 1)),
+                formatPreferences = FakeBudgetFormatPreferences(),
                 uuidGenerator = uuidGenerator,
               ),
             uuidGenerator = uuidGenerator,
@@ -653,6 +657,8 @@ class ListSchedulesViewModelTest {
           TransactionRulesLoaderImpl(
             rulesDao = RulesDao(this),
             contextDao = RuleContextDao(this),
+            calendar = TestCalendar(LocalDate(2026, 1, 1)),
+            formatPreferences = FakeBudgetFormatPreferences(),
             uuidGenerator = uuidGenerator,
           ),
         calendar = TODAY,

@@ -7,6 +7,7 @@ import aktual.budget.model.RuleId
 import aktual.budget.model.ScheduleId
 import aktual.budget.model.Template
 import aktual.budget.rules.domain.RuleActions
+import aktual.budget.rules.domain.RuleFormulas
 import aktual.budget.rules.domain.RuleTransaction
 import aktual.budget.rules.domain.SnapshotRuleContext
 import kotlinx.datetime.LocalDate
@@ -22,7 +23,13 @@ internal class FakeScheduleData(
   val linkedRanges = mutableListOf<Pair<LocalDate, LocalDate>>()
 
   private val context =
-    SnapshotRuleContext(emptyList(), emptyList(), emptyMap(), uuidGenerator = { "id" })
+    SnapshotRuleContext(
+      accounts = emptyList(),
+      payees = emptyList(),
+      categoryGroups = emptyMap(),
+      formulas = RuleFormulas(calendar = { today }, balanceBefore = { _, _ -> 0L }),
+      uuidGenerator = { "id" },
+    )
 
   override fun schedule(template: Template.Schedule): TemplateSchedule? = schedules.firstOrNull {
     it.id == template.scheduleId || it.name == template.name

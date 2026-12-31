@@ -34,6 +34,7 @@ import aktual.budget.transactions.domain.NewTransaction
 import aktual.budget.transactions.domain.TransactionWriterImpl
 import aktual.budget.utils.BudgetSync
 import aktual.di.BudgetCoroutineScope
+import aktual.test.FakeBudgetFormatPreferences
 import aktual.test.TestCalendar
 import aktual.test.inMemoryDriverFactory
 import androidx.lifecycle.ViewModel
@@ -73,6 +74,8 @@ internal class AccountsTestScope(
         TransactionRulesLoaderImpl(
           rulesDao = RulesDao(database),
           contextDao = RuleContextDao(database),
+          calendar = TestCalendar(LocalDate(2026, 1, 1)),
+          formatPreferences = FakeBudgetFormatPreferences(),
           uuidGenerator = ::uuid,
         ),
       uuidGenerator = ::uuid,

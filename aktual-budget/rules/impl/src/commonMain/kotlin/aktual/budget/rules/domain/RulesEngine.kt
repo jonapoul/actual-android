@@ -53,7 +53,7 @@ class RulesEngine(
     get() = compiled.map { it.id }
 
   /** Runs every rule against [transaction], returning the transaction with their changes. */
-  fun run(transaction: RuleTransaction, context: RuleContext): RuleTransaction {
+  suspend fun run(transaction: RuleTransaction, context: RuleContext): RuleTransaction {
     // Upstream narrows the rules down with two indexes first, which also skips some rules that
     // would otherwise match. See CompiledRule.isCandidate
     val rules = compiled.filter { it.isCandidate(transaction) }
@@ -123,12 +123,12 @@ internal class CompiledRule(
     }
 
   // execActions in rule.ts
-  fun execActions(subject: RuleSubject, context: RuleContext): RuleSubject {
+  suspend fun execActions(subject: RuleSubject, context: RuleContext): RuleSubject {
     val parentActions = actions.filter { it.splitIndex == 0 }
     val childActions = actions.filter { it.splitIndex != 0 }
     val splitCount = maxOf(0, actions.maxOfOrNull { it.splitIndex } ?: 0) + 1
 
-    val result = parentActions.fold(subject) { s, action -> action.exec(s) }
+    val result = parentActions.fold(subject) { s, action -> action.exec(s, context) }
     return when {
       splitCount == 1 -> result
       // Rules with splits can't be applied to child transactions
@@ -144,7 +144,7 @@ internal class CompiledRule(
   }
 
   // execSplitActions in rule.ts
-  private fun execSplitActions(
+  private suspend fun execSplitActions(
     actions: List<CompiledAction>,
     subject: RuleSubject,
     context: RuleContext,
@@ -153,17 +153,20 @@ internal class CompiledRule(
     // splitTransaction in packages/loot-core/src/shared/transactions.ts clears the parent's payee
     val parent = original.copy(isParent = true, payee = null)
 
+    fun child(transaction: RuleTransaction) =
+      RuleSubject(transaction, original = subject.original, splitParent = original)
+
     // The first child stands in for split index 0, which belongs to the parent's actions. It's
     // dropped at the end
-    val children = mutableListOf(RuleSubject(makeChild(parent, payee = original.payee)))
+    val children = mutableListOf(child(makeChild(parent, payee = original.payee)))
     for (action in actions) {
       if (action.splitIndex < 1) continue
       while (action.splitIndex >= children.size) {
         // addSplitTransaction copies the payee of the split before
         val payee = children.lastOrNull()?.transaction?.payee ?: parent.payee
-        children += RuleSubject(makeChild(parent, payee))
+        children += child(makeChild(parent, payee))
       }
-      children[action.splitIndex] = action.exec(children[action.splitIndex])
+      children[action.splitIndex] = action.exec(children[action.splitIndex], context)
     }
 
     val splitAmounts = actions.filterIsInstance<CompiledAction.SetSplitAmount>()
@@ -300,7 +303,7 @@ internal class CompiledRule(
  * for the rule editor's "Apply actions"
  */
 class RuleActions private constructor(private val rule: CompiledRule) {
-  fun run(transaction: RuleTransaction, context: RuleContext): RuleTransaction =
+  suspend fun run(transaction: RuleTransaction, context: RuleContext): RuleTransaction =
     rule.execActions(transaction.toSubject(context), context).resolvePayee(context).transaction
 
   companion object {
