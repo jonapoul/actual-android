@@ -78,6 +78,7 @@ internal constructor(
     }
 
   private var syncJob: Job? = null
+  private var passwordJob: Job? = null
   private var logStatesJob: Job? = null
 
   init {
@@ -87,6 +88,7 @@ internal constructor(
 
   override fun onCleared() {
     syncJob?.cancel()
+    passwordJob?.cancel()
     logStatesJob?.cancel()
 
     with(files) {
@@ -121,7 +123,7 @@ internal constructor(
     }
 
     setStepState(ValidatingDatabase, IndefiniteProgress)
-    viewModelScope.launch {
+    passwordJob = viewModelScope.launch {
       val path = cachedData.encryptedPath
       val result = decrypter.decrypt(budgetId, state.input, meta, keyId, path)
       if (result == null) {
@@ -136,6 +138,7 @@ internal constructor(
   fun start() {
     log.d { "start" }
     syncJob?.cancel()
+    passwordJob?.cancel()
     logStatesJob?.cancel()
     mutableSteps.update { defaultStates() }
     dismissKeyPasswordDialog()

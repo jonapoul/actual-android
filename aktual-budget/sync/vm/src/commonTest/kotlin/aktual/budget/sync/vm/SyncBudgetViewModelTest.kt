@@ -30,15 +30,20 @@ import app.cash.burst.InterceptTest
 import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.headersOf
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import okio.FileSystem.Companion.SYSTEM
 
@@ -46,6 +51,8 @@ class SyncBudgetViewModelTest {
   @InterceptTest val temporaryFolder = TemporaryFolder()
 
   private val imported = CompletableDeferred<BudgetId>()
+  private val keyRequested = CompletableDeferred<Unit>()
+  private var keyGate: CompletableDeferred<Unit>? = null
 
   private fun runVmTest(action: suspend TestScope.(SyncBudgetViewModel) -> Unit) = runTest {
     val contexts = TestCoroutineContexts(standardDispatcher)
@@ -55,7 +62,11 @@ class SyncBudgetViewModelTest {
     val engine = MockEngine { request ->
       when (request.url.encodedPath) {
         "/sync/get-user-file-info" -> respondJson(USER_FILE_RESPONSE)
-        "/sync/user-get-key" -> respondJson(TEST_KEY_RESPONSE)
+        "/sync/user-get-key" -> {
+          keyRequested.complete(Unit)
+          keyGate?.await()
+          respondJson(TEST_KEY_RESPONSE)
+        }
         "/sync/download-user-file" ->
           respond(
             content = FILE_CONTENT,
@@ -178,6 +189,33 @@ class SyncBudgetViewModelTest {
     }
 
     assertThat(imported.await()).isEqualTo(BUDGET_ID)
+  }
+
+  @Test
+  fun `Retrying stops a password check that's still running`() = runVmTest { viewModel ->
+    val gate = CompletableDeferred<Unit>()
+    keyGate = gate
+    viewModel.passwordState.test {
+      assertThat(awaitItem()).isEqualTo(Inactive)
+      assertThat(awaitItem()).isEqualTo(Active(Empty))
+      viewModel.enterKeyPassword(TEST_KEY_PASSWORD)
+      assertThat(awaitItem()).isEqualTo(Active(TEST_KEY_PASSWORD))
+      viewModel.confirmKeyPassword()
+      assertThat(awaitItem()).isEqualTo(Inactive)
+      keyRequested.await()
+
+      viewModel.start()
+      assertThat(awaitItem()).isEqualTo(Active(Empty))
+    }
+
+    gate.complete(Unit)
+    // Real time, since the mock engine doesn't run on the test scheduler
+    val import =
+      withContext(Dispatchers.Default) {
+        withTimeoutOrNull(500.milliseconds) { imported.await() }
+      }
+    assertThat(import).isNull()
+    assertThat(viewModel.stepStates.value[ValidatingDatabase]).isEqualTo(NeedsPassword)
   }
 
   private companion object {
