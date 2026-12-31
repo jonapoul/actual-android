@@ -32,6 +32,8 @@ internal constructor(
 
     data class IOFailure(override val reason: String) : Failure
 
+    data class OtherFailure(override val reason: String) : Failure
+
     data class HttpFailure(val failureReason: FailureReason) : Failure {
       override val reason: String
         get() = failureReason.reason
@@ -64,7 +66,11 @@ internal constructor(
         Result.IOFailure(requireMessage())
       }
 
-      else -> throw this
+      // E.g. a login page from a proxy in front of the server. Ktor's message has several lines
+      else -> {
+        log.e(TAG, this) { "Unexpected reply fetching UserFile of $budgetId" }
+        Result.OtherFailure(requireMessage().lineSequence().first())
+      }
     }
 
   // The body isn't always JSON, e.g. a 403 comes back as HTML

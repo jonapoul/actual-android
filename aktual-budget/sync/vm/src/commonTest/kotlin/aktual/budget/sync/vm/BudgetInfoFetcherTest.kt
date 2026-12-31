@@ -150,6 +150,21 @@ class BudgetInfoFetcherTest {
     assertThatFetchResult().isInstanceOf<Result.IOFailure>()
   }
 
+  @Test
+  fun `Handle a web page instead of JSON`() = runFetcherTest {
+    // given a login page from a proxy in front of the server
+    mockEngine += {
+      respond(
+        content = "<html>Log in</html>",
+        status = OK,
+        headers = headersOf(HttpHeaders.ContentType, "text/html"),
+      )
+    }
+
+    // then
+    assertThatFetchResult().isInstanceOf<Result.Failure>()
+  }
+
   private suspend fun assertThatFetchResult() = assertThat(budgetInfoFetcher.fetch(BUDGET_ID))
 
   private companion object {
