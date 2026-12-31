@@ -27,7 +27,6 @@ import aktual.core.ui.formattedString
 import aktual.core.ui.radioButton
 import aktual.core.ui.scrollbar
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Alignment.Companion.End
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -210,7 +210,7 @@ private fun ScheduleItem(
   ListItem(
     modifier =
       modifier
-        .background(background)
+        .drawBehind { drawRect(background) }
         .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
     content = {
       Text(

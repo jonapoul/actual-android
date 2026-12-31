@@ -24,7 +24,8 @@ import aktual.theme.DarkColors
 import aktual.theme.LightColors
 import aktual.theme.MidnightColors
 import androidx.compose.animation.CapturedAnimatedVisibility
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -175,15 +176,16 @@ private fun sampleTextStyle(): TextStyle = typography.labelSmall.copy(fontSize =
 
 @Composable
 private fun Thumbnail(swatch: ThemeSwatch) {
-  val background by animateColorAsState(swatch.background)
-  val text by animateColorAsState(swatch.text)
-  val surface by animateColorAsState(swatch.surface)
-  val surfaceBorder by animateColorAsState(swatch.surfaceBorder)
-  val surfaceText by animateColorAsState(swatch.surfaceText)
-  val positive by animateColorAsState(swatch.positive)
-  val negative by animateColorAsState(swatch.negative)
-  val accent by animateColorAsState(swatch.accent)
-  val accentText by animateColorAsState(swatch.accentText)
+  val transition = updateTransition(swatch, label = "ThemeSwatch")
+  val background by transition.animateColor(label = "background") { it.background }
+  val text by transition.animateColor(label = "text") { it.text }
+  val surface by transition.animateColor(label = "surface") { it.surface }
+  val surfaceBorder by transition.animateColor(label = "surfaceBorder") { it.surfaceBorder }
+  val surfaceText by transition.animateColor(label = "surfaceText") { it.surfaceText }
+  val positive by transition.animateColor(label = "positive") { it.positive }
+  val negative by transition.animateColor(label = "negative") { it.negative }
+  val accent by transition.animateColor(label = "accent") { it.accent }
+  val accentText by transition.animateColor(label = "accentText") { it.accentText }
 
   Column(
     modifier =

@@ -5,6 +5,7 @@ import aktual.di.AppScope
 import aktual.di.ViewModelContext
 import aktual.di.newScope
 import aktual.prefs.vm.inspect.ThemeProperty
+import aktual.prefs.vm.inspect.search.SearchThemeState.NoResults
 import aktual.prefs.vm.inspect.search.SearchThemeState.Results
 import aktual.prefs.vm.inspect.toHexString
 import aktual.prefs.vm.theme.properties
@@ -69,7 +70,7 @@ internal constructor(
         .sortedBy { !it.name.contains(trimmed, ignoreCase = true) }
 
     return if (matching.isEmpty()) {
-      NoResults
+      NoResults(trimmed)
     } else {
       Results(trimmed, matching.toImmutableList())
     }

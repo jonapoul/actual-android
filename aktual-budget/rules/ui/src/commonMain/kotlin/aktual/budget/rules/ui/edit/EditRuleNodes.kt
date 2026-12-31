@@ -75,9 +75,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontStyle.Companion.Italic
@@ -215,7 +215,7 @@ private fun ConditionsOpChip(
   var showMenu by remember { mutableStateOf(false) }
   Box {
     Chip(
-      modifier = Modifier.alpha(enabledAlpha(isEnabled)),
+      modifier = Modifier.enabledAlpha(isEnabled),
       text = op.string(),
       size = Small,
       textStyle = typography.bodySmall,
@@ -367,7 +367,7 @@ private fun SplitHeader(
     modifier =
       modifier
         .fillMaxWidth()
-        .alpha(enabledAlpha(isEnabled))
+        .enabledAlpha(isEnabled)
         .clip(CardShape)
         .clickable(enabled = onClick != null, onClick = { onClick?.invoke() })
         .padding(vertical = Dimens.Medium),
@@ -416,7 +416,7 @@ private fun RuleCard(
   isLoading: Boolean = false,
 ) =
   CardColumn(
-    modifier = modifier.fillMaxWidth().alpha(enabledAlpha(isEnabled)),
+    modifier = modifier.fillMaxWidth().enabledAlpha(isEnabled),
     verticalArrangement = Arrangement.spacedBy(Dimens.Small),
     onClick = onClick,
   ) {
@@ -466,9 +466,9 @@ private fun RuleAction.needsNames(): Boolean =
 
 // Fades things out while the rule is saving, to match the stage toggle and add buttons
 @Composable
-private fun enabledAlpha(isEnabled: Boolean): Float {
-  val alpha by animateFloatAsState(if (isEnabled) 1f else DisabledAlpha)
-  return alpha
+private fun Modifier.enabledAlpha(isEnabled: Boolean): Modifier {
+  val fadeAlpha by animateFloatAsState(if (isEnabled) 1f else DisabledAlpha)
+  return graphicsLayer { alpha = fadeAlpha }
 }
 
 private const val DisabledAlpha = 0.5f
@@ -493,7 +493,7 @@ private fun ScheduleCard(
   modifier: Modifier = Modifier,
 ) =
   CardColumn(
-    modifier = modifier.fillMaxWidth().alpha(enabledAlpha(isEnabled)),
+    modifier = modifier.fillMaxWidth().enabledAlpha(isEnabled),
     verticalArrangement = Arrangement.spacedBy(Dimens.Small),
     onClick = onOpen.takeIf { schedule != null && isEnabled },
   ) {

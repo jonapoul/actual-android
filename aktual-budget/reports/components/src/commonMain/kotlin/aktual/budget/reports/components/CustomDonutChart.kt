@@ -167,14 +167,17 @@ internal fun CustomDonutChart(
       val hole =
         (minOf(maxWidth, maxHeight) / 2 - SelectedGrowth) * HOLE_FRACTION -
           SelectedGrowth * INWARD_GROWTH
+      // Keyed by index, so new data for the same slice updates in place instead of fading
       AnimatedContent(
         modifier = Modifier.width(hole * 2 * DETAILS_WIDTH_FRACTION),
-        targetState = selected,
+        targetState =
+          slices.getOrNull(selected)?.let { slice ->
+            SelectedSlice(selected, slice, metric, Percent(values[selected], values.sum()))
+          },
+        contentKey = { it?.index },
         transitionSpec = { fadeIn() togetherWith fadeOut() },
-      ) { index ->
-        slices.getOrNull(index)?.let { slice ->
-          SelectedDetails(slice, metric, Percent(values[index], values.sum()))
-        }
+      ) { details ->
+        details?.let { SelectedDetails(it.slice, it.metric, it.percent) }
       }
     }
 
@@ -413,6 +416,13 @@ private fun rememberEmphasis(
   }
   return emphasis
 }
+
+private data class SelectedSlice(
+  val index: Int,
+  val slice: CustomBar,
+  val metric: CustomMetric,
+  val percent: Percent,
+)
 
 // Builds each slice from its emphasis when drawn, so animating it only redraws the chart. Slices
 // are cached until their emphasis changes. Each label pair is the usual one and the selected one

@@ -8,6 +8,7 @@ import aktual.di.ViewModelContext
 import aktual.di.newScope
 import aktual.prefs.vm.OpenBudgetFlags
 import aktual.prefs.vm.OpenBudgetName
+import aktual.prefs.vm.search.SearchSettingsState.NoResults
 import aktual.prefs.vm.search.SearchSettingsState.Results
 import aktual.prefs.vm.security.ShouldShowSecuritySettings
 import aktual.updates.NightlyUpdates
@@ -142,7 +143,7 @@ internal constructor(
         .toImmutableList()
 
     return if (matching.isEmpty()) {
-      NoResults
+      NoResults(trimmed)
     } else {
       Results(trimmed, matching)
     }

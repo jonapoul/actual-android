@@ -2,19 +2,19 @@ package aktual.prefs.ui
 
 import aktual.budget.model.Amount
 import aktual.core.icons.AktualIcons
-import aktual.core.icons.CheveronDown
 import aktual.core.icons.Split
 import aktual.core.l10n.Strings
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.typography
 import aktual.core.ui.ColorParameters
+import aktual.core.ui.ExpandChevron
+import aktual.core.ui.ExpandChevronStyle.DownToUp
 import aktual.core.ui.PreviewWithColors
 import aktual.core.ui.formatted
 import aktual.core.ui.formattedString
 import aktual.theme.Colors
 import aktual.theme.hasAlternateRowColour
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
@@ -108,7 +107,6 @@ private fun SampleRow(transaction: SampleTransaction, color: Color, expanded: Bo
 
 @Composable
 private fun SplitLabel(expanded: Boolean) {
-  val rotation by animateFloatAsState(if (expanded) HALF_TURN else 0f)
   Row(verticalAlignment = CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
     Icon(
       modifier = Modifier.size(SplitIconSize),
@@ -123,10 +121,11 @@ private fun SplitLabel(expanded: Boolean) {
       color = colors.textTertiary,
       maxLines = 1,
     )
-    Icon(
-      modifier = Modifier.size(SplitIconSize).rotate(rotation),
-      imageVector = AktualIcons.CheveronDown,
+    ExpandChevron(
+      isExpanded = expanded,
       contentDescription = null,
+      modifier = Modifier.size(SplitIconSize),
+      style = DownToUp,
       tint = colors.textTertiary,
     )
   }
@@ -157,7 +156,6 @@ private fun AmountText(amount: Amount, style: TextStyle) =
     color = if (amount.isPositive()) colors.numberPositive else colors.numberNegative,
   )
 
-private const val HALF_TURN = 180f
 private val SplitIconSize = 12.dp
 
 // Lines the parts up with the payee, past the swatch

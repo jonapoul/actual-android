@@ -64,7 +64,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -325,8 +324,10 @@ private fun LazyItemScope.DraggableLine(
   val modifier =
     Modifier.zIndex(if (isDragged) 1f else 0f)
       .then(if (isDragged) Modifier else Modifier.animateItem())
-      .graphicsLayer { translationY = drag.offsetOf(line.key) }
-      .shadow(elevation)
+      .graphicsLayer {
+        translationY = drag.offsetOf(line.key)
+        shadowElevation = elevation.toPx()
+      }
       .semantics {
         customActions = buildList {
           if (drag.canMoveBy(line, -1)) {

@@ -9,6 +9,7 @@ import aktual.budget.payees.ui.showLocationRestoreFailed
 import aktual.budget.payees.vm.locations.PayeeLocationsEvent.Deleted
 import aktual.budget.payees.vm.locations.SearchPayeeLocationsState
 import aktual.budget.payees.vm.locations.SearchPayeeLocationsState.Failure
+import aktual.budget.payees.vm.locations.SearchPayeeLocationsState.NoResults
 import aktual.budget.payees.vm.locations.SearchPayeeLocationsState.Results
 import aktual.budget.payees.vm.locations.SearchPayeeLocationsViewModel
 import aktual.core.icons.AktualIcons
@@ -125,10 +126,10 @@ private fun SearchPayeeLocationsScaffold(
 
         Loading -> ShimmerResults()
 
-        NoResults ->
+        is NoResults ->
           SearchMessage(
             icon = MaterialIcons.SearchOff,
-            text = Strings.payeesLocationsSearchNoResults(query.trim()),
+            text = Strings.payeesLocationsSearchNoResults(animatedState.query),
           )
 
         is Failure ->
@@ -231,7 +232,7 @@ private class SearchPayeeLocationsProvider :
   ColorParamsProvider<SearchPayeeLocationsParams>(
     "No query" to SearchPayeeLocationsParams(query = "", state = NoQuery),
     "Loading" to SearchPayeeLocationsParams(query = "t", state = Loading),
-    "No results" to SearchPayeeLocationsParams(query = "xyz", state = NoResults),
+    "No results" to SearchPayeeLocationsParams(query = "xyz", state = NoResults("xyz")),
     "Failure" to
       SearchPayeeLocationsParams(query = "t", state = Failure("Database connection lost")),
     "Results" to

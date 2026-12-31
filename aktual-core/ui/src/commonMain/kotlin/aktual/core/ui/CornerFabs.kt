@@ -44,9 +44,9 @@ import androidx.compose.ui.Alignment.Companion.BottomEnd
 import androidx.compose.ui.Alignment.Companion.BottomStart
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color.Companion.Transparent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -166,7 +166,7 @@ private fun ExpandingSearchFab(
   val themeColors = AktualTheme.colors
   val buttonColors = themeColors.fabColors(Tonal, Idle)
   val border = themeColors.buttonBorder(Tonal, isEnabled = true)
-  val alpha by animateFloatAsState(if (isFaded) FAB_FADED_ALPHA else 1f)
+  val fadeAlpha by animateFloatAsState(if (isFaded) FAB_FADED_ALPHA else 1f)
   val focusManager = LocalFocusManager.current
 
   AnimatedVisibility(
@@ -178,7 +178,7 @@ private fun ExpandingSearchFab(
     // Size animates before fillMaxWidth applies, so the background grows with it
     Row(
       modifier =
-        Modifier.alpha(alpha)
+        Modifier.graphicsLayer { alpha = fadeAlpha }
           .clip(RounderCardShape)
           .background(buttonColors.containerColor)
           .then(if (border != null) Modifier.border(border, RounderCardShape) else Modifier)
