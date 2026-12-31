@@ -23,6 +23,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import okio.Path
@@ -46,7 +47,7 @@ class RunLevelTransitionTest {
       init(listOf(appGraph))
       onServerChosen(SERVER_URL)
       onLoggedIn(LOGIN_TOKEN)
-      onBudget(BUDGET_ID, DB_METADATA)
+      runBlocking { onBudget(BUDGET_ID, DB_METADATA) }
     }
   }
 
@@ -75,14 +76,14 @@ class RunLevelTransitionTest {
 
   // Closing a budget graph also ran the parent graphs' closeables, cancelling the app-wide scope
   @Test
-  fun switchingBudgetKeepsAppScopeActive() {
+  fun switchingBudgetKeepsAppScopeActive() = runTest {
     appGraph.runLevelController.onBudget(SECOND_BUDGET_ID, SECOND_DB_METADATA)
     assertThat(appGraph.coroutineScope.isActive).isTrue()
   }
 
   // Opening a budget without a cloud file id threw, so local-only budgets couldn't be opened
   @Test
-  fun openingLocalOnlyBudget() {
+  fun openingLocalOnlyBudget() = runTest {
     val id = BudgetId("local-only")
     val budget = appGraph.runLevelController.onBudget(id, DbMetadata(budgetName = "Local"))
     budget.budgetSync.schedule()
@@ -111,7 +112,7 @@ class RunLevelTransitionTest {
   }
 
   @Test
-  fun switchingBudgetCancelsPreviousBudgetScope() {
+  fun switchingBudgetCancelsPreviousBudgetScope() = runTest {
     val budgetScope = requireNotNull(appGraph.runLevelState[BudgetGraph::class]).coroutineScope
     appGraph.runLevelController.onBudget(SECOND_BUDGET_ID, SECOND_DB_METADATA)
     assertThat(budgetScope.isActive).isFalse()

@@ -23,7 +23,7 @@ class FakeRunLevelController(
     return FakeLoggedInGraph(token)
   }
 
-  override fun onBudget(id: BudgetId, metadata: DbMetadata): BudgetGraph {
+  override suspend fun onBudget(id: BudgetId, metadata: DbMetadata): BudgetGraph {
     openedBudgets += id
     return budgetGraph
   }
@@ -40,7 +40,8 @@ class FakeRunLevelController(
 
   override fun onServerChosen(url: ServerUrl): ServerChosenGraph = error("Unused")
 
-  override fun onOfflineBudget(id: BudgetId, metadata: DbMetadata): BudgetGraph = error("Unused")
+  override suspend fun onOfflineBudget(id: BudgetId, metadata: DbMetadata): BudgetGraph =
+    error("Unused")
 
   override fun onBudgetClosed() = error("Unused")
 

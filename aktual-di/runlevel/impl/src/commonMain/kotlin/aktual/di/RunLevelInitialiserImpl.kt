@@ -1,6 +1,6 @@
 package aktual.di
 
-import aktual.budget.db.SqlDriverFactory
+import aktual.budget.db.BudgetDriverOpener
 import aktual.budget.utils.BudgetFiles
 import aktual.core.model.BudgetServer
 import aktual.prefs.AppPreferences
@@ -12,7 +12,7 @@ internal constructor(
   private val preferences: AppPreferences,
   private val files: BudgetFiles,
   private val runLevelController: RunLevelController,
-  private val driverFactory: SqlDriverFactory,
+  private val driverOpener: BudgetDriverOpener,
 ) : RunLevelInitialiser {
   override suspend operator fun invoke(appGraph: AppGraph) {
     val graphs = mutableListOf<AktualGraph>(appGraph)
@@ -32,7 +32,7 @@ internal constructor(
     val budgetId = preferences.lastOpenedBudgetId.get() ?: return
     files.readMetadata(budgetId, url)?.let { metadata ->
       // only open the driver once we know the metadata exists, otherwise it would leak
-      val driver = driverFactory.create(budgetId, url)
+      val driver = driverOpener.open(budgetId, url)
       val server = BudgetServer.Remote(url, token)
       add(appGraph.budgetGraphFactory.create(budgetId, server, metadata, driver))
     }
