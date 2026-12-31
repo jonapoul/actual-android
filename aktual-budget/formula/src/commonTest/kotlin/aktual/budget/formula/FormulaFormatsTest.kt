@@ -1,7 +1,5 @@
-package aktual.budget.reports.vm
+package aktual.budget.formula
 
-import aktual.budget.formula.FormulaFormat
-import aktual.budget.formula.NARROW_NO_BREAK_SPACE
 import aktual.budget.model.CurrencyConfig
 import aktual.budget.model.NumberFormatConfig
 import assertk.assertThat

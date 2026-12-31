@@ -14,6 +14,8 @@ import aktual.budget.model.RuleId
 import aktual.budget.model.TransactionId
 import aktual.budget.rules.domain.TransactionRule
 import aktual.budget.rules.domain.TransactionRulesLoaderImpl
+import aktual.test.FakeBudgetFormatPreferences
+import aktual.test.TestCalendar
 import assertk.all
 import assertk.assertThat
 import assertk.assertions.containsExactly
@@ -147,6 +149,8 @@ internal class RuleMatcherTest {
         TransactionRulesLoaderImpl(
           rulesDao = RulesDao(database),
           contextDao = RuleContextDao(database),
+          calendar = TestCalendar(LocalDate(2026, 1, 1)),
+          formatPreferences = FakeBudgetFormatPreferences(),
           uuidGenerator = { "new-${nextId++}" },
         ),
       writer = writer,

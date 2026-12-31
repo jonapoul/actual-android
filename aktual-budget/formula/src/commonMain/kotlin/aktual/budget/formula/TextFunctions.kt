@@ -15,6 +15,33 @@ internal val TEXT_FUNCTIONS: Map<String, FormulaFunction> =
     "LEN" to formulaFunction(Param(Text)) { args -> NumberValue(args.text(0).length.toDouble()) },
     "LOWER" to formulaFunction(Param(Text)) { args -> TextValue(args.text(0).lowercase()) },
     "UPPER" to formulaFunction(Param(Text)) { args -> TextValue(args.text(0).uppercase()) },
+    "T" to
+      formulaFunction(Param(Scalar)) { args ->
+        val value = args.value(0)
+        if (value is TextValue || value is ErrorValue) value else TextValue("")
+      },
+    "N" to
+      formulaFunction(Param(Anything)) { args ->
+        when (val value = args.value(0).toScalar()) {
+          is NumberValue,
+          is ErrorValue -> value
+          is BooleanValue -> coerceToNumber(value)
+          is TextValue,
+          EmptyValue,
+          is ArrayValue -> NumberValue(0.0)
+        }
+      },
+    "VALUE" to
+      formulaFunction(Param(Scalar)) { args ->
+        when (val value = args.value(0)) {
+          is NumberValue,
+          is ErrorValue -> value
+          is TextValue -> textToValue(value.value)
+          is BooleanValue,
+          EmptyValue,
+          is ArrayValue -> ErrorValue(Value, NumberCoercion)
+        }
+      },
     "CLEAN" to
       formulaFunction(Param(Text)) { args ->
         TextValue(args.text(0).filterNot { it < FIRST_PRINTABLE })
@@ -299,3 +326,16 @@ private fun replaceOccurrence(
 
 // Decomposes the text and drops the combining accents
 internal expect fun stripAccents(text: String): String
+
+// Unlike the usual coercion, blank text isn't 0 and brackets make a number negative
+private fun textToValue(text: String): FormulaValue {
+  val trimmed = text.trim()
+  val bracketed = BRACKETED.matchEntire(trimmed)?.let { blankToNull(it.groupValues[1]) }
+  val number =
+    bracketed?.let(::textToNumber)?.let { -it } ?: blankToNull(trimmed)?.let(::textToNumber)
+  return number?.let(::NumberValue) ?: ErrorValue(Value, NumberCoercion)
+}
+
+private fun blankToNull(text: String): String? = text.trim().ifEmpty { null }
+
+private val BRACKETED = Regex("""\(([^()]+)\)""")

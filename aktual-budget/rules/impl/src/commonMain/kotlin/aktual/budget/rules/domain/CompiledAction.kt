@@ -2,6 +2,13 @@
 
 package aktual.budget.rules.domain
 
+import aktual.budget.formula.ArrayValue
+import aktual.budget.formula.BooleanValue
+import aktual.budget.formula.EmptyValue
+import aktual.budget.formula.ErrorValue
+import aktual.budget.formula.FormulaValue
+import aktual.budget.formula.NumberValue
+import aktual.budget.formula.TextValue
 import aktual.budget.model.AccountGroupId
 import aktual.budget.model.AccountId
 import aktual.budget.model.Amount
@@ -10,6 +17,8 @@ import aktual.budget.model.CategoryId
 import aktual.budget.model.PayeeId
 import aktual.budget.model.RuleAction
 import aktual.budget.model.ScheduleId
+import aktual.core.model.jsNumberToString
+import aktual.log
 import kotlin.math.roundToLong
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.JsonNull
@@ -27,7 +36,7 @@ internal sealed interface CompiledAction {
   // Zero for actions on the whole transaction, otherwise the 1-based split the action builds
   val splitIndex: Int
 
-  fun exec(subject: RuleSubject): RuleSubject
+  suspend fun exec(subject: RuleSubject, context: RuleContext): RuleSubject
 
   data class SetField(
     val field: RuleField,
@@ -35,7 +44,7 @@ internal sealed interface CompiledAction {
     override val splitIndex: Int,
   ) : CompiledAction {
     @Suppress("CyclomaticComplexMethod")
-    override fun exec(subject: RuleSubject): RuleSubject {
+    override suspend fun exec(subject: RuleSubject, context: RuleContext): RuleSubject {
       val transaction = subject.transaction
       return when (field) {
         Account ->
@@ -78,13 +87,55 @@ internal sealed interface CompiledAction {
     }
   }
 
+  data class SetFormula(
+    val field: RuleField,
+    val formula: String,
+    override val splitIndex: Int,
+  ) : CompiledAction {
+    override suspend fun exec(subject: RuleSubject, context: RuleContext): RuleSubject {
+      // Upstream ignores the result for ids, like payees and categories
+      if (field.type == Id || field.type == Saved) return subject
+      val result = context.formulas.evaluate(formula, subject, context)
+      val value = if (result is ErrorValue) null else result.toFieldValue()
+      if (value == null) {
+        val problem = (result as? ErrorValue)?.type ?: "wrong type of result"
+        log.w { "Formula for $field failed, leaving it unchanged: $problem" }
+        return subject
+      }
+      return SetField(field, value, splitIndex).exec(subject, context)
+    }
+
+    private fun FormulaValue.toFieldValue(): JsonPrimitive? =
+      when (field.type) {
+        FieldType.Number -> toNumberOrNull()?.let { JsonPrimitive(jsRound(it * CENTS)) }
+        Date -> JsonPrimitive(asString()).takeIf { it.date() != null }
+        FieldType.Boolean -> JsonPrimitive(asString().equals("true", ignoreCase = true))
+        FieldType.String -> JsonPrimitive(asString())
+        Id,
+        Saved -> null
+      }
+  }
+
+  data class SetSplitFormula(val formula: String?, override val splitIndex: Int) : CompiledAction {
+    override suspend fun exec(subject: RuleSubject, context: RuleContext): RuleSubject {
+      val amount =
+        formula?.let { context.formulas.evaluate(it, subject, context) }?.toNumberOrNull()
+      if (amount == null) {
+        log.w { "Formula for split $splitIndex didn't give an amount, leaving it unchanged" }
+        return subject
+      }
+      val transaction = subject.transaction.copy(amount = Amount(jsRound(amount * CENTS)))
+      return subject.copy(transaction = transaction)
+    }
+  }
+
   data class SetSplitAmount(
     val method: RuleAction.Method?,
     val value: Double?,
     override val splitIndex: Int,
   ) : CompiledAction {
     // Percentages and remainders are shared out once every split exists, see RulesEngine
-    override fun exec(subject: RuleSubject): RuleSubject =
+    override suspend fun exec(subject: RuleSubject, context: RuleContext): RuleSubject =
       if (method == FixedAmount && value != null) {
         subject.copy(transaction = subject.transaction.copy(amount = Amount(value.roundToLong())))
       } else {
@@ -94,12 +145,12 @@ internal sealed interface CompiledAction {
 
   data class LinkSchedule(val schedule: ScheduleId?, override val splitIndex: Int) :
     CompiledAction {
-    override fun exec(subject: RuleSubject) =
+    override suspend fun exec(subject: RuleSubject, context: RuleContext) =
       subject.copy(transaction = subject.transaction.copy(schedule = schedule))
   }
 
   data class PrependNotes(val text: String, override val splitIndex: Int) : CompiledAction {
-    override fun exec(subject: RuleSubject): RuleSubject {
+    override suspend fun exec(subject: RuleSubject, context: RuleContext): RuleSubject {
       val notes = subject.transaction.notes
       val updated = if (notes.isNullOrEmpty()) text else text + notes
       return subject.copy(transaction = subject.transaction.copy(notes = updated))
@@ -107,7 +158,7 @@ internal sealed interface CompiledAction {
   }
 
   data class AppendNotes(val text: String, override val splitIndex: Int) : CompiledAction {
-    override fun exec(subject: RuleSubject): RuleSubject {
+    override suspend fun exec(subject: RuleSubject, context: RuleContext): RuleSubject {
       val notes = subject.transaction.notes
       val updated = if (notes.isNullOrEmpty()) text else notes + text
       return subject.copy(transaction = subject.transaction.copy(notes = updated))
@@ -115,14 +166,13 @@ internal sealed interface CompiledAction {
   }
 
   data class DeleteTransaction(override val splitIndex: Int) : CompiledAction {
-    override fun exec(subject: RuleSubject) =
+    override suspend fun exec(subject: RuleSubject, context: RuleContext) =
       subject.copy(transaction = subject.transaction.copy(tombstone = true))
   }
 
-  // TODO(#1681): Handlebars templates and HyperFormula formulas aren't supported, so these
-  // actions are skipped
+  // TODO: Handlebars templates aren't supported, so these actions are skipped
   data class Unsupported(val reason: String, override val splitIndex: Int) : CompiledAction {
-    override fun exec(subject: RuleSubject) = subject
+    override suspend fun exec(subject: RuleSubject, context: RuleContext) = subject
   }
 
   companion object {
@@ -135,7 +185,7 @@ internal sealed interface CompiledAction {
         RuleAction.Op.SetSplitAmount -> {
           val method = action.options?.method
           if (method == Formula) {
-            Unsupported("split amount formula", splitIndex)
+            SetSplitFormula(action.options?.formula?.ifEmpty { null }, splitIndex)
           } else {
             SetSplitAmount(method, value?.takeIf { !it.isString }?.doubleOrNull, splitIndex)
           }
@@ -161,8 +211,9 @@ internal sealed interface CompiledAction {
       }
 
       val options = action.options
+      val formula = options?.formula
       return when {
-        !options?.formula.isNullOrEmpty() -> Unsupported("formula for $field", splitIndex)
+        !formula.isNullOrEmpty() -> SetFormula(field, formula, splitIndex)
         !options?.template.isNullOrEmpty() -> Unsupported("template for $field", splitIndex)
         field.type == Id -> {
           val id = value.text()
@@ -174,6 +225,19 @@ internal sealed interface CompiledAction {
     }
   }
 }
+
+private const val CENTS = 100
+
+// JavaScript's String(value)
+private fun FormulaValue.asString(): String =
+  when (this) {
+    is TextValue -> value
+    is NumberValue -> jsNumberToString(value)
+    is BooleanValue -> value.toString()
+    is ArrayValue -> topLeft.asString()
+    EmptyValue,
+    is ErrorValue -> ""
+  }
 
 private fun JsonPrimitive?.text(): String? = this?.contentOrNull
 

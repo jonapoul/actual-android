@@ -28,6 +28,7 @@ import aktual.budget.utils.BudgetSync
 import aktual.budget.utils.SyncEvents
 import aktual.core.utils.UuidGenerator
 import aktual.di.BudgetCoroutineScope
+import aktual.test.FakeBudgetFormatPreferences
 import aktual.test.TestBudgetLocalPreferences
 import aktual.test.TestBudgetSync
 import aktual.test.TestCalendar
@@ -544,6 +545,8 @@ class ScheduleAdvancerTest {
             TransactionRulesLoaderImpl(
               rulesDao = RulesDao(this),
               contextDao = RuleContextDao(this),
+              calendar = TestCalendar(LocalDate(2026, 1, 1)),
+              formatPreferences = FakeBudgetFormatPreferences(),
               uuidGenerator = uuidGenerator,
             ),
           transactionWriter =
@@ -558,6 +561,8 @@ class ScheduleAdvancerTest {
                 TransactionRulesLoaderImpl(
                   rulesDao = RulesDao(this),
                   contextDao = RuleContextDao(this),
+                  calendar = TestCalendar(LocalDate(2026, 1, 1)),
+                  formatPreferences = FakeBudgetFormatPreferences(),
                   uuidGenerator = uuidGenerator,
                 ),
               uuidGenerator = uuidGenerator,

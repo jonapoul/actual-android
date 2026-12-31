@@ -27,6 +27,7 @@ import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.utils.BudgetSync
 import aktual.core.utils.Calendar
 import aktual.test.FakeBudgetFormatPreferences
+import aktual.test.TestCalendar
 import aktual.test.TestCoroutineContexts
 import aktual.test.inMemoryDriverFactory
 import aktual.test.isEqualToList
@@ -61,7 +62,7 @@ internal class CategoryAutomationsTest {
       |Food
       |#template 50
       |#template 10% of salary
-      | #template broken template 
+      | #template broken template${" "}
       """
         .trimMargin(),
     )
@@ -297,7 +298,13 @@ internal class CategoryAutomationsTest {
               formatPreferences = FakeBudgetFormatPreferences(),
               scheduleDao = scheduleDao,
               rulesLoader =
-                TransactionRulesLoaderImpl(RulesDao(database), RuleContextDao(database)) { "id" },
+                TransactionRulesLoaderImpl(
+                  RulesDao(database),
+                  RuleContextDao(database),
+                  TestCalendar(LocalDate(2026, 1, 1)),
+                  FakeBudgetFormatPreferences(),
+                  uuidGenerator = { "id" },
+                ),
             ),
           uuids = { "id" },
         )

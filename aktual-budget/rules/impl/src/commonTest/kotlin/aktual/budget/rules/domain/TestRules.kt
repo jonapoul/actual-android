@@ -13,6 +13,8 @@ import aktual.budget.model.PayeeId
 import aktual.budget.model.RuleAction
 import aktual.budget.model.RuleId
 import aktual.budget.model.RuleStage
+import aktual.test.TestCalendar
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -98,8 +100,24 @@ internal fun context(
       RuleAccount(ACCOUNT, offBudget = false),
       RuleAccount(OFF_BUDGET_ACCOUNT, offBudget = true),
     ),
+  categoryNames: Map<CategoryId, String?> = emptyMap(),
+  formulas: RuleFormulas = testFormulas(),
   uuids: Iterator<String> = generateSequence(1) { it + 1 }.map { "new-payee-$it" }.iterator(),
-) = SnapshotRuleContext(accounts, payees, categoryGroups, uuidGenerator = { uuids.next() })
+) =
+  SnapshotRuleContext(
+    accounts = accounts,
+    payees = payees,
+    categoryGroups = categoryGroups,
+    formulas = formulas,
+    categoryNames = categoryNames,
+    uuidGenerator = { uuids.next() },
+  )
+
+internal fun testFormulas(balances: Map<AccountId, Long> = emptyMap()) =
+  RuleFormulas(
+    calendar = TestCalendar(LocalDate(2026, 1, 2)),
+    balanceBefore = { _, account -> balances[account] ?: 0L },
+  )
 
 internal fun compile(condition: Condition) = CompiledCondition.compile(condition, emptyMap())
 
@@ -120,4 +138,8 @@ internal fun Condition.eval(transaction: RuleTransaction, context: RuleContext =
 internal fun TransactionRule.exec(
   transaction: RuleTransaction,
   context: RuleContext = context(),
-): RuleTransaction = RulesEngine(listOf(this)).run(transaction, context)
+): RuleTransaction = RulesEngine(listOf(this)).runNow(transaction, context)
+
+internal fun RulesEngine.runNow(transaction: RuleTransaction, context: RuleContext) = runBlocking {
+  run(transaction, context)
+}

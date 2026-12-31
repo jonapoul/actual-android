@@ -15,6 +15,8 @@ import aktual.budget.model.RuleAction
 import aktual.budget.model.RuleId
 import aktual.budget.model.RuleStage
 import aktual.budget.model.ScheduleId
+import aktual.test.FakeBudgetFormatPreferences
+import aktual.test.TestCalendar
 import aktual.test.isEqualToMap
 import aktual.test.runDatabaseTest
 import assertk.assertThat
@@ -23,6 +25,7 @@ import assertk.assertions.extracting
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import kotlin.test.Test
+import kotlinx.datetime.LocalDate
 
 class TransactionRulesLoaderTest {
   @Test
@@ -132,6 +135,8 @@ class TransactionRulesLoaderTest {
     return TransactionRulesLoaderImpl(
       rulesDao = RulesDao(database),
       contextDao = RuleContextDao(database),
+      calendar = TestCalendar(LocalDate(2026, 1, 1)),
+      formatPreferences = FakeBudgetFormatPreferences(),
       uuidGenerator = { "uuid-${++count}" },
     )
   }

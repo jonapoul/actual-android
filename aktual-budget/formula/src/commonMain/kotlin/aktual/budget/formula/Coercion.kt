@@ -52,6 +52,16 @@ private fun currencyAmount(text: String): Double? {
 private fun parseNumericString(text: String): Double? =
   if (NUMERIC_STRING.matches(text)) text.toDoubleOrNull() else null
 
+// How HyperFormula reads text typed into a cell. Upstream also evaluates text that looks like a
+// formula, but here it stays as text, since notes and payees can come from a bank
+fun cellValue(text: String): FormulaValue =
+  when {
+    text.isEmpty() -> TextValue("")
+    text.equals("true", ignoreCase = true) -> BooleanValue(true)
+    text.equals("false", ignoreCase = true) -> BooleanValue(false)
+    else -> textToNumber(text)?.let(::NumberValue) ?: TextValue(text.removePrefix("'"))
+  }
+
 internal fun coerceToText(value: FormulaValue): FormulaValue =
   when (val scalar = value.toScalar()) {
     is ErrorValue,

@@ -15,6 +15,8 @@ import aktual.budget.model.nextDate
 import aktual.budget.model.nextDateAfter
 import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.rules.domain.toRecurConfigOrNull
+import aktual.test.FakeBudgetFormatPreferences
+import aktual.test.TestCalendar
 import aktual.test.inMemoryDriverFactory
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.use
@@ -293,7 +295,13 @@ internal class ScheduleTemplateDataTest {
     var today: LocalDate = LocalDate(2017, 1, 1)
     private val scheduleDao = ScheduleDao(database)
     private val rules =
-      TransactionRulesLoaderImpl(RulesDao(database), RuleContextDao(database)) { "id" }
+      TransactionRulesLoaderImpl(
+        RulesDao(database),
+        RuleContextDao(database),
+        TestCalendar(LocalDate(2026, 1, 1)),
+        FakeBudgetFormatPreferences(),
+        uuidGenerator = { "id" },
+      )
     private var nextId = 0
 
     suspend fun rent(start: String = "2024-01-25") = schedule("Rent", -10_000, recurring(start))

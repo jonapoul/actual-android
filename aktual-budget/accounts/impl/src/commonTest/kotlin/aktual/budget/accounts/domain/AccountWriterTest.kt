@@ -26,6 +26,8 @@ import aktual.budget.transactions.domain.NewTransaction
 import aktual.budget.transactions.domain.Patch.To
 import aktual.budget.transactions.domain.TransactionWriterImpl
 import aktual.budget.utils.BudgetSync
+import aktual.test.FakeBudgetFormatPreferences
+import aktual.test.TestCalendar
 import aktual.test.inMemoryDriverFactory
 import aktual.test.isEqualToMap
 import app.cash.sqldelight.db.use
@@ -392,6 +394,8 @@ internal class AccountWriterTest {
           TransactionRulesLoaderImpl(
             rulesDao = RulesDao(database),
             contextDao = RuleContextDao(database),
+            calendar = TestCalendar(LocalDate(2026, 1, 1)),
+            formatPreferences = FakeBudgetFormatPreferences(),
             uuidGenerator = ::uuid,
           ),
         uuidGenerator = ::uuid,

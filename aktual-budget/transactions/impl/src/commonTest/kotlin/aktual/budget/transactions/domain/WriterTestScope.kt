@@ -19,12 +19,15 @@ import aktual.budget.model.Timestamp
 import aktual.budget.model.TransactionId
 import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.utils.BudgetSync
+import aktual.test.FakeBudgetFormatPreferences
+import aktual.test.TestCalendar
 import aktual.test.TestClock
 import aktual.test.inMemoryDriverFactory
 import app.cash.sqldelight.db.use
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 internal val NOW = Instant.parse("2026-10-03T12:34:56.789Z")
 
@@ -66,6 +69,8 @@ internal class WriterTestScope(
         TransactionRulesLoaderImpl(
           rulesDao = RulesDao(database),
           contextDao = RuleContextDao(database),
+          calendar = TestCalendar(LocalDate(2026, 1, 1)),
+          formatPreferences = FakeBudgetFormatPreferences(),
           uuidGenerator = { "id-${nextId++}" },
         ),
       uuidGenerator = { "id-${nextId++}" },

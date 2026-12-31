@@ -33,6 +33,8 @@ import aktual.core.model.BudgetServer
 import aktual.core.model.ServerUrl
 import aktual.core.model.Token
 import aktual.di.BudgetCoroutineScope
+import aktual.test.FakeBudgetFormatPreferences
+import aktual.test.TestCalendar
 import aktual.test.TestCoroutineContexts
 import aktual.test.inMemoryDriverFactory
 import app.cash.sqldelight.db.QueryResult
@@ -102,6 +104,8 @@ internal class BankSyncTestScope(
         TransactionRulesLoaderImpl(
           rulesDao = RulesDao(database),
           contextDao = RuleContextDao(database),
+          calendar = TestCalendar(LocalDate(2026, 1, 1)),
+          formatPreferences = FakeBudgetFormatPreferences(),
           uuidGenerator = ::uuid,
         ),
       uuidGenerator = ::uuid,
@@ -117,6 +121,8 @@ internal class BankSyncTestScope(
         TransactionRulesLoaderImpl(
           rulesDao = RulesDao(database),
           contextDao = RuleContextDao(database),
+          calendar = TestCalendar(LocalDate(2026, 1, 1)),
+          formatPreferences = FakeBudgetFormatPreferences(),
           uuidGenerator = ::uuid,
         ),
       settingsLoader = settingsLoader,

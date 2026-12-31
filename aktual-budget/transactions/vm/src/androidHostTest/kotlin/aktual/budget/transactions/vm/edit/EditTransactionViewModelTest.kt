@@ -77,6 +77,7 @@ import aktual.core.model.Coordinates
 import aktual.core.utils.LocationProvider
 import aktual.di.BudgetCoroutineScope
 import aktual.prefs.SecurityPreferences
+import aktual.test.FakeBudgetFormatPreferences
 import aktual.test.FakeSecurityPreferences
 import aktual.test.TestBudgetLocalPreferences
 import aktual.test.TestCalendar
@@ -2376,6 +2377,8 @@ class EditTransactionViewModelTest {
             TransactionRulesLoaderImpl(
               rulesDao = RulesDao(this),
               contextDao = RuleContextDao(this),
+              calendar = TestCalendar(LocalDate(2026, 1, 1)),
+              formatPreferences = FakeBudgetFormatPreferences(),
               uuidGenerator = { "uuid" },
             ),
           lastTransaction = lastTransaction,
@@ -2395,6 +2398,8 @@ class EditTransactionViewModelTest {
                 TransactionRulesLoaderImpl(
                   rulesDao = RulesDao(this),
                   contextDao = RuleContextDao(this),
+                  calendar = TestCalendar(LocalDate(2026, 1, 1)),
+                  formatPreferences = FakeBudgetFormatPreferences(),
                   uuidGenerator = { savedUuid },
                 ),
               uuidGenerator = { savedUuid },

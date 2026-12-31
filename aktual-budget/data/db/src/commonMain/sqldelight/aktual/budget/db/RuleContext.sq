@@ -6,11 +6,34 @@ SELECT id, name, tombstone FROM payees;
 
 -- packages/loot-core/src/server/db/index.ts getAccounts()
 ruleAccounts:
-SELECT id, offbudget, account_group_id FROM accounts WHERE tombstone = 0;
+SELECT id, name, offbudget, account_group_id FROM accounts WHERE tombstone = 0;
 
 -- packages/loot-core/src/server/db/index.ts getCategory()
 ruleCategoryGroups:
 SELECT id, cat_group FROM categories;
+
+ruleCategoryNames:
+SELECT id, name FROM categories;
+
+-- packages/loot-core/src/server/transactions/transaction-rules.ts getRunningBalanceBeforeTransaction().
+-- :id can be empty for a transaction that isn't saved yet
+ruleBalanceBefore:
+SELECT IFNULL(SUM(IFNULL(t.amount, 0)), 0) AS total
+FROM transactions t
+LEFT JOIN transactions p ON (t.isChild = 1 AND p.id = t.parent_id)
+LEFT JOIN transactions me ON me.id = :id
+WHERE
+  t.acct = :account AND
+  t.id != :id AND
+  t.isParent = 0 AND
+  t.date IS NOT NULL AND
+  IFNULL(t.tombstone, 0) = 0 AND
+  (t.isChild = 0 OR (t.parent_id IS NOT NULL AND p.tombstone = 0)) AND (
+    t.date < :date OR (t.date = :date AND (
+      (me.sort_order IS NOT NULL AND t.sort_order < me.sort_order) OR
+      (me.sort_order IS NULL AND (t.sort_order IS NOT NULL OR t.id < :id))
+    ))
+  );
 
 -- packages/loot-core/src/server/db/mappings.ts loadMappings()
 rulePayeeMappings:

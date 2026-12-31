@@ -26,8 +26,10 @@ import aktual.budget.transactions.domain.TransactionWriterImpl
 import aktual.budget.utils.BudgetSync
 import aktual.core.utils.Calendar
 import aktual.core.utils.UuidGenerator
+import aktual.test.FakeBudgetFormatPreferences
 import aktual.test.TestBudgetLocalPreferences
 import aktual.test.TestBudgetSync
+import aktual.test.TestCalendar
 import aktual.test.TestClock
 import aktual.test.TestCoroutineContexts
 import aktual.test.assertThatNextEmissionIsEqualTo
@@ -387,6 +389,8 @@ class EditScheduleViewModelTest {
                 TransactionRulesLoaderImpl(
                   rulesDao = RulesDao(this),
                   contextDao = RuleContextDao(this),
+                  calendar = TestCalendar(LocalDate(2026, 1, 1)),
+                  formatPreferences = FakeBudgetFormatPreferences(),
                   uuidGenerator = uuidGenerator,
                 ),
               uuidGenerator = uuidGenerator,
@@ -396,6 +400,8 @@ class EditScheduleViewModelTest {
             TransactionRulesLoaderImpl(
               rulesDao = RulesDao(this),
               contextDao = RuleContextDao(this),
+              calendar = TestCalendar(LocalDate(2026, 1, 1)),
+              formatPreferences = FakeBudgetFormatPreferences(),
               uuidGenerator = uuidGenerator,
             ),
           calendar = TODAY,

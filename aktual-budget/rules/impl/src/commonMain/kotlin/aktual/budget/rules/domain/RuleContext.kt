@@ -12,8 +12,16 @@ import aktual.core.utils.UuidGenerator
  * upstream's `prepareTransactionForRules` and `resolvePayeeNameForRules` make against the database.
  */
 interface RuleContext {
+  val formulas: RuleFormulas
+
   // For the onBudget/offBudget and account_group conditions
   fun account(id: AccountId): RuleAccount?
+
+  // The account with this id, otherwise the first with exactly this name, for BALANCE_OF formulas
+  fun findAccount(idOrName: String): AccountId?
+
+  // For formulas to read
+  fun categoryName(id: CategoryId): String?
 
   // The payee's name, for payee_name conditions
   fun payeeName(id: PayeeId): String?
@@ -32,6 +40,7 @@ data class RuleAccount(
   val id: AccountId,
   val offBudget: Boolean,
   val group: AccountGroupId? = null,
+  val name: String? = null,
 )
 
 data class RulePayee(val id: PayeeId, val name: String?, val tombstone: Boolean = false)
@@ -45,6 +54,8 @@ class SnapshotRuleContext(
   accounts: Collection<RuleAccount>,
   payees: Collection<RulePayee>,
   private val categoryGroups: Map<CategoryId, CategoryGroupId?>,
+  override val formulas: RuleFormulas,
+  private val categoryNames: Map<CategoryId, String?> = emptyMap(),
   private val uuidGenerator: UuidGenerator,
 ) : RuleContext {
   private val accounts = accounts.associateBy { it.id }
@@ -65,6 +76,11 @@ class SnapshotRuleContext(
     get() = mutableCreatedPayees.toMap()
 
   override fun account(id: AccountId): RuleAccount? = accounts[id]
+
+  override fun findAccount(idOrName: String): AccountId? =
+    accounts[AccountId(idOrName)]?.id ?: accounts.values.firstOrNull { it.name == idOrName }?.id
+
+  override fun categoryName(id: CategoryId): String? = categoryNames[id]
 
   override fun payeeName(id: PayeeId): String? = payeeNames[id]
 

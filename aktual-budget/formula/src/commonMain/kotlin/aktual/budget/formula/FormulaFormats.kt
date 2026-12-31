@@ -1,14 +1,12 @@
-package aktual.budget.reports.vm
+package aktual.budget.formula
 
-import aktual.budget.formula.FormulaFormat
-import aktual.budget.formula.NARROW_NO_BREAK_SPACE
 import aktual.budget.model.Currency
 import aktual.budget.model.CurrencyConfig
 import aktual.budget.model.NumberFormatConfig
 
 // packages/loot-core/src/server/formulas/customFunctionsPreferences.ts: the user's format for the
 // formatting functions. Without a currency, upstream formats as US dollars
-internal fun formulaFormat(
+fun formulaFormat(
   numberFormat: NumberFormatConfig,
   currency: CurrencyConfig,
 ): FormulaFormat {

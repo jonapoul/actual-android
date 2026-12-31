@@ -114,14 +114,13 @@ class RuleTest {
   }
 
   @Test
-  fun `Template and formula actions are skipped`() {
+  fun `Template actions are skipped`() {
     val rule =
       rule(
         "r",
         listOf(cond(Notes, Is, "x")),
         listOf(
           action(RuleAction.Op.Set, Notes, "", RuleAction.Options(template = "Hey {{notes}}")),
-          action(RuleAction.Op.Set, Field.Amount, 0, RuleAction.Options(formula = "=100")),
           set(Category, "food"),
         ),
       )
@@ -260,7 +259,7 @@ class RuleTest {
       )
     assertThat(engine.invalidRules).containsExactly(RuleId("bad"))
     assertThat(engine.rankedRules).containsExactly(RuleId("good"))
-    assertThat(engine.run(tx(notes = "a"), context()).category).isEqualTo(CategoryId("c"))
+    assertThat(engine.runNow(tx(notes = "a"), context()).category).isEqualTo(CategoryId("c"))
   }
 
   @Test

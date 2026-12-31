@@ -19,6 +19,7 @@ import aktual.budget.model.localChange
 import aktual.budget.rules.domain.TransactionRulesLoaderImpl
 import aktual.budget.transactions.domain.TransactionWriterImpl
 import aktual.budget.utils.BudgetSync
+import aktual.test.FakeBudgetFormatPreferences
 import aktual.test.TestBudgetSync
 import aktual.test.TestCalendar
 import aktual.test.assertThatNextEmissionIsEqualTo
@@ -240,6 +241,8 @@ class CreateAccountViewModelTest {
             TransactionRulesLoaderImpl(
               rulesDao = RulesDao(this),
               contextDao = RuleContextDao(this),
+              calendar = TestCalendar(LocalDate(2026, 1, 1)),
+              formatPreferences = FakeBudgetFormatPreferences(),
               uuidGenerator = { "id-${nextId++}" },
             ),
           uuidGenerator = { "id-${nextId++}" },

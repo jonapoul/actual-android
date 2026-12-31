@@ -7,8 +7,10 @@ kotlin {
     api(libs.kotlinx.immutable)
     api(libs.kotlinx.serialization.json)
     api(project(":aktual-budget:data:db"))
+    api(project(":aktual-budget:formula"))
     api(project(":aktual-budget:rules"))
     api(project(":aktual-budget:utils"))
+    api(project(":aktual-prefs"))
     implementation(project(":aktual-logging"))
   }
 
