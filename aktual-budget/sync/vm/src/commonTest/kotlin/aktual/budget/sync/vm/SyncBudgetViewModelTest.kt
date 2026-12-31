@@ -191,6 +191,7 @@ class SyncBudgetViewModelTest {
     assertThat(imported.await()).isEqualTo(BUDGET_ID)
   }
 
+  @Suppress("InjectDispatcher") // Real time, since the mock engine isn't on the test scheduler
   @Test
   fun `Retrying stops a password check that's still running`() = runVmTest { viewModel ->
     val gate = CompletableDeferred<Unit>()
@@ -209,7 +210,6 @@ class SyncBudgetViewModelTest {
     }
 
     gate.complete(Unit)
-    // Real time, since the mock engine doesn't run on the test scheduler
     val import =
       withContext(Dispatchers.Default) {
         withTimeoutOrNull(500.milliseconds) { imported.await() }
