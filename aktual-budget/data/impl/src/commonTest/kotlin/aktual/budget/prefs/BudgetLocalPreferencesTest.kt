@@ -20,7 +20,6 @@ import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
-import assertk.assertions.isGreaterThan
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.BeforeTest
@@ -68,8 +67,7 @@ class BudgetLocalPreferencesTest {
   fun `Not modifying metadata does nothing`() = runTest {
     // given
     val metadata = TEST_METADATA
-    files.writeMetadata(BUDGET_ID, server = null, metadata)
-    val previousWriteTime = fileModificationTime()
+    files.writeMetadata(BUDGET_ID, server = null, metadata + (BudgetName to "On disk"))
 
     // when
     buildPreferences(metadata)
@@ -80,8 +78,7 @@ class BudgetLocalPreferencesTest {
 
     // then
     advanceUntilIdle()
-    val newWriteTime = fileModificationTime()
-    assertThat(newWriteTime).isEqualTo(previousWriteTime)
+    assertThat(files.readMetadata(BUDGET_ID, server = null)?.get(BudgetName)).isEqualTo("On disk")
   }
 
   @Test
@@ -89,22 +86,23 @@ class BudgetLocalPreferencesTest {
     // given
     val metadata = TEST_METADATA
     files.writeMetadata(BUDGET_ID, server = null, metadata)
-    val previousWriteTime = fileModificationTime()
 
     // when
+    val newKey = DbMetadataKey.intKey("some-new-key")
     buildPreferences(metadata)
     preferences.update { existing ->
       existing +
         mapOf(
-          DbMetadataKey.intKey("some-new-key") to 123,
+          newKey to 123,
           BudgetName to "Hello World",
         )
     }
 
     // then
     advanceUntilIdle()
-    val newWriteTime = fileModificationTime()
-    assertThat(newWriteTime).isGreaterThan(previousWriteTime)
+    val written = files.readMetadata(BUDGET_ID, server = null)
+    assertThat(written?.get(newKey)).isEqualTo(123)
+    assertThat(written?.get(BudgetName)).isEqualTo("Hello World")
   }
 
   @Test
@@ -212,9 +210,6 @@ class BudgetLocalPreferencesTest {
   private class FailingSinkFileSystem(delegate: FileSystem) : ForwardingFileSystem(delegate) {
     override fun sink(file: Path, mustCreate: Boolean): Sink = throw IOException("No such file")
   }
-
-  private fun fileModificationTime(): Long =
-    files.fileSystem.metadata(files.metadata(BUDGET_ID, server = null)).lastModifiedAtMillis!!
 
   private companion object {
     val BUDGET_ID = BudgetId("cf2b43ee-8067-48ed-ab5b-4e4e5531056e")
