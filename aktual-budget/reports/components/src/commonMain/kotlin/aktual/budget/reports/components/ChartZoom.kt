@@ -45,7 +45,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.runBlocking
 
 internal typealias XRange = ClosedFloatingPointRange<Double>
 
@@ -279,7 +278,7 @@ internal fun PopulateEffect(
   populate: suspend (XRange?) -> Unit,
 ) {
   if (isInPreview()) {
-    runBlocking { populate(zoom.range) }
+    PreviewableEffect(zoom, *keys) { populate(zoom.range) }
   } else {
     val currentPopulate by rememberUpdatedState(populate)
     LaunchedEffect(zoom, *keys) {

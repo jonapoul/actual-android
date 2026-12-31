@@ -14,7 +14,6 @@ import aktual.core.ui.AktualTheme.typography
 import aktual.core.ui.Dimens
 import aktual.core.ui.HorizontalSpacer
 import aktual.core.ui.formattedText
-import aktual.core.ui.isInPreview
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -84,7 +83,6 @@ import kotlin.math.roundToInt
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 /**
  * packages/desktop-client/src/components/reports/graphs/DonutGraph.tsx: one slice per group, or per
@@ -104,11 +102,7 @@ internal fun CustomDonutChart(
   onDrilldown: OnDrilldown? = null,
 ) {
   val modelProducer = remember { PieChartModelProducer() }
-  if (isInPreview()) {
-    runBlocking { modelProducer.populateSlices(slices, metric) }
-  } else {
-    LaunchedEffect(slices, metric) { modelProducer.populateSlices(slices, metric) }
-  }
+  PreviewableEffect(slices, metric) { modelProducer.populateSlices(slices, metric) }
 
   val values =
     remember(slices, metric) {

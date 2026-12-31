@@ -16,6 +16,7 @@ import aktual.core.ui.Dimens
 import aktual.core.ui.LocalCurrencyConfig
 import aktual.core.ui.LocalNumberFormatConfig
 import aktual.core.ui.LocalPrivacyEnabled
+import aktual.core.ui.isInPreview
 import aktual.core.ui.redacted
 import aktual.core.ui.redactedFontFamily
 import aktual.core.ui.stringShort
@@ -27,9 +28,12 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,6 +73,7 @@ import kotlin.math.roundToLong
 import kotlinx.collections.immutable.ImmutableCollection
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Month
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.number
@@ -122,6 +127,17 @@ internal fun hItemPlacer(lines: Boolean) =
   remember(lines) {
     HorizontalAxis.ItemPlacer.aligned(offset = { 0 }, spacing = { 1 }, shiftExtremeLabels = lines)
   }
+
+// Previews don't wait for a LaunchedEffect, so block there to have the chart's data ready
+@Composable
+fun PreviewableEffect(vararg keys: Any?, block: suspend () -> Unit) {
+  if (isInPreview()) {
+    runBlocking { block() }
+  } else {
+    val currentBlock by rememberUpdatedState(block)
+    LaunchedEffect(*keys) { currentBlock() }
+  }
+}
 
 // Compact charts skip animating for smoother list scrolling. 500ms tween mirrors vico's default
 @Composable
