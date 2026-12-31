@@ -35,9 +35,9 @@ Check the module's `build.gradle.kts` for which convention plugin it uses:
 
 | Plugin | Module Type | Available Test Tasks |
 |--------|------------|---------------------|
-| `aktual.module.kotlin` | KMP + Android | `allTests`, `testAndroidHostTest`, `desktopTest` |
-| `aktual.module.compose` | KMP + Android + Compose | `allTests`, `testAndroidHostTest`, `desktopTest` |
-| `aktual.module.viewmodel` | KMP + Android + Compose + VM | `allTests`, `testAndroidHostTest`, `desktopTest` |
+| `aktual.module.kotlin` | KMP + Android | `testAll`, `testAndroidHostTest`, `desktopTest` |
+| `aktual.module.compose` | KMP + Android + Compose | `testAll`, `testAndroidHostTest`, `desktopTest` |
+| `aktual.module.viewmodel` | KMP + Android + Compose + VM | `testAll`, `testAndroidHostTest`, `desktopTest` |
 | `aktual.module.jvm` | Plain JVM, not KMP | `test` |
 | `aktual.module.android` | Plain Android library, not KMP | `testDebugUnitTest` |
 
@@ -50,15 +50,15 @@ For **KMP modules**:
 | Only `commonTest` and/or `jvmSharedTest` | `testAndroidHostTest` | commonTest is compiled into both androidHostTest and desktopTest; pick one to avoid running twice. androidHostTest is preferred as it includes Robolectric support. |
 | Only `androidHostTest` (with or without `commonTest`) | `testAndroidHostTest` | Runs commonTest + androidHostTest together |
 | Only `desktopTest` (with or without `commonTest`) | `desktopTest` | Runs commonTest + desktopTest together |
-| Both `androidHostTest` and `desktopTest` | `allTests` | Need both targets to cover all tests |
-| `commonTest` + `androidHostTest` + `desktopTest` | `allTests` | Need both targets |
+| Both `androidHostTest` and `desktopTest` | `testAll` | Need both targets to cover all tests |
+| `commonTest` + `androidHostTest` + `desktopTest` | `testAll` | Need both targets |
 
 For **JVM-only modules** (`aktual.module.jvm`):
 - Always use `test`
 
 ### 4. Run the test
 
-Execute the Gradle task:
+Run the task through the `gradle-runner` agent:
 
 ```bash
 ./gradlew :<gradle-module-path>:<task>
@@ -67,7 +67,7 @@ Execute the Gradle task:
 For example:
 - `./gradlew :aktual-api:testAndroidHostTest`
 - `./gradlew :aktual-account:vm:testAndroidHostTest`
-- `./gradlew :aktual-budget:sync:vm:allTests`
+- `./gradlew :aktual-budget:sync:vm:testAll`
 - `./gradlew :aktual-app:desktop:test`
 
 ### 5. Report results
