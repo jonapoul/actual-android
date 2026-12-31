@@ -1,5 +1,6 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.budgeting.domain.NoteTarget
 import aktual.budget.budgeting.vm.BudgetState
 import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
@@ -12,15 +13,18 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import kotlin.test.Test
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.datetime.YearMonth
 
@@ -113,6 +117,45 @@ class BudgetSheetsTest {
       }
     }
     assertThat(actions).isEmpty()
+  }
+
+  @Test
+  fun `Month summary shows the note and opens its editor`() {
+    val target = NoteTarget.Month(october)
+    runSheetTest(
+      SheetRequest.SummarySheet(october),
+      state = previewColumns(count = 2).copy(notes = persistentMapOf(target.id to "Holiday month")),
+    ) {
+      onNodeWithText("Holiday month").assertExists()
+      press(onNodeWithText("Edit notes"))
+      assertThat(actions).containsExactly(OpenSheet(SheetRequest.NoteSheet(october, target)))
+    }
+  }
+
+  @Test
+  fun `Group menu shows the note and opens its editor`() {
+    val state = previewColumns(count = 2)
+    val group = checkNotNull(state[october]).groups.first().id
+    val target = NoteTarget.Group(group)
+    runSheetTest(
+      SheetRequest.GroupSheet(october, group),
+      state = state.copy(notes = persistentMapOf(target.id to "Paid by card")),
+    ) {
+      onNodeWithText("Paid by card").assertExists()
+      press(onNodeWithText("Edit notes"))
+      assertThat(actions).containsExactly(OpenSheet(SheetRequest.NoteSheet(october, target)))
+    }
+  }
+
+  @Test
+  fun `Saves an edited note`() {
+    val target = NoteTarget.Month(october)
+    runSheetTest(SheetRequest.NoteSheet(october, target)) {
+      onNodeWithText("Save").assertIsNotEnabled()
+      onNode(hasSetTextAction()).performTextReplacement("Holiday month")
+      press(onNodeWithText("Save"))
+      assertThat(actions).containsExactly(SetNote(target, "Holiday month"))
+    }
   }
 
   // Utilities has 100.00 budgeted and a balance of 40.00

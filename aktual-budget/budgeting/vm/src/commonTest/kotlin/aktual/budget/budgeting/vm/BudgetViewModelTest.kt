@@ -4,12 +4,14 @@ import aktual.budget.budgeting.domain.BudgetMonthCalculatorImpl
 import aktual.budget.budgeting.domain.CategoryError
 import aktual.budget.budgeting.domain.CleanupOutcome
 import aktual.budget.budgeting.domain.CleanupWarning
+import aktual.budget.budgeting.domain.NoteTarget
 import aktual.budget.budgeting.domain.PastTarget
 import aktual.budget.budgeting.domain.TemplateOutcome
 import aktual.budget.budgeting.domain.UndoToken
 import aktual.budget.db.BudgetDatabase
 import aktual.budget.db.buildDatabase
 import aktual.budget.db.dao.BudgetDao
+import aktual.budget.db.dao.NotesDao
 import aktual.budget.db.dao.PreferencesDao
 import aktual.budget.db.dao.TransactionDao
 import aktual.budget.model.Amount
@@ -644,6 +646,31 @@ class BudgetViewModelTest {
     }
   }
 
+  @Test
+  fun `Loads and sets notes`() =
+    runBudgetTest(
+      extra =
+        listOf(
+          "INSERT INTO notes(id, note) VALUES ('budget-2026-04', 'Easter'), ('usual', ''), ('food', 'Shop')",
+        ),
+    ) { viewModel, _ ->
+      viewModel.state.test {
+        var state = awaitLoaded()
+        while (state.notes.isEmpty()) state = awaitLoaded()
+        assertThat(state.note(NoteTarget.Month(APRIL))).isEqualTo("Easter")
+        assertThat(state.note(NoteTarget.Category(CategoryId("food")))).isEqualTo("Shop")
+        assertThat(state.note(NoteTarget.Group(CategoryGroupId("usual")))).isEqualTo("")
+        cancelAndIgnoreRemainingEvents()
+      }
+
+      viewModel.events.test {
+        val target = NoteTarget.Month(APRIL)
+        viewModel.setNote(target, "Bank holidays")
+        assertThat(awaitItem()).isInstanceOf<BudgetEvent.Updated>()
+        assertThat(writer.calls).containsExactly(listOf("setNote", target, "Bank holidays"))
+      }
+    }
+
   private suspend fun ReceiveTurbine<BudgetState>.awaitLoaded(): BudgetState.Loaded {
     var state = awaitItem()
     while (state !is Loaded) state = awaitItem()
@@ -685,6 +712,7 @@ class BudgetViewModelTest {
       templates = templates,
       cleanup = cleanup,
       transactionDao = TransactionDao(this),
+      notesDao = NotesDao(this),
       localPreferences = prefs,
       calendar = calendar,
       viewModelContext = scope.viewModelContext,

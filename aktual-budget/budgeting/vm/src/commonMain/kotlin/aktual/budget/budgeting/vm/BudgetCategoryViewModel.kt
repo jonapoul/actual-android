@@ -5,7 +5,9 @@ import aktual.budget.budgeting.domain.BudgetMonthCalculator
 import aktual.budget.budgeting.domain.BudgetWriter
 import aktual.budget.budgeting.domain.CategoryAutomations
 import aktual.budget.budgeting.domain.LoadedAutomations
+import aktual.budget.budgeting.domain.NoteTarget
 import aktual.budget.budgeting.domain.TemplateRunner
+import aktual.budget.db.dao.NotesDao
 import aktual.budget.model.CategoryId
 import aktual.core.utils.Calendar
 import aktual.core.utils.runSuspendCatching
@@ -57,6 +59,7 @@ internal constructor(
   private val writer: BudgetWriter,
   private val automations: CategoryAutomations,
   templates: TemplateRunner,
+  notesDao: NotesDao,
   calendar: Calendar,
   viewModelContext: ViewModelContext,
 ) : ViewModel(viewModelContext.newScope()) {
@@ -66,6 +69,8 @@ internal constructor(
   interface Factory : ManualViewModelAssistedFactory {
     fun create(category: CategoryId, month: YearMonth): BudgetCategoryViewModel
   }
+
+  private val noteTarget = NoteTarget.Category(category)
 
   private val selected = MutableStateFlow(month)
 
@@ -90,8 +95,9 @@ internal constructor(
         selected,
         calendar.observeToday().map { it.yearMonth }.distinctUntilChanged(),
         summary,
-      ) { months, selected, current, summary ->
-        months?.toState(selected, current, summary)
+        notesDao.observe(noteTarget.id),
+      ) { months, selected, current, summary, note ->
+        months?.toState(selected, current, summary, note)
           ?: BudgetCategoryState.Loading(hasAutomations = summary != null)
       }
       .catch { e ->
@@ -111,6 +117,13 @@ internal constructor(
     viewModelScope.launch {
       runSuspendCatching { writer.setCategoryHidden(category, hidden) }
         .onFailure { e -> log.e(TAG, e) { "Failed to set $category hidden = $hidden" } }
+    }
+  }
+
+  fun setNote(note: String) {
+    viewModelScope.launch {
+      runSuspendCatching { writer.setNote(noteTarget, note) }
+        .onFailure { e -> log.e(TAG, e) { "Failed to set the note of $category" } }
     }
   }
 
@@ -142,6 +155,7 @@ internal constructor(
     selected: YearMonth,
     current: YearMonth,
     summary: AutomationsSummary?,
+    note: String,
   ): BudgetCategoryState {
     val latest = lastOrNull() ?: return Failed
     val details = latest.categories.firstOrNull { it.id == category }
@@ -173,6 +187,7 @@ internal constructor(
           .toImmutableList(),
       // Envelope budgets don't budget income
       automations = summary?.takeIf { latest is Tracking || !details.isIncome },
+      note = note,
     )
   }
 

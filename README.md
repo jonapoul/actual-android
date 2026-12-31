@@ -109,6 +109,7 @@ If you try it, please say how it went on [issue 167](https://github.com/jonapoul
 - Create, rename and delete categories and category groups
 - Check and apply goal templates and end of month cleanup, turned on in the experimental settings
 - Edit a category's budget automations
+- Add notes to categories, category groups and months
 
 <table>
   <tr>
@@ -231,7 +232,6 @@ If you try it, please say how it went on [issue 167](https://github.com/jonapoul
 # Not yet supported
 
 - Importing from files (CSV, OFX, QIF) or other apps (YNAB, nYNAB). Importing an Actual budget export works
-- Editing notes on categories and months
 - Rule action templating and formulas
 - Stable releases. Only nightly builds are available
 

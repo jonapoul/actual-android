@@ -1,6 +1,7 @@
 package aktual.budget.budgeting.vm
 
 import aktual.budget.budgeting.domain.BudgetWriter
+import aktual.budget.budgeting.domain.NoteTarget
 import aktual.budget.budgeting.domain.UndoToken
 import aktual.budget.model.Amount
 import aktual.budget.model.CategoryGroupId
@@ -69,6 +70,8 @@ internal class RecordingBudgetWriter : BudgetWriter {
 
   override suspend fun setCategoryHidden(category: CategoryId, hidden: Boolean) =
     record("setCategoryHidden", category, hidden)
+
+  override suspend fun setNote(target: NoteTarget, note: String) = record("setNote", target, note)
 
   override suspend fun undo(token: UndoToken) {
     calls += listOf("undo", token)

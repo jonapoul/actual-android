@@ -49,6 +49,7 @@ private val aktualIcons =
       Code,
       Cog,
       Copy,
+      CustomNotesPaper,
       Delete,
       DotsHorizontalTriple,
       Download,

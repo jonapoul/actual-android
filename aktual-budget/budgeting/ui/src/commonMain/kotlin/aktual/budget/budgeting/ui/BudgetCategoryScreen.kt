@@ -9,6 +9,7 @@ import aktual.budget.budgeting.vm.CategoryTarget
 import aktual.budget.model.Amount
 import aktual.budget.model.CategoryId
 import aktual.core.icons.AktualIcons
+import aktual.core.icons.CustomNotesPaper
 import aktual.core.icons.DotsHorizontalTriple
 import aktual.core.icons.Pencil1
 import aktual.core.icons.Refresh
@@ -141,6 +142,7 @@ internal fun BudgetCategoryScreen(
     onViewTransactions = { selected -> transactions(category, selected) },
     onEditAutomations = { selected -> automations(category, selected) },
     onHide = viewModel::setHidden,
+    onSaveNote = viewModel::setNote,
     onRename = { name -> editor.startRename(CategoryTarget.Category(category, name)) },
     onDelete = { name -> editor.startDelete(CategoryTarget.Category(category, name)) },
   )
@@ -165,12 +167,14 @@ internal fun BudgetCategoryScaffold(
   onViewTransactions: (YearMonth) -> Unit,
   onEditAutomations: (YearMonth) -> Unit,
   onHide: (hide: Boolean) -> Unit,
+  onSaveNote: (note: String) -> Unit,
   onRename: (name: String) -> Unit,
   onDelete: (name: String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val hazeState = rememberHazedTopBarState()
   val scroll = rememberScrollState()
+  var isEditingNote by remember { mutableStateOf(false) }
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
@@ -257,9 +261,19 @@ internal fun BudgetCategoryScaffold(
             onSelect = onSelect,
             onViewTransactions = onViewTransactions,
             onEditAutomations = onEditAutomations,
+            onEditNote = { isEditingNote = true },
           )
       }
     }
+  }
+
+  if (isEditingNote && state is Loaded) {
+    NoteSheet(
+      name = state.name,
+      note = state.note,
+      onDismiss = { isEditingNote = false },
+      onSave = onSaveNote,
+    )
   }
 }
 
@@ -269,6 +283,7 @@ private fun CategoryContent(
   onSelect: (YearMonth) -> Unit,
   onViewTransactions: (YearMonth) -> Unit,
   onEditAutomations: (YearMonth) -> Unit,
+  onEditNote: () -> Unit,
   modifier: Modifier = Modifier,
 ) =
   Column(
@@ -288,6 +303,8 @@ private fun CategoryContent(
     }
 
     HistoryCard(state = state, onSelect = onSelect)
+
+    NoteCard(note = state.note, onClick = onEditNote)
 
     AktualButton(
       kind = Primary,
@@ -389,6 +406,39 @@ private fun MonthCard(
     }
   }
 }
+
+// Null while loading
+@Composable
+private fun NoteCard(note: String?, onClick: (() -> Unit)?) =
+  CardColumn(modifier = Modifier.fillMaxWidth(), contentPadding = Zero) {
+    SettingRow(onClick = onClick) {
+      Icon(
+        imageVector = AktualIcons.CustomNotesPaper,
+        contentDescription = null,
+        tint = colors.textTertiary,
+      )
+      Column(modifier = Modifier.weight(1f)) {
+        Text(text = Strings.commonNotes, style = typography.bodyLarge)
+        when {
+          note == null ->
+            ShimmerLine(
+              style = typography.bodyMedium,
+              modifier = Modifier.width(176.dp).shimmer(rememberShimmer(Window)),
+            )
+
+          note.isBlank() ->
+            Text(
+              text = Strings.budgetingNotesNone,
+              style = typography.bodyMedium,
+              fontStyle = Italic,
+              color = colors.tableTextSubdued,
+            )
+
+          else -> NoteText(note)
+        }
+      }
+    }
+  }
 
 @Composable
 private fun AutomationsCard(
@@ -614,7 +664,7 @@ private fun HistoryChart(
   }
 }
 
-// Keep in sync with MonthCard, HistoryCard and the button below them
+// Keep in sync with MonthCard, HistoryCard, NoteCard and the button below them
 @Composable
 private fun ShimmerCategory(hasAutomations: Boolean, modifier: Modifier = Modifier) {
   val shimmer = rememberShimmer(Window)
@@ -664,6 +714,8 @@ private fun ShimmerCategory(hasAutomations: Boolean, modifier: Modifier = Modifi
       ShimmerBlock(Modifier.fillMaxWidth().height(CategoryDS.chartHeight))
       ShimmerLine(small, Modifier.fillMaxWidth())
     }
+
+    NoteCard(note = null, onClick = null)
 
     // An invisible button gives the bar its height
     Box(modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}.shimmer(shimmer)) {
@@ -739,6 +791,7 @@ private class BudgetCategoryStateProvider :
     "Tracking" to PREVIEW_CATEGORY.copy(type = Tracking, selected = PREVIEW_EARLIER_MONTH),
     "One month" to PREVIEW_CATEGORY.copy(history = persistentListOf(PREVIEW_HISTORY.last())),
     "Hidden" to PREVIEW_CATEGORY.copy(isHidden = true),
+    "Note" to PREVIEW_CATEGORY.copy(note = "Weekly shop on Saturdays\nTry to stay under 80"),
     "No automations" to
       PREVIEW_CATEGORY.copy(
         automations =
@@ -764,6 +817,7 @@ private fun PreviewBudgetCategory(
       onViewTransactions = {},
       onEditAutomations = {},
       onHide = {},
+      onSaveNote = {},
       onRename = {},
       onDelete = {},
     )

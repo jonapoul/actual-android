@@ -7,9 +7,11 @@ import aktual.budget.budgeting.domain.CategoryGroupMonth
 import aktual.budget.budgeting.domain.CategoryMonth
 import aktual.budget.budgeting.domain.CleanupOutcome
 import aktual.budget.budgeting.domain.CleanupRunner
+import aktual.budget.budgeting.domain.NoteTarget
 import aktual.budget.budgeting.domain.TemplateOutcome
 import aktual.budget.budgeting.domain.TemplateRunner
 import aktual.budget.budgeting.domain.UndoToken
+import aktual.budget.db.dao.NotesDao
 import aktual.budget.db.dao.TransactionDao
 import aktual.budget.model.Amount
 import aktual.budget.model.BudgetType
@@ -47,7 +49,9 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +87,7 @@ internal constructor(
   private val templates: TemplateRunner,
   private val cleanup: CleanupRunner,
   private val transactionDao: TransactionDao,
+  private val notesDao: NotesDao,
   private val localPreferences: BudgetLocalPreferences,
   private val calendar: Calendar,
   viewModelContext: ViewModelContext,
@@ -249,6 +254,8 @@ internal constructor(
   fun hold(month: YearMonth, input: String): Boolean =
     writeAmount(input, "hold") { amount -> holdForNextMonth(month, amount) }
 
+  fun setNote(target: NoteTarget, note: String) = write("set note") { setNote(target, note) }
+
   fun resetHold(month: YearMonth) = write("reset hold") { resetHold(month) }
 
   fun transferAvailable(month: YearMonth, input: String, category: CategoryId): Boolean =
@@ -336,8 +343,11 @@ internal constructor(
           combine(
             calculator.observeRange(window.prefetched),
             transactionDao.observeUncategorisedCount(),
-          ) { months, uncategorised ->
-            Update.Fetched(Source.Data(window, months, uncategorised.toInt()))
+            notesDao.observeAll(),
+          ) { months, uncategorised, notes ->
+            Update.Fetched(
+              Source.Data(window, months, uncategorised.toInt(), notes.toImmutableMap()),
+            )
           },
         )
       }
@@ -409,6 +419,7 @@ internal constructor(
       val window: Window,
       val months: ImmutableList<BudgetMonth>,
       val uncategorised: Int,
+      val notes: ImmutableMap<String, String>,
     ) : Source
   }
 
@@ -429,6 +440,7 @@ internal constructor(
           .toImmutableList(),
       showSpent = metadata[MobileShowSpentColumn] == true,
       showHidden = showHidden,
+      notes = notes,
     )
   }
 

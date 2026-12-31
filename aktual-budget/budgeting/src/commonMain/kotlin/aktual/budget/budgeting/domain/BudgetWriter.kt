@@ -75,6 +75,8 @@ interface BudgetWriter {
 
   suspend fun setCategoryHidden(category: CategoryId, hidden: Boolean): UndoToken
 
+  suspend fun setNote(target: NoteTarget, note: String): UndoToken?
+
   // Writes back the values the token's action replaced, in one batch
   suspend fun undo(token: UndoToken)
 }

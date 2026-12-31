@@ -2,11 +2,16 @@ package aktual.budget.budgeting.ui
 
 import aktual.budget.budgeting.vm.BudgetCategoryState
 import aktual.test.setPreviewContent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import assertk.assertThat
 import assertk.assertions.containsExactly
@@ -85,6 +90,25 @@ class BudgetCategoryScaffoldTest {
       onNodeWithText("Budget automations").assertDoesNotExist()
     }
 
+  @Test
+  fun `Edits the note`() =
+    runCategoryTest(PREVIEW_CATEGORY.copy(note = "Weekly shop")) {
+      onNodeWithText("Weekly shop").performClick()
+      onNodeWithText("Notes for Groceries").assertExists()
+      onNodeWithText("Save").assertIsNotEnabled()
+
+      onNode(hasSetTextAction()).performTextReplacement("Monthly shop")
+      // A pointer click doesn't reach the sheet's buttons in desktop tests
+      onNodeWithText("Save").performSemanticsAction(SemanticsActions.OnClick)
+      waitForIdle()
+
+      assertThat(edits).containsExactly("note Monthly shop")
+    }
+
+  @Test
+  fun `Says when there is no note`() =
+    runCategoryTest(PREVIEW_CATEGORY) { onNodeWithText("No notes").assertExists() }
+
   private fun runCategoryTest(state: BudgetCategoryState, test: ComposeUiTest.() -> Unit) =
     runComposeUiTest {
       // The shimmer never stops, so waiting for it to would hang
@@ -97,6 +121,7 @@ class BudgetCategoryScaffoldTest {
           onViewTransactions = {},
           onEditAutomations = { edits += "automations $it" },
           onHide = { hidden += it },
+          onSaveNote = { edits += "note $it" },
           onRename = { edits += "rename $it" },
           onDelete = { edits += "delete $it" },
         )

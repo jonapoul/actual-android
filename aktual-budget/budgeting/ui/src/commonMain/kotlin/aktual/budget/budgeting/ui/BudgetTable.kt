@@ -130,6 +130,7 @@ internal fun LazyListScope.budgetTable(
     stuckHeader(key = "group-${group.id.value}", stuck = stuck) { modifier ->
       GroupHeader(
         modifier = modifier,
+        month = budget.month,
         group = group,
         showSpent = showSpent,
         onAction = onAction,
@@ -168,6 +169,7 @@ internal fun LazyListScope.budgetTable(
   stuckHeader(key = "group-${income.id.value}", stuck = stuck) { modifier ->
     IncomeGroupHeader(
       modifier = modifier,
+      month = budget.month,
       group = income,
       isTracking = isTracking,
       onAction = onAction,
@@ -469,6 +471,7 @@ internal fun HeaderLabel(
 
 @Composable
 private fun GroupHeader(
+  month: YearMonth,
   group: GroupRow,
   showSpent: Boolean,
   onAction: OnAction<BudgetAction>,
@@ -477,6 +480,7 @@ private fun GroupHeader(
   modifier: Modifier = Modifier,
 ) {
   GroupHeaderRow(
+    month = month,
     group = group,
     isIncome = false,
     onAction = onAction,
@@ -499,6 +503,7 @@ private fun GroupHeader(
 
 @Composable
 private fun IncomeGroupHeader(
+  month: YearMonth,
   group: GroupRow,
   isTracking: Boolean,
   onAction: OnAction<BudgetAction>,
@@ -507,6 +512,7 @@ private fun IncomeGroupHeader(
   modifier: Modifier = Modifier,
 ) {
   GroupHeaderRow(
+    month = month,
     group = group,
     isIncome = true,
     onAction = onAction,
@@ -546,6 +552,7 @@ private fun GroupBudgetedAmount(group: GroupRow, onOpenBudgetMenu: () -> Unit) {
 // opens the group's menu, as a popup unless [onOpenMenu] shows it somewhere else
 @Composable
 internal fun GroupHeaderRow(
+  month: YearMonth,
   group: GroupRow,
   isIncome: Boolean,
   onAction: OnAction<BudgetAction>,
@@ -577,7 +584,7 @@ internal fun GroupHeaderRow(
 
       if (onOpenMenu == null) {
         AktualDropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-          groupActions(group, isIncome, onAction).fastForEach { action ->
+          groupActions(month, group, isIncome, onAction).fastForEach { action ->
             AktualDropdownMenuItem(
               text = action.label,
               leadingIcon = action.icon,

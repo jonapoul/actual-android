@@ -42,6 +42,7 @@ class ReadmeScreenshots {
         onViewTransactions = {},
         onEditAutomations = {},
         onHide = {},
+        onSaveNote = {},
         onRename = {},
         onDelete = {},
       )

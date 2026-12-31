@@ -1,5 +1,6 @@
 package aktual.budget.budgeting.ui
 
+import aktual.budget.budgeting.domain.NoteTarget
 import aktual.budget.budgeting.vm.BudgetState
 import aktual.budget.budgeting.vm.BudgetSummary
 import aktual.budget.budgeting.vm.CategoryRow
@@ -13,6 +14,7 @@ import aktual.budget.model.CategoryId
 import aktual.budget.model.evaluateKeypadInput
 import aktual.budget.model.toInputText
 import aktual.core.icons.AktualIcons
+import aktual.core.icons.CustomNotesPaper
 import aktual.core.icons.Pencil1
 import aktual.core.icons.Trash
 import aktual.core.icons.ViewHide
@@ -93,6 +95,8 @@ internal sealed interface SheetRequest {
   // Picks which overspent category to cover, from the overspending banner
   data class OverspentSheet(override val month: YearMonth) : SheetRequest
 
+  data class NoteSheet(override val month: YearMonth, val target: NoteTarget) : SheetRequest
+
   // A dialog rather than a sheet, as the action changes every category
   data class ConfirmMonthSheet(override val month: YearMonth, val action: MonthAction) :
     SheetRequest
@@ -122,10 +126,7 @@ internal fun BudgetSheets(
         BudgetSheet(month, category, quickActions, onAction, onDismiss)
       }
 
-    is BalanceSheet ->
-      budget.category(request.category)?.let { category ->
-        BalanceMenuSheet(month, budget, category, state.type, onAction, onDismiss)
-      }
+    is BalanceSheet -> BalanceMenuSheet(budget, request, state.type, onAction, onDismiss)
 
     is TransferSheet ->
       budget.category(request.category)?.let { category ->
@@ -137,7 +138,8 @@ internal fun BudgetSheets(
         CoverBalanceSheet(month, budget, category, onAction, onDismiss)
       }
 
-    is SummarySheet -> SummarySheet(month, budget.summary, onAction, onDismiss)
+    is SummarySheet ->
+      SummarySheet(month, budget.summary, state.note(NoteTarget.Month(month)), onAction, onDismiss)
 
     is HoldSheet -> envelope?.let { HoldBudgetSheet(month, it, onAction, onDismiss) }
 
@@ -147,13 +149,62 @@ internal fun BudgetSheets(
     is CoverOverbudgetedSheet ->
       envelope?.let { CoverOverbudgetedBudgetSheet(month, budget, it, onAction, onDismiss) }
 
-    is GroupSheet -> GroupMenuSheet(budget, request, quickActions, onAction, onDismiss)
+    is GroupSheet ->
+      GroupMenuSheet(
+        budget = budget,
+        request = request,
+        note = state.note(NoteTarget.Group(request.group)),
+        actions = quickActions,
+        onAction = onAction,
+        onDismiss = onDismiss,
+      )
+
+    is NoteSheet ->
+      EditNoteSheet(budget, request.target, state.note(request.target), onAction, onDismiss)
 
     is OverspentSheet -> OverspentMenuSheet(month, budget, onAction, onDismiss)
 
     is ConfirmMonthSheet -> ConfirmMonthDialog(month, request.action, onAction, onDismiss)
   }
 }
+
+@Composable
+private fun EditNoteSheet(
+  budget: MonthBudget,
+  target: NoteTarget,
+  note: String,
+  onAction: OnAction<BudgetAction>,
+  onDismiss: () -> Unit,
+) {
+  NoteSheet(
+    name = budget.name(target) ?: return,
+    note = note,
+    onDismiss = onDismiss,
+    onSave = { edited -> onAction(SetNote(target, edited)) },
+  )
+}
+
+@Composable
+private fun MonthBudget.name(target: NoteTarget): String? =
+  when (target) {
+    is Category -> category(target.category)?.name
+    is Group -> group(target.group)?.name
+    is Month -> target.month.stringLong()
+  }
+
+@Composable
+private fun editNotesItem(
+  month: YearMonth,
+  target: NoteTarget,
+  onAction: OnAction<BudgetAction>,
+  icon: ImageVector? = null,
+) =
+  MenuItem(
+    label = Strings.budgetingNotesEdit,
+    icon = icon,
+    onClick = { onAction(OpenSheet(SheetRequest.NoteSheet(month, target))) },
+    opensSheet = true,
+  )
 
 // The month menu of upstream's budget summary. Checking templates changes nothing, so it isn't
 // confirmed
@@ -163,22 +214,23 @@ internal fun monthActions(
   type: BudgetType,
   templates: Boolean,
   onAction: OnAction<BudgetAction>,
-): ImmutableList<MenuItem> =
-  MonthAction.entries
-    .filter { it.isAvailable(type, templates) }
-    .map { action ->
-      MenuItem(
-        label = action.label(),
-        onClick = {
-          if (action == CheckTemplates) {
-            onAction(ApplyMonthAction(month, action))
-          } else {
-            onAction(OpenSheet(SheetRequest.ConfirmMonthSheet(month, action)))
-          }
-        },
-      )
-    }
-    .toImmutableList()
+): ImmutableList<MenuItem> = buildList {
+  +editNotesItem(month, NoteTarget.Month(month), onAction)
+  for (action in MonthAction.entries) {
+    if (!action.isAvailable(type, templates)) continue
+    +MenuItem(
+      label = action.label(),
+      onClick = {
+        if (action == CheckTemplates) {
+          onAction(ApplyMonthAction(month, action))
+        } else {
+          onAction(OpenSheet(SheetRequest.ConfirmMonthSheet(month, action)))
+        }
+      },
+    )
+  }
+}
+  .toImmutableList()
 
 @Composable
 private fun MonthAction.label(): String =
@@ -235,13 +287,14 @@ private fun ConfirmMonthDialog(
 
 @Composable
 private fun BalanceMenuSheet(
-  month: YearMonth,
   budget: MonthBudget,
-  category: CategoryRow,
+  request: SheetRequest.BalanceSheet,
   type: BudgetType,
   onAction: OnAction<BudgetAction>,
   onDismiss: () -> Unit,
 ) {
+  val month = request.month
+  val category = budget.category(request.category) ?: return
   val goal = category.goalStatus()
   MenuSheet(
     title = Strings.budgetingEditTitle(category.name, month.stringLong()),
@@ -436,6 +489,7 @@ internal fun balanceActions(
 private fun GroupMenuSheet(
   budget: MonthBudget,
   request: SheetRequest.GroupSheet,
+  note: String,
   actions: ImmutableList<QuickAction>,
   onAction: OnAction<BudgetAction>,
   onDismiss: () -> Unit,
@@ -445,10 +499,24 @@ private fun GroupMenuSheet(
     title = group.name,
     items =
       when (request.menu) {
-        Options -> groupActions(group, isIncome = group.id == budget.income?.id, onAction)
+        Options ->
+          groupActions(
+            month = request.month,
+            group = group,
+            isIncome = group.id == budget.income?.id,
+            onAction = onAction,
+          )
         Budget -> groupBudgetActions(request.month, group.id, actions, onAction)
       },
     onDismiss = onDismiss,
+    header = {
+      if (request.menu == Options && note.isNotEmpty()) {
+        NoteText(
+          modifier = Modifier.padding(horizontal = Dimens.Huge).padding(bottom = Dimens.Large),
+          note = note,
+        )
+      }
+    },
   )
 }
 
@@ -473,10 +541,11 @@ internal fun groupBudgetActions(
     }
     .toImmutableList()
 
-// packages/desktop-client/src/components/modals/CategoryGroupMenuModal.tsx. The income group can
-// only be renamed, as upstream
+// packages/desktop-client/src/components/modals/CategoryGroupMenuModal.tsx. The income group can't
+// be hidden or deleted, as upstream
 @Composable
 internal fun groupActions(
+  month: YearMonth,
   group: GroupRow,
   isIncome: Boolean,
   onAction: OnAction<BudgetAction>,
@@ -486,6 +555,7 @@ internal fun groupActions(
     icon = AktualIcons.Pencil1,
     onClick = { onAction(RenameGroup(group.id, group.name)) },
   )
+  +editNotesItem(month, NoteTarget.Group(group.id), onAction, icon = AktualIcons.CustomNotesPaper)
   if (!isIncome) {
     +MenuItem(
       label = if (group.isHidden) Strings.budgetingGroupUnhide else Strings.budgetingGroupHide,
@@ -625,6 +695,7 @@ private fun MoneySheet(
 private fun SummarySheet(
   month: YearMonth,
   summary: BudgetSummary,
+  note: String,
   onAction: OnAction<BudgetAction>,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
@@ -639,7 +710,15 @@ private fun SummarySheet(
       HorizontalDivider()
       val headline = summary.headline()
       SummaryRow(headline.label, headline.amount, bold = true)
+      if (note.isNotEmpty()) NoteText(note)
     }
+
+    BottomSheetListItem(
+      label = Strings.budgetingNotesEdit,
+      onClick = {
+        onAction(OpenSheet(SheetRequest.NoteSheet(month, NoteTarget.Month(month))))
+      },
+    )
 
     if (summary is Envelope) {
       val actions = buildList {
