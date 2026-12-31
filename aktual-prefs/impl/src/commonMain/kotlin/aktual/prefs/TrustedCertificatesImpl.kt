@@ -11,6 +11,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -49,6 +50,12 @@ internal constructor(
   }
 
   private suspend fun update(transform: (List<TrustedCertificate>) -> List<TrustedCertificate>) {
-    mutex.withLock { preference.set(transform(preference.get())) }
+    mutex.withLock {
+      preference.set(transform(preference.get()))
+
+      // Callers connect straight after, so wait until get() sees the change
+      val saved = preference.get()
+      loaded.first { it == saved }
+    }
   }
 }
