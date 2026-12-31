@@ -101,6 +101,7 @@ import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.YearMonth
 import okio.FileSystem
@@ -121,7 +122,7 @@ abstract class ViewModelSmokeTest<G : TestAppGraph> {
       init(listOf(appGraph))
       onServerChosen(SERVER_URL)
       onLoggedIn(LOGIN_TOKEN)
-      onBudget(BUDGET_ID, DB_METADATA)
+      runBlocking { onBudget(BUDGET_ID, DB_METADATA) }
     }
   }
 

@@ -18,6 +18,10 @@ import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import assertk.assertions.prop
 import kotlin.test.Test
+import kotlinx.coroutines.CoroutineStart.LAZY
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlinx.datetime.LocalDate
 
 // The first three are packages/loot-core/src/server/transactions/transfer.test.ts
@@ -78,6 +82,49 @@ internal class TransfersTest {
     assertThat(row(id).tombstone).isNotNull().isTrue()
     assertThat(row(second).tombstone).isNotNull().isTrue()
   }
+
+  @Test
+  fun `Cancelling after a transfer is added still adds its other side`() = runWriterTest {
+    val payees = prepareDatabase()
+    val transfer =
+      NewTransaction(account = ONE, date = DATE, amount = Amount(5000), payee = payees.two)
+
+    var added: TransactionId? = null
+    cancelAfterFirstSync { writer.write(runTransfers = true) { added = insert(transfer) } }
+    val id = checkNotNull(added)
+
+    assertThat(row(otherSide(id))).all {
+      prop(Transactions::acct).isEqualTo(TWO)
+      prop(Transactions::amount).isEqualTo(Amount(-5000))
+      prop(Transactions::transferred_id).isEqualTo(id)
+    }
+  }
+
+  @Test
+  fun `Cancelling after a transfer is deleted still deletes its other side`() = runWriterTest {
+    val payees = prepareDatabase()
+    val id =
+      insert(NewTransaction(account = ONE, date = DATE, amount = Amount(5000), payee = payees.two))
+    val other = otherSide(id)
+
+    cancelAfterFirstSync { writer.delete(id) }
+
+    assertThat(row(id).tombstone).isNotNull().isTrue()
+    assertThat(row(other).tombstone).isNotNull().isTrue()
+  }
+
+  // As when the user leaves the screen that's saving
+  private suspend fun WriterTestScope.cancelAfterFirstSync(write: suspend () -> Unit) =
+    coroutineScope {
+      val job = launch(start = LAZY) { write() }
+      onSynced = {
+        job.cancel()
+        yield()
+      }
+      job.join()
+      onSynced = {}
+      assertThat(job.isCancelled).isTrue()
+    }
 
   @Test
   fun `Transfers are properly de-categorized`() = runWriterTest {

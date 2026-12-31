@@ -18,8 +18,10 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlin.time.Clock
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 @Inject
 @SingleIn(BudgetScope::class)
@@ -45,9 +47,12 @@ class TransactionWriterImpl(
   ): R = mutex.withLock {
     val batch = newBatch()
     val result = batch.block()
-    send(batch)
-    if (runTransfers) send(transfersOf(batch, syncTransferDates))
-    if (learnCategories) categoryLearner.learn(batch.categorised())
+    // Once the first batch is sent, cancelling would leave transfers with only one side changed
+    withContext(NonCancellable) {
+      send(batch)
+      if (runTransfers) send(transfersOf(batch, syncTransferDates))
+      if (learnCategories) categoryLearner.learn(batch.categorised())
+    }
     result
   }
 
@@ -55,11 +60,13 @@ class TransactionWriterImpl(
     val batch = newBatch()
     batch.delete(id)
     val undo = previousValues(batch.changes())
-    send(batch)
-
-    val transfers = transfersOf(batch)
-    val undoTransfers = previousValues(transfers.changes())
-    send(transfers)
+    // Not cancellable for the same reason as in write()
+    val undoTransfers =
+      withContext(NonCancellable) {
+        send(batch)
+        val transfers = transfersOf(batch)
+        previousValues(transfers.changes()).also { send(transfers) }
+      }
 
     log.i { "Deleted transaction $id" }
     // If both batches changed a value, the first one has the original

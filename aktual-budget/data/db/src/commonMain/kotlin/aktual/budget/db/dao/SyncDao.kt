@@ -7,12 +7,16 @@ import aktual.budget.model.Message
 import aktual.budget.model.MessageEnvelope
 import aktual.budget.model.MessageValue
 import aktual.budget.model.Timestamp
+import aktual.di.BudgetScope
 import app.cash.sqldelight.async.coroutines.await
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.db.SqlDriver
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.time.Clock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -21,6 +25,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 @Inject
+@SingleIn(BudgetScope::class)
 class SyncDao(
   private val database: BudgetDatabase,
   private val driver: SqlDriver,
@@ -29,12 +34,16 @@ class SyncDao(
   private val crdtQueries = database.messagesCrdtQueries
   private val clockQueries = database.messagesClockQueries
 
+  // Held from reading the clock and merkle until they're written back, so overlapping writes can't
+  // undo each other. Upstream wraps applyMessages in sequential() for the same reason
+  private val writeMutex = Mutex()
+
   /**
    * Record local changes in the CRDT log and apply them to the target tables. Each change gets a
    * monotonically increasing timestamp via [Timestamp.send]. Mirrors upstream's sendMessages ->
    * applyMessages flow in packages/loot-core/src/server/sync/index.ts.
    */
-  suspend fun sendMessages(changes: List<LocalChange>): ApplyResult {
+  suspend fun sendMessages(changes: List<LocalChange>): ApplyResult = writeMutex.withLock {
     var clockTimestamp = getClockTimestamp()
     val envelopes = changes.map { change ->
       clockTimestamp = Timestamp.send(clockTimestamp, clock)
@@ -51,11 +60,7 @@ class SyncDao(
           ),
       )
     }
-    return applyMessages(
-      envelopes = envelopes,
-      currentMerkle = getCurrentMerkle(),
-      updatedClockTimestamp = clockTimestamp,
-    )
+    applyInLock(envelopes, updatedClockTimestamp = clockTimestamp)
   }
 
   suspend fun getMessagesSince(since: Timestamp): List<Message> =
@@ -77,13 +82,18 @@ class SyncDao(
    */
   suspend fun applyMessages(
     envelopes: List<MessageEnvelope>,
-    currentMerkle: JsonObject,
     updatedClockTimestamp: Timestamp? = null,
+  ): ApplyResult = writeMutex.withLock { applyInLock(envelopes, updatedClockTimestamp) }
+
+  // The mutex isn't reentrant, so callers take it first
+  private suspend fun applyInLock(
+    envelopes: List<MessageEnvelope>,
+    updatedClockTimestamp: Timestamp?,
   ): ApplyResult {
     val compared = compareMessages(envelopes)
     val sorted = compared.sortedBy { [envelope, _] -> envelope.timestamp.toString() }
     val affectedTables = mutableSetOf<String>()
-    var merkle = currentMerkle
+    var merkle = getCurrentMerkle()
 
     database.transaction {
       for ([envelope, isOld] in sorted) {
@@ -131,7 +141,7 @@ class SyncDao(
    * uploaded as a fresh copy. Returns how many deferred messages from other devices were dropped.
    * Mirrors resetSync() in packages/loot-core/src/server/sync/reset.ts
    */
-  suspend fun resetSync(node: String): Long {
+  suspend fun resetSync(node: String): Long = writeMutex.withLock {
     var dropped = 0L
     database.transaction {
       // Stale ones were overwritten anyway, so only the rest count as lost
@@ -161,10 +171,10 @@ class SyncDao(
 
     // The raw deletes don't notify SQLDelight's query flows by themselves
     TOMBSTONED_TABLES.forEach(driver::notifyListeners)
-    return dropped
+    dropped
   }
 
-  suspend fun getCurrentMerkle(): JsonObject {
+  internal suspend fun getCurrentMerkle(): JsonObject {
     val row = clockQueries.getFirst().awaitAsOneOrNull() ?: return MerkleOperations.emptyTrie()
     val clock = row.clock ?: return MerkleOperations.emptyTrie()
     return clock[MERKLE_KEY]?.jsonObject ?: MerkleOperations.emptyTrie()

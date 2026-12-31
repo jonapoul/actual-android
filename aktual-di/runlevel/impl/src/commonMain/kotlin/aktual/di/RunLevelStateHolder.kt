@@ -1,6 +1,6 @@
 package aktual.di
 
-import aktual.budget.db.SqlDriverFactory
+import aktual.budget.db.BudgetDriverOpener
 import aktual.budget.model.BudgetId
 import aktual.budget.model.DbMetadata
 import aktual.core.model.BudgetServer
@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.update
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding<RunLevelController>())
 @ContributesBinding(AppScope::class, binding<RunLevelState>())
-class RunLevelStateHolder internal constructor(private val driverFactory: SqlDriverFactory) :
+class RunLevelStateHolder internal constructor(private val driverOpener: BudgetDriverOpener) :
   StateHolder<List<AktualGraph>>(initialState = emptyList()), RunLevelState, RunLevelController {
   override fun viewModelFactory(): Flow<MetroViewModelFactory> = mapNotNull { levels ->
     levels.takeIf { it.isNotEmpty() }?.let(::RunLevelViewModelFactory)
@@ -75,7 +75,7 @@ class RunLevelStateHolder internal constructor(private val driverFactory: SqlDri
     return loggedInGraph
   }
 
-  override fun onBudget(id: BudgetId, metadata: DbMetadata): BudgetGraph {
+  override suspend fun onBudget(id: BudgetId, metadata: DbMetadata): BudgetGraph {
     val server =
       BudgetServer.Remote(
         url = value[ServerChosenGraph::class].url,
@@ -85,16 +85,16 @@ class RunLevelStateHolder internal constructor(private val driverFactory: SqlDri
     return openBudget(id, metadata, server) { levels -> levels.popTo<LoggedInGraph>() }
   }
 
-  override fun onOfflineBudget(id: BudgetId, metadata: DbMetadata): BudgetGraph =
+  override suspend fun onOfflineBudget(id: BudgetId, metadata: DbMetadata): BudgetGraph =
     openBudget(id, metadata, None) { levels -> levels.popTo<AppGraph>() }
 
-  private inline fun openBudget(
+  private suspend inline fun openBudget(
     id: BudgetId,
     metadata: DbMetadata,
     server: BudgetServer,
     crossinline parents: (List<AktualGraph>) -> List<AktualGraph>,
   ): BudgetGraph {
-    val driver = driverFactory.create(id, server.urlOrNull)
+    val driver = driverOpener.open(id, server.urlOrNull)
     val budgetGraph = value[AppGraph::class].budgetGraphFactory.create(id, server, metadata, driver)
     update { levels -> (parents(levels) + budgetGraph).also(::assertAllDistinct).sorted() }
     return budgetGraph

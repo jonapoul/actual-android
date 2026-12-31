@@ -40,13 +40,14 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -84,13 +85,8 @@ internal constructor(
   private val mutableIsWorking = MutableStateFlow(false)
   private val mutableError = MutableStateFlow<EditScheduleError?>(null)
 
-  private val mutableEvents =
-    MutableSharedFlow<EditScheduleEvent>(
-      replay = 0,
-      extraBufferCapacity = 1,
-      onBufferOverflow = DROP_OLDEST,
-    )
-  val events: SharedFlow<EditScheduleEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<EditScheduleEvent>(BUFFERED)
+  val events: Flow<EditScheduleEvent> = eventChannel.receiveAsFlow()
 
   // The reason the last save or delete failed, shown in a dialog
   val error: StateFlow<EditScheduleError?> = mutableError.asStateFlow()
@@ -286,7 +282,7 @@ internal constructor(
   private suspend fun save(form: ScheduleForm, saved: SavedSchedule) {
     if (scheduleId == null) {
       writer.create(form)
-      mutableEvents.tryEmit(Created)
+      eventChannel.trySend(Created)
     } else {
       val ruleId = saved.ruleId ?: error("Schedule $scheduleId has no rule")
       writer.update(scheduleId, ruleId, saved.conditions, saved.actions, form)
@@ -294,7 +290,7 @@ internal constructor(
         mutableSaved.update { reloaded }
         mutableForm.update { reloaded.form }
       }
-      mutableEvents.tryEmit(Saved)
+      eventChannel.trySend(Saved)
     }
   }
 
@@ -306,7 +302,7 @@ internal constructor(
     viewModelScope.launch {
       runSuspendCatching {
         writer.delete(id, saved.ruleId)
-        mutableEvents.tryEmit(Deleted)
+        eventChannel.trySend(Deleted)
       }
         .onFailure { e ->
           log.e(TAG, e) { "Failed deleting $id" }
@@ -326,12 +322,12 @@ internal constructor(
     viewModelScope.launch {
       runSuspendCatching {
         val posted = poster.post(id, date)
-        mutableEvents.tryEmit(EditScheduleEvent.Posted(name, posted))
+        eventChannel.trySend(EditScheduleEvent.Posted(name, posted))
         reload()
       }
         .onFailure { e ->
           log.e(TAG, e) { "Failed posting $id" }
-          mutableEvents.tryEmit(EditScheduleEvent.PostFailed(name))
+          eventChannel.trySend(EditScheduleEvent.PostFailed(name))
         }
         .finally { mutableIsWorking.update { false } }
     }
@@ -346,7 +342,7 @@ internal constructor(
       }
         .onFailure { e ->
           log.e(TAG, e) { "Failed undoing post of $scheduleId" }
-          mutableEvents.tryEmit(EditScheduleEvent.UnpostFailed(event.name))
+          eventChannel.trySend(EditScheduleEvent.UnpostFailed(event.name))
         }
         .finally { mutableIsWorking.update { false } }
     }

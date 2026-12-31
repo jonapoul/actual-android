@@ -99,7 +99,7 @@ internal class SyncDaoTest {
           val message = Message(change.dataset, change.row, change.column, timestamp, change.value)
           MessageEnvelope(timestamp, isEncrypted = false, content = message)
         }
-        sync.applyMessages(envelopes, sync.getCurrentMerkle())
+        sync.applyMessages(envelopes)
 
         assertThat(awaitItem()).extracting(Dashboard::id).containsExactly(WidgetId("w"))
       }
@@ -121,7 +121,7 @@ internal class SyncDaoTest {
         )
       val envelope = MessageEnvelope(timestamp, isEncrypted = false, content = message)
 
-      sync.applyMessages(listOf(envelope), sync.getCurrentMerkle())
+      sync.applyMessages(listOf(envelope))
 
       val latitude =
         driver

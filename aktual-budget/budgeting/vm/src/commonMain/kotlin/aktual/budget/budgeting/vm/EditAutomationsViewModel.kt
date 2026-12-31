@@ -35,15 +35,15 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -81,9 +81,8 @@ internal constructor(
   private val mutableReview = MutableStateFlow<NoteReview?>(null)
   val review: StateFlow<NoteReview?> = mutableReview.asStateFlow()
 
-  private val mutableEvents =
-    MutableSharedFlow<EditAutomationsEvent>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
-  val events: SharedFlow<EditAutomationsEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<EditAutomationsEvent>(BUFFERED)
+  val events: Flow<EditAutomationsEvent> = eventChannel.receiveAsFlow()
 
   // The amounts come with their entries, so a new entry never shows against an old amount
   val state: StateFlow<EditAutomationsState> =
@@ -137,7 +136,7 @@ internal constructor(
     mutableIsSaving.update { true }
     viewModelScope.launch {
       runSuspendCatching { automations.save(month, category, templates, cleanup) }
-        .onSuccess { token -> mutableEvents.tryEmit(EditAutomationsEvent.Saved(token)) }
+        .onSuccess { token -> eventChannel.trySend(EditAutomationsEvent.Saved(token)) }
         .onFailure { e -> onSaveFailed(e) }
         .finally { mutableIsSaving.update { false } }
     }
@@ -173,7 +172,7 @@ internal constructor(
 
   private fun onSwitched(result: NoteSwitch) {
     when (result) {
-      is Switched -> mutableEvents.tryEmit(EditAutomationsEvent.Saved(result.token))
+      is Switched -> eventChannel.trySend(EditAutomationsEvent.Saved(result.token))
       is Unreadable ->
         mutableReview.update { it?.copy(unreadableLines = result.lines.toImmutableList()) }
     }
@@ -181,7 +180,7 @@ internal constructor(
 
   private fun onSaveFailed(e: Throwable) {
     log.e(TAG, e) { "Failed saving automations for $category" }
-    mutableEvents.tryEmit(SaveFailed)
+    eventChannel.trySend(SaveFailed)
   }
 
   // The screen has closed by now, so this outlives the view model

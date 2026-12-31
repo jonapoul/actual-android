@@ -18,8 +18,13 @@ import assertk.assertions.isNull
 import kotlin.test.Test
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 class TrustedCertificatesImplTest {
@@ -76,6 +81,27 @@ class TrustedCertificatesImplTest {
           TrustedCertificate(OTHER, INFO_2, trustedAt = now),
         ),
       )
+  }
+
+  @Test
+  fun `A certificate is trusted by the time trusting it returns`() = runTest {
+    // Has its own scheduler, so the loaded certificates only update when told to
+    val slow = StandardTestDispatcher(TestCoroutineScheduler())
+    val preferences = AppPreferencesImpl(buildPreferences(unconfinedDispatcher))
+    val scope = AppCoroutineScope(CoroutineScope(slow))
+    val certificates = TrustedCertificatesImpl(preferences, scope, TestClock { now })
+    slow.scheduler.runCurrent()
+
+    val trusted =
+      async(unconfinedDispatcher) {
+        certificates.trust(HOME, INFO_1)
+        certificates[HOME]
+      }
+    runCurrent()
+    slow.scheduler.runCurrent()
+
+    assertThat(trusted.await()).isEqualTo(TrustedCertificate(HOME, INFO_1, trustedAt = now))
+    scope.cancel()
   }
 
   @Test

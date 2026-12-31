@@ -52,7 +52,6 @@ class IncrementalSyncerTest {
     syncApi.onSync = { SyncResponse(responses.removeFirst(), Merkle(merkle.toString())) }
     dao.applyMessages(
       envelopes = local.map(::envelope),
-      currentMerkle = dao.getCurrentMerkle(),
       updatedClockTimestamp = CLOCK,
     )
 

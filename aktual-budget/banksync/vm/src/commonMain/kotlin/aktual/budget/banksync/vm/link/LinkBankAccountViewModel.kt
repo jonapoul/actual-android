@@ -39,12 +39,13 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -83,12 +84,8 @@ internal constructor(
   private val mutableAccounts = MutableStateFlow<Map<AccountSyncSource, Listed>>(emptyMap())
   private val mutableIsLinking = MutableStateFlow(false)
 
-  private val mutableEvents =
-    MutableSharedFlow<LinkBankAccountEvent>(
-      extraBufferCapacity = 1,
-      onBufferOverflow = DROP_OLDEST,
-    )
-  val events: SharedFlow<LinkBankAccountEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<LinkBankAccountEvent>(BUFFERED)
+  val events: Flow<LinkBankAccountEvent> = eventChannel.receiveAsFlow()
 
   private val logins: Map<AccountSyncSource, BankLoginModel> =
     mapOf(
@@ -196,7 +193,7 @@ internal constructor(
       runSuspendCatching { link(source, external, target) }
         .onFailure { e ->
           log.e(TAG, e) { "Failed linking ${account ?: "a new account"} to $accountId" }
-          mutableEvents.emit(LinkBankAccountEvent.LinkFailed(e.requireMessage()))
+          eventChannel.send(LinkBankAccountEvent.LinkFailed(e.requireMessage()))
         }
         .finally { mutableIsLinking.update { false } }
     }
@@ -212,7 +209,7 @@ internal constructor(
       target is New -> linker.create(source, external, target.offBudget)
       else -> error("Nothing to link ${external.accountId} to")
     }
-    mutableEvents.emit(Linked)
+    eventChannel.send(Linked)
   }
 
   private suspend fun loadProviders() {
@@ -242,7 +239,7 @@ internal constructor(
     BankLoginModel(
       provider = provider,
       scope = viewModelScope,
-      openBrowser = { mutableEvents.emit(LinkBankAccountEvent.OpenBrowser(it)) },
+      openBrowser = { eventChannel.send(LinkBankAccountEvent.OpenBrowser(it)) },
       onAccounts = { accounts ->
         val listed = Listed(ExternalAccounts.Loaded(items(accounts)), accounts)
         mutableAccounts.update { it + (source to listed) }

@@ -23,6 +23,7 @@ import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import kotlin.test.Test
 import kotlinx.coroutines.test.TestScope
@@ -134,6 +135,24 @@ class BudgetFileDownloaderTest {
 
     // and only the temp dir was created
     assertThat(temporaryFolder.list()).isEqualToList(budgetFiles.tmp())
+  }
+
+  @Test
+  fun `Handle a response without a content length`() = runDownloaderTest {
+    // given
+    mockEngine += { respond(content = "abc", status = OK) }
+
+    // when
+    budgetFileDownloader.download(BUDGET_ID).test {
+      var state = awaitItem()
+      while (state is InProgress) {
+        state = awaitItem()
+      }
+
+      // then
+      assertThat(state).isInstanceOf<Failure.Other>()
+      awaitComplete()
+    }
   }
 
   private companion object {

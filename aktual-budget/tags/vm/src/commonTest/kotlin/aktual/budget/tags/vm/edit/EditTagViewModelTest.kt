@@ -37,6 +37,7 @@ import assertk.assertions.isTrue
 import assertk.assertions.prop
 import kotlin.test.Test
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 
 class EditTagViewModelTest {
   private lateinit var tagsDao: TagsDao
@@ -199,6 +200,18 @@ class EditTagViewModelTest {
       viewModel.setTag("eating out ")
       assertThatNextEmission().isEqualTo(Visible)
     }
+  }
+
+  @Test
+  fun `Saving while the screen is stopped still closes it afterwards`() = runDatabaseTest { scope ->
+    val viewModel = createViewModel(scope, id = null)
+    viewModel.awaitLoaded()
+    viewModel.setTag("groceries")
+
+    viewModel.save()
+    scope.advanceUntilIdle()
+
+    viewModel.events.test { assertThatNextEmission().isEqualTo(FinishedSaving) }
   }
 
   @Test

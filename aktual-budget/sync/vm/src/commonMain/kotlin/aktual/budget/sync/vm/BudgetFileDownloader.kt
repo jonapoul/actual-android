@@ -65,7 +65,10 @@ internal constructor(
         emit(Failure.IO(e.requireMessage(), Zero))
       }
 
-      else -> throw e
+      else -> {
+        log.e(TAG, e) { "Unexpected failure downloading $id" }
+        emit(Failure.Other(e.requireMessage(), Zero))
+      }
     }
   }
 
