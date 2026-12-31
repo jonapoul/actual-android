@@ -227,9 +227,13 @@ fun hazedTopBarContentPadding(state: HazedTopBarState, innerPadding: PaddingValu
  * Spacer that fills the height of the blurred TopAppBar, or emits nothing when the effect is off.
  */
 @Composable
-fun HazedTopBarSpacing(state: HazedTopBarState, innerPadding: PaddingValues) {
+fun HazedTopBarSpacing(
+  state: HazedTopBarState,
+  innerPadding: PaddingValues,
+  modifier: Modifier = Modifier,
+) {
   if (state.enabled) {
-    VerticalSpacer(innerPadding.calculateTopPadding())
+    VerticalSpacer(modifier = modifier, height = innerPadding.calculateTopPadding())
   }
 }
 

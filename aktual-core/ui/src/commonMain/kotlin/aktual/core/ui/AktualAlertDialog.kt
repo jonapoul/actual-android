@@ -109,26 +109,28 @@ fun AktualAlertDialogContent(
       horizontalAlignment = CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(Dimens.Large, alignment = Alignment.Top),
     ) {
-      Row(
-        verticalAlignment = CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Dimens.Large),
-      ) {
-        if (icon != null) {
-          Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = highlight ?: colors.accentText,
-          )
-        }
+      if (icon != null || title != null) {
+        Row(
+          verticalAlignment = CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(Dimens.Large),
+        ) {
+          if (icon != null) {
+            Icon(
+              imageVector = icon,
+              contentDescription = null,
+              tint = highlight ?: colors.accentText,
+            )
+          }
 
-        if (title != null) {
-          Text(
-            modifier = Modifier.padding(vertical = Dimens.Large),
-            text = title,
-            color = highlight ?: colors.accentText,
-            style = typography.headlineSmall,
-            textAlign = Center,
-          )
+          if (title != null) {
+            Text(
+              modifier = Modifier.padding(vertical = Dimens.Large),
+              text = title,
+              color = highlight ?: colors.accentText,
+              style = typography.headlineSmall,
+              textAlign = Center,
+            )
+          }
         }
       }
 

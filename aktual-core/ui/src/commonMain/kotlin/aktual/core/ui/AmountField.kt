@@ -404,7 +404,7 @@ fun AmountKeypad(
       val signKeys = if (onToggleSign != null) 1 else 0
       val equalsWeight = if (onDone != null) 1 else LAST_ROW_KEYS - signKeys
       KeypadKey(
-        modifier = Modifier.weight(equalsWeight.toFloat()),
+        weight = equalsWeight.toFloat(),
         text = EQUALS,
         kind = Tonal,
         description = Strings.inputEquals,
@@ -580,7 +580,8 @@ private fun RowScope.BackspaceKey(state: TextFieldState) {
 private fun RowScope.KeypadKey(
   text: String,
   onClick: () -> Unit,
-  modifier: Modifier = Modifier.weight(1f),
+  modifier: Modifier = Modifier,
+  weight: Float = 1f,
   kind: ButtonKind = Normal,
   description: String? = null,
   interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -590,7 +591,7 @@ private fun RowScope.KeypadKey(
     kind = kind,
     interactionSource = interactionSource,
     modifier =
-      modifier.height(keypadKeyHeight()).semantics {
+      modifier.weight(weight).height(keypadKeyHeight()).semantics {
         if (description != null) contentDescription = description
       },
     text = text,
