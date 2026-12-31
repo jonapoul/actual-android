@@ -96,7 +96,11 @@ internal fun CustomLineChart(
           if (compact) {
             null
           } else {
-            rememberMarker(valueFormatter = markerFormatter, lineCount = markerLines(legend.size))
+            rememberMarker(
+              valueFormatter = markerFormatter,
+              lineCount = markerLines(legend.size),
+              labelPosition = AroundPoint,
+            )
           },
         markerVisibilityListener = rememberMarkerHaptics(),
         markerController =
@@ -170,7 +174,11 @@ internal fun CustomAreaChart(
           if (compact) {
             null
           } else {
-            rememberMarker(valueFormatter = markerFormatter, lineCount = rows.size + 1)
+            rememberMarker(
+              valueFormatter = markerFormatter,
+              lineCount = rows.size + 1,
+              labelPosition = AroundPoint,
+            )
           },
         markerVisibilityListener = rememberMarkerHaptics(),
         markerController = rememberDrilldownController(onDrilldown?.let(data::intervalTap)),
@@ -236,7 +244,11 @@ internal fun CustomBarLineChart(
           if (compact) {
             null
           } else {
-            rememberMarker(valueFormatter = markerFormatter, lineCount = rows.size + 1)
+            rememberMarker(
+              valueFormatter = markerFormatter,
+              lineCount = rows.size + 1,
+              labelPosition = AroundPoint,
+            )
           },
         markerVisibilityListener = rememberMarkerHaptics(),
         markerController = rememberDrilldownController(onDrilldown?.let(data::intervalTap)),
