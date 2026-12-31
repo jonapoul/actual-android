@@ -49,6 +49,9 @@ internal class WriterTestScope(
   // The ids of each CategoryLearner.learn() call
   val learnCalls = mutableListOf<Set<TransactionId>>()
 
+  // Runs after each invoke() call has been applied
+  var onSynced: suspend () -> Unit = {}
+
   private var nextId = 1
 
   val writer =
@@ -72,6 +75,7 @@ internal class WriterTestScope(
   override suspend fun invoke(changes: List<LocalChange>) {
     syncCalls.add(changes)
     syncDao.sendMessages(changes)
+    onSynced()
   }
 
   override fun schedule() = Unit
