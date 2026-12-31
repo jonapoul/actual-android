@@ -87,10 +87,8 @@ internal fun PasswordScaffold(
           content = { content() },
         )
 
-        VerticalSpacer(Dimens.Huge)
-
         VersionsText(
-          modifier = Modifier.align(Alignment.End).padding(horizontal = Dimens.Huge),
+          modifier = Modifier.align(Alignment.End).padding(Dimens.Huge),
           versions = versions,
         )
 

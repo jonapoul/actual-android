@@ -281,7 +281,7 @@ private fun ServerUrlContent(
       }
     }
 
-    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.Huge)) {
+    Box(modifier = Modifier.fillMaxWidth().padding(Dimens.Huge)) {
       VersionsText(modifier = Modifier.align(BottomEnd), versions = versions)
     }
 

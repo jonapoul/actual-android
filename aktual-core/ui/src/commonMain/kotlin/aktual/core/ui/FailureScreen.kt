@@ -22,7 +22,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment.Companion.CenterHorizontally
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -36,15 +35,13 @@ fun FailureCard(
   modifier: Modifier = Modifier,
   icon: ImageVector? = AktualIcons.AlertTriangle,
   tone: FailureTone = Warning,
-  background: Color = colors.cardBackground,
 ) {
   Column(
     modifier =
       modifier
-        .padding(Dimens.VeryHuge)
         .widthIn(max = MaxWidth)
         .clip(RounderCardShape)
-        .background(background, RounderCardShape)
+        .background(colors.cardBackground, RounderCardShape)
         .border(Hairline, colors.cardShadow, RounderCardShape)
         .padding(Dimens.VeryHuge),
     horizontalAlignment = CenterHorizontally,
@@ -109,12 +106,12 @@ fun FailureScreen(
   Box(modifier = modifier.fillMaxSize(), contentAlignment = Center) {
     Column(modifier = Modifier.verticalScrollWithBar()) {
       FailureCard(
+        modifier = Modifier.padding(Dimens.VeryHuge),
         title = title,
         reason = reason,
         icon = icon,
         tone = tone,
         action = action,
-        background = colors.cardBackground,
       )
 
       BottomSpacing()
