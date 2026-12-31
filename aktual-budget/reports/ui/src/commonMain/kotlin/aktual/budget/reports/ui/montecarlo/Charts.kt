@@ -5,6 +5,7 @@ import aktual.budget.reports.components.EDGE_ALPHA
 import aktual.budget.reports.components.INNER_ALPHA
 import aktual.budget.reports.components.OUTER_ALPHA
 import aktual.budget.reports.components.PercentileBand
+import aktual.budget.reports.components.PreviewableEffect
 import aktual.budget.reports.components.VerticalLine
 import aktual.budget.reports.components.ageItemPlacer
 import aktual.budget.reports.components.amountYAxisFormatter
@@ -23,10 +24,8 @@ import aktual.budget.reports.vm.montecarlo.MonteCarloGraphView
 import aktual.budget.reports.vm.montecarlo.PotBalancesChart
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.claimHorizontalDrags
-import aktual.core.ui.isInPreview
 import aktual.theme.Colors
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -61,7 +60,6 @@ import com.patrykandpatrick.vico.compose.common.data.ExtraStore
 import kotlin.math.roundToInt
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.runBlocking
 
 // MonteCarloGraph: the fan of percentile bands, or one line for a focused view
 @Composable
@@ -71,11 +69,7 @@ internal fun FanChart(
   modifier: Modifier = Modifier,
 ) {
   val modelProducer = remember { CartesianChartModelProducer() }
-  if (isInPreview()) {
-    runBlocking { modelProducer.populateFan(bands, view) }
-  } else {
-    LaunchedEffect(bands, view) { modelProducer.populateFan(bands, view) }
-  }
+  PreviewableEffect(bands, view) { modelProducer.populateFan(bands, view) }
 
   val fill = colors.reportsChartFill
   val edge = Fill(fill.copy(alpha = EDGE_ALPHA))
@@ -183,11 +177,7 @@ internal fun DepletionHistogram(
   modifier: Modifier = Modifier,
 ) {
   val modelProducer = remember { CartesianChartModelProducer() }
-  if (isInPreview()) {
-    runBlocking { modelProducer.populateHistogram(depletions) }
-  } else {
-    LaunchedEffect(depletions) { modelProducer.populateHistogram(depletions) }
-  }
+  PreviewableEffect(depletions) { modelProducer.populateHistogram(depletions) }
 
   val medianLine =
     rememberLineComponent(
@@ -246,11 +236,7 @@ internal fun CashflowBars(
   modifier: Modifier = Modifier,
 ) {
   val modelProducer = remember { CartesianChartModelProducer() }
-  if (isInPreview()) {
-    runBlocking { modelProducer.populateCashflow(chart) }
-  } else {
-    LaunchedEffect(chart) { modelProducer.populateCashflow(chart) }
-  }
+  PreviewableEffect(chart) { modelProducer.populateCashflow(chart) }
 
   val theme = colors
   val columnProvider =
@@ -299,11 +285,7 @@ internal fun PotBalancesAreas(
   modifier: Modifier = Modifier,
 ) {
   val modelProducer = remember { CartesianChartModelProducer() }
-  if (isInPreview()) {
-    runBlocking { modelProducer.populatePotBalances(chart) }
-  } else {
-    LaunchedEffect(chart) { modelProducer.populatePotBalances(chart) }
-  }
+  PreviewableEffect(chart) { modelProducer.populatePotBalances(chart) }
 
   val theme = colors
   val lineProvider =

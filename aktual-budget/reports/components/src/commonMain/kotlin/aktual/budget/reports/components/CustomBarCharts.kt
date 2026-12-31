@@ -17,13 +17,11 @@ import aktual.core.ui.LocalNumberFormatConfig
 import aktual.core.ui.LocalPrivacyEnabled
 import aktual.core.ui.claimHorizontalDrags
 import aktual.core.ui.formatted
-import aktual.core.ui.isInPreview
 import aktual.core.ui.redacted
 import aktual.core.ui.redactedFontFamily
 import aktual.core.ui.stringShort
 import aktual.theme.Colors
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,7 +51,6 @@ import com.patrykandpatrick.vico.compose.common.data.ExtraStore
 import kotlin.math.roundToInt
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.runBlocking
 
 // packages/desktop-client/src/components/reports/graphs/BarGraph.tsx: one bar per group, or per
 // interval when grouped by interval. Debts are drawn above the axis, as upstream's getVal() does
@@ -67,11 +64,7 @@ internal fun CustomBarChart(
   val compact = LocalCompactChart.current
   val metric = data.config.balanceType.metric
   val modelProducer = remember { CartesianChartModelProducer() }
-  if (isInPreview()) {
-    runBlocking { modelProducer.populateBars(bars, metric) }
-  } else {
-    LaunchedEffect(bars, metric) { modelProducer.populateBars(bars, metric) }
-  }
+  PreviewableEffect(bars, metric) { modelProducer.populateBars(bars, metric) }
 
   val columnProvider = remember(bars) { IndexedColumns(bars.map { column(it.color) }) }
   val format = rememberAmountFormatter()
@@ -136,11 +129,7 @@ internal fun CustomStackedBarChart(
   val stacks = remember(data, legend) { customStacks(data, legend) }
 
   val modelProducer = remember { CartesianChartModelProducer() }
-  if (isInPreview()) {
-    runBlocking { modelProducer.populateStacks(stacks) }
-  } else {
-    LaunchedEffect(stacks) { modelProducer.populateStacks(stacks) }
-  }
+  PreviewableEffect(stacks) { modelProducer.populateStacks(stacks) }
 
   val columnProvider =
     remember(legend) {

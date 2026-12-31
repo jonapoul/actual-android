@@ -9,10 +9,8 @@ import aktual.budget.reports.vm.metric
 import aktual.core.l10n.Strings
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.claimHorizontalDrags
-import aktual.core.ui.isInPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,7 +39,6 @@ import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
 import com.patrykandpatrick.vico.compose.common.Fill
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.runBlocking
 
 // packages/desktop-client/src/components/reports/graphs/LineGraph.tsx: a line per group across the
 // intervals, with debts drawn above the axis like the stacked bars. Trend lines are dashed.
@@ -60,11 +57,7 @@ internal fun CustomLineChart(
   val trends = remember(data, legend) { trendSeries(data, legend) }
 
   val modelProducer = remember { CartesianChartModelProducer() }
-  if (isInPreview()) {
-    runBlocking { modelProducer.populateLines(stacks, trends) }
-  } else {
-    LaunchedEffect(stacks, trends) { modelProducer.populateLines(stacks, trends) }
-  }
+  PreviewableEffect(stacks, trends) { modelProducer.populateLines(stacks, trends) }
 
   val lineProvider =
     remember(legend) { LineProvider.series(legend.map { groupLine(it.color, compact) }) }
@@ -127,11 +120,7 @@ internal fun CustomAreaChart(
   val values = remember(data, metric) { data.intervals.map { it.totals[metric].toDouble() } }
 
   val modelProducer = remember { CartesianChartModelProducer() }
-  if (isInPreview()) {
-    runBlocking { modelProducer.populateArea(values) }
-  } else {
-    LaunchedEffect(values) { modelProducer.populateArea(values) }
-  }
+  PreviewableEffect(values) { modelProducer.populateArea(values) }
 
   val rows = totalsRows(metric)
   val format = rememberAmountFormatter()
@@ -203,11 +192,7 @@ internal fun CustomBarLineChart(
   val values = remember(bars, metric) { bars.map { it.amount.plotted(metric).toDouble() } }
 
   val modelProducer = remember { CartesianChartModelProducer() }
-  if (isInPreview()) {
-    runBlocking { modelProducer.populateBarLine(values) }
-  } else {
-    LaunchedEffect(values) { modelProducer.populateBarLine(values) }
-  }
+  PreviewableEffect(values) { modelProducer.populateBarLine(values) }
 
   val columnProvider = remember(bars) { IndexedColumns(bars.map { column(it.color) }) }
   val rows = totalsRows(Total)
