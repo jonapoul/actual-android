@@ -110,7 +110,7 @@ fun HideKeyboardOnScroll(state: ScrollableState) {
 /** Debounced search text field, for a top bar title. */
 @OptIn(FlowPreview::class)
 @Composable
-fun SearchField(
+internal fun SearchField(
   initialQuery: String,
   placeholder: String,
   onQueryChange: (String) -> Unit,

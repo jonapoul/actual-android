@@ -1,11 +1,9 @@
 package aktual.core.ui
 
 import aktual.budget.model.Amount
-import aktual.budget.model.evaluateAmountInput
 import aktual.budget.model.evaluateKeypadInput
 import aktual.budget.model.parsePastedAmount
 import aktual.budget.model.toSignedInputText
-import aktual.budget.model.trimTrailingOperators
 import aktual.core.l10n.Strings
 import aktual.core.ui.AktualTheme.colors
 import aktual.core.ui.AktualTheme.textSizes
@@ -29,8 +27,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -78,79 +74,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * A large text field for typing an amount. With [arithmetic], a row of + − × ÷ keys sits beneath
- * it, since a decimal keyboard has none of them. Read the text with `parseAmountInput` or
- * `evaluateAmountInput`.
- *
- * With [keypad], it's a [KeypadAmount] typed on an [AmountKeypad] beneath it instead of the system
- * keyboard, and [arithmetic] and [onKeyboardAction] don't apply. Read its text with
- * `evaluateKeypadInput`. [onToggleSign] adds a ± key to the keypad.
+ * A [KeypadAmount] typed on an [AmountKeypad] beneath it. Read its text with `evaluateKeypadInput`.
+ * [onToggleSign] adds a ± key to the keypad.
  */
 @Composable
 fun AmountField(
   state: TextFieldState,
   modifier: Modifier = Modifier,
-  label: String? = null,
-  arithmetic: Boolean = false,
-  keypad: Boolean = false,
   onToggleSign: (() -> Unit)? = null,
-  onKeyboardAction: KeyboardActionHandler? = null,
-) {
+) =
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AmountFieldDS.spacing)) {
-    if (label != null) {
-      Text(text = label, style = typography.labelLarge)
-    }
-
-    if (keypad) {
-      KeypadAmount(state = state)
-      AmountKeypad(state = state, onDone = null, onToggleSign = onToggleSign)
-      return@Column
-    }
-
-    val [symbolBefore, symbolAfter] = currencySymbols()
-    val text = state.text.toString()
-    val format = LocalNumberFormatConfig.current.format
-    val result = if (text.isExpression()) evaluateAmountInput(text, format) else null
-    // Blank is zero, so only text that's there can be wrong. An operator at the end is still
-    // waiting for its number
-    val isError =
-      text.isNotBlank() && evaluateAmountInput(text.trimTrailingOperators(), format) == null
-
-    AktualTextField(
-      modifier = Modifier.fillMaxWidth(),
-      state = state,
-      placeholderText = ZERO_PLACEHOLDER,
-      leadingIcon = symbolBefore?.let { { CurrencySymbol(it) } },
-      trailingIcon =
-        if (result != null || symbolAfter != null) {
-          {
-            Row(verticalAlignment = CenterVertically) {
-              if (result != null) ResultText(result)
-              if (symbolAfter != null) CurrencySymbol(symbolAfter)
-            }
-          }
-        } else {
-          null
-        },
-      isError = isError,
-      singleLine = true,
-      keyboardOptions =
-        KeyboardOptions(
-          keyboardType = Decimal,
-          imeAction = if (onKeyboardAction != null) Done else Default,
-        ),
-      onKeyboardAction = onKeyboardAction,
-      textStyle =
-        typography.headlineSmall
-          .copy(color = if (isError) colors.errorText else colors.text)
-          .tabular(),
-    )
-
-    if (arithmetic) {
-      OperatorKeys(onKey = state::insertOperator)
-    }
+    KeypadAmount(state = state)
+    AmountKeypad(state = state, onDone = null, onToggleSign = onToggleSign)
   }
-}
 
 // The currency symbol to show before the amount, and the one to show after it
 @Composable
@@ -163,7 +99,7 @@ private fun currencySymbols(): Pair<String?, String?> {
 }
 
 /**
- * An amount typed on an [AmountKeypad], shaped like [AmountField]'s text field but read-only, so it
+ * An amount typed on an [AmountKeypad], shaped like an [AktualTextField] but read-only, so it
  * doesn't bring up the system keyboard. Tapping it selects the whole amount, so the next digit
  * replaces it, then calls [onClick]. With more than one on a screen sharing a keypad, only the one
  * it types into [isActive].
@@ -296,28 +232,6 @@ private fun ResultText(result: Amount) =
 private fun String.isExpression(): Boolean = drop(1).any { it in OPERATOR_CHARS }
 
 @Composable
-private fun OperatorKeys(onKey: (String) -> Unit, modifier: Modifier = Modifier) {
-  val haptics = LocalHapticFeedback.current
-  Row(
-    modifier = modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(AmountFieldDS.keySpacing),
-  ) {
-    operatorKeys().fastForEach { [symbol, description] ->
-      AktualButton(
-        kind = Tonal,
-        modifier = Modifier.weight(1f).semantics { contentDescription = description },
-        text = symbol,
-        fontSize = AmountFieldDS.keyFontSize,
-        onClick = {
-          haptics.performHapticFeedback(KeyboardTap)
-          onKey(symbol)
-        },
-      )
-    }
-  }
-}
-
-@Composable
 private fun operatorKeys(): List<Pair<String, String>> =
   listOf(
     "+" to Strings.inputAdd,
@@ -328,11 +242,11 @@ private fun operatorKeys(): List<Pair<String, String>> =
 
 /**
  * A calculator keypad typing an amount into [state], for a screen that shows the amount itself in
- * place of a text field. Each row of keys ends in one of [AmountField]'s operator keys, and the
- * last row has = to work out the sum, a ± key when there's [onToggleSign], and a Done button when
- * there's [onDone]. It takes focus while shown, so a hardware keyboard types into it too, with its
- * copy, paste and select all shortcuts. While the whole amount is selected, a digit or point
- * replaces it. [onPaste] gets the clipboard's text, which by default replaces the amount.
+ * place of a text field. Each row of keys ends in an operator, and the last row has = to work out
+ * the sum, a ± key when there's [onToggleSign], and a Done button when there's [onDone]. It takes
+ * focus while shown, so a hardware keyboard types into it too, with its copy, paste and select all
+ * shortcuts. While the whole amount is selected, a digit or point replaces it. [onPaste] gets the
+ * clipboard's text, which by default replaces the amount.
  */
 @Composable
 fun AmountKeypad(
@@ -476,15 +390,6 @@ internal fun TextFieldState.typeKey(key: String) = edit {
   selection = TextRange(length)
 }
 
-// Typed at the cursor, or over the selection. While the whole amount is selected it carries on from
-// the end, like the keypad
-internal fun TextFieldState.insertOperator(symbol: String) = edit {
-  val isAllSelected = length > 0 && selection.length == length
-  val range = if (isAllSelected) TextRange(length) else selection
-  replace(range.min, range.max, symbol)
-  selection = TextRange(range.min + symbol.length)
-}
-
 /** Adds a minus to the start of the amount typed on the keypad, or takes it off */
 fun TextFieldState.toggleSign() = edit {
   if (length > 0 && charAt(0) in MINUS_CHARS) replace(0, 1, "") else replace(0, 0, "-")
@@ -616,36 +521,19 @@ private fun PreviewAmountField(
   PreviewWithColors(colors) {
     AmountField(
       modifier = Modifier.padding(8.dp),
-      state = rememberTextFieldState(initialText = "120 + 35.50"),
-      label = "Amount",
-      arithmetic = true,
-    )
-  }
-
-@Preview
-@Composable
-private fun PreviewKeypadAmountField(
-  @PreviewParameter(ColorParameters::class) colors: Colors,
-) =
-  PreviewWithColors(colors) {
-    AmountField(
-      modifier = Modifier.padding(8.dp),
       state = rememberTextFieldState(initialText = "120+35.50"),
-      label = "Amount",
-      keypad = true,
     )
   }
 
 @Preview
 @Composable
-private fun PreviewSignedKeypadAmountField(
+private fun PreviewSignedAmountField(
   @PreviewParameter(ColorParameters::class) colors: Colors,
 ) =
   PreviewWithColors(colors) {
     AmountField(
       modifier = Modifier.padding(8.dp),
       state = rememberTextFieldState(initialText = "-42.10"),
-      keypad = true,
       onToggleSign = {},
     )
   }
@@ -665,7 +553,6 @@ private fun PreviewAmountKeypad(
 
 private object AmountFieldDS {
   val spacing = 8.dp
-  val keySpacing = 8.dp
   val keyFontSize = textSizes.extraLarge
   val keypadSpacing = 8.dp
   val keyHeight = 50.dp

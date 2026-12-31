@@ -2,7 +2,6 @@ package aktual.budget.reports.ui
 
 internal object Tags {
   const val ReportMenu = "ReportMenu"
-  const val SaveReport = "SaveReport"
   const val DiscardReport = "DiscardReport"
   const val ShowTitle = "ShowTitle"
   const val FormulaField = "FormulaField"
@@ -19,7 +18,6 @@ internal object Tags {
   const val RenameQuery = "RenameQuery"
   const val DeleteQuery = "DeleteQuery"
   const val ConfirmDeleteQuery = "ConfirmDeleteQuery"
-  const val RevertReport = "RevertReport"
   const val CustomSetting = "CustomSetting"
   const val CustomOption = "CustomOption"
   const val CustomSwitch = "CustomSwitch"

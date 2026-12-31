@@ -4,11 +4,11 @@ import aktual.budget.model.WidgetId
 import aktual.budget.reports.components.ChartAction
 import aktual.budget.reports.components.ChartTags
 import aktual.budget.reports.ui.Action
-import aktual.budget.reports.ui.Tags
 import aktual.budget.reports.vm.MarkdownReportMeta
 import aktual.budget.reports.vm.TextData
 import aktual.budget.reports.vm.dashboard.DashboardItem
 import aktual.budget.reports.vm.report.ReportState
+import aktual.core.ui.Tags
 import aktual.test.setPreviewContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +40,7 @@ class TextReportTest {
 
     // then
     editor().assertTextEquals("old")
-    onNodeWithTag(Tags.SaveReport).assertDoesNotExist()
+    onNodeWithTag(Tags.EditSave).assertDoesNotExist()
     assertThat(actions).isEmpty()
   }
 
@@ -96,7 +96,7 @@ class TextReportTest {
     actions.clear()
 
     // when
-    onNodeWithTag(Tags.RevertReport).performClick()
+    onNodeWithTag(Tags.EditDiscard).performClick()
     state = state("old")
     waitForIdle()
 

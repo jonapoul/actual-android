@@ -61,7 +61,7 @@ internal fun BudgetSheet(
     onDismiss = onDismiss,
     onConfirm = { if (text != initial) onAction(SetBudget(month, category.id, text)) },
   ) {
-    AmountField(modifier = Modifier.fillMaxWidth(), state = input, keypad = true)
+    AmountField(modifier = Modifier.fillMaxWidth(), state = input)
 
     val sheet = this
     QuickActionButtons(

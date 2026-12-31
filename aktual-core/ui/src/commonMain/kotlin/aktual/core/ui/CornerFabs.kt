@@ -63,9 +63,9 @@ import kotlinx.coroutines.delay
 val FabClearance = 72.dp
 
 /**
- * Places FABs in the bottom corners of the screen, above the nav bar. Usually an icon-only
- * [SearchFab] at the start and the screen's main [AktualFab] (e.g. create) at the end, with a
- * one-word label. End the scrolling content with [FabClearance].
+ * Places FABs in the bottom corners of the screen, above the nav bar. The screen's main [AktualFab]
+ * (e.g. create) goes at the end, with a one-word label. End the scrolling content with
+ * [FabClearance].
  */
 @Composable
 fun BoxScope.CornerFabs(
@@ -224,27 +224,6 @@ private fun ExpandingSearchFab(
 
 private val FabSize = 56.dp
 private val FabSidePadding = 16.dp
-
-// Icon only, so it never crowds the end FAB. Still fades with it while scrolling down
-@Composable
-fun SearchFab(
-  contentDescription: String,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  isVisible: Boolean = true,
-  isFaded: Boolean = false,
-) {
-  AktualFab(
-    modifier = modifier,
-    text = contentDescription,
-    icon = AktualIcons.SearchAlternate,
-    kind = Tonal,
-    isVisible = isVisible,
-    isExpanded = false,
-    isFaded = isFaded,
-    onClick = onClick,
-  )
-}
 
 private const val PREVIEW_SEARCH = "Search"
 

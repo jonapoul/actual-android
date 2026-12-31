@@ -5,6 +5,7 @@ import aktual.budget.reports.components.PREVIEW_CUSTOM_DATA
 import aktual.budget.reports.ui.Tags
 import aktual.budget.reports.vm.report.CustomReportState
 import aktual.budget.rules.components.ConditionTags
+import aktual.core.ui.Tags as CoreTags
 import aktual.test.setPreviewContent
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -27,7 +28,7 @@ class CustomReportScaffoldTest {
     // given
     setPreviewContent { CustomReportScaffold(state = state(), onAction = {}) }
     onNodeWithTag(ConditionTags.QuerySheetDone).assertDoesNotExist()
-    onNodeWithTag(Tags.RevertReport).assertDoesNotExist()
+    onNodeWithTag(CoreTags.EditDiscard).assertDoesNotExist()
 
     // when
     onNodeWithTag(ChartTags.ChartSettings).performClick()
@@ -55,7 +56,7 @@ class CustomReportScaffoldTest {
     }
 
     // when
-    onNodeWithTag(Tags.RevertReport).performClick()
+    onNodeWithTag(CoreTags.EditDiscard).performClick()
 
     // then
     assertThat(actions).containsExactly(ReportEditorAction.Revert)
@@ -73,7 +74,7 @@ class CustomReportScaffoldTest {
     }
 
     // when
-    onNodeWithTag(Tags.SaveReport).performClick()
+    onNodeWithTag(CoreTags.EditSave).performClick()
 
     // then
     assertThat(actions).containsExactly(ReportEditorAction.Save)
@@ -85,7 +86,7 @@ class CustomReportScaffoldTest {
       CustomReportScaffold(state = state(), onAction = {})
     }
 
-    onNodeWithTag(Tags.SaveReport).assertDoesNotExist()
+    onNodeWithTag(CoreTags.EditSave).assertDoesNotExist()
   }
 
   @Test
@@ -101,7 +102,7 @@ class CustomReportScaffoldTest {
 
     // when
     onNodeWithText("New custom report").assertExists()
-    onNodeWithTag(Tags.SaveReport).performClick()
+    onNodeWithTag(CoreTags.EditSave).performClick()
 
     // then
     assertThat(actions).containsExactly(ReportEditorAction.Save)

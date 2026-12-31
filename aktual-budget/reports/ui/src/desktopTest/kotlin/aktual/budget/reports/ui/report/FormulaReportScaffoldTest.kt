@@ -4,6 +4,7 @@ import aktual.budget.reports.components.PREVIEW_FORMULA_DATA
 import aktual.budget.reports.ui.Tags
 import aktual.budget.reports.vm.report.FormulaReportState
 import aktual.budget.reports.vm.toEdits
+import aktual.core.ui.Tags as CoreTags
 import aktual.test.setPreviewContent
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -27,8 +28,8 @@ class FormulaReportScaffoldTest {
     }
 
     // then
-    onNodeWithTag(Tags.SaveReport).assertDoesNotExist()
-    onNodeWithTag(Tags.RevertReport).assertDoesNotExist()
+    onNodeWithTag(CoreTags.EditSave).assertDoesNotExist()
+    onNodeWithTag(CoreTags.EditDiscard).assertDoesNotExist()
     onNodeWithText("Unsaved", substring = true).assertDoesNotExist()
   }
 
@@ -41,8 +42,8 @@ class FormulaReportScaffoldTest {
     }
 
     // when
-    onNodeWithTag(Tags.SaveReport).onChild().assertIsEnabled().performClick()
-    onNodeWithTag(Tags.RevertReport).performClick()
+    onNodeWithTag(CoreTags.EditSave).onChild().assertIsEnabled().performClick()
+    onNodeWithTag(CoreTags.EditDiscard).performClick()
     onNodeWithTag(Tags.DiscardReport).performClick()
 
     // then

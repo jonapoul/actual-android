@@ -598,7 +598,7 @@ private fun MoneySheet(
     onDismiss = onDismiss,
     onConfirm = { onConfirm(input.text.toString(), picked) },
   ) {
-    AmountField(modifier = Modifier.fillMaxWidth(), state = input, keypad = true)
+    AmountField(modifier = Modifier.fillMaxWidth(), state = input)
 
     if (options != null) {
       if (optionsLabel != null) Text(text = optionsLabel, style = typography.labelLarge)

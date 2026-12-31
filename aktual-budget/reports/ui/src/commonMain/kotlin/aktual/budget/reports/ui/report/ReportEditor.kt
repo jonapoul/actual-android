@@ -125,8 +125,6 @@ internal fun BoxScope.ReportEditorFabs(
       onDiscard = { onAction(Revert) },
       isSaveVisible = canSave,
       isDiscardVisible = hasChanges,
-      saveModifier = Modifier.testTag(Tags.SaveReport),
-      discardModifier = Modifier.testTag(Tags.RevertReport),
     )
     BottomSpacing()
   }
