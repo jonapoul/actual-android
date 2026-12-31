@@ -31,11 +31,12 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -68,12 +69,8 @@ internal constructor(
   private val mutableSettings = MutableStateFlow(BankSyncSettings())
   private val mutableDirection = MutableStateFlow(TransactionDirection.Payment)
 
-  private val mutableEvents =
-    MutableSharedFlow<BankSyncSettingsEvent>(
-      extraBufferCapacity = 1,
-      onBufferOverflow = DROP_OLDEST,
-    )
-  val events: SharedFlow<BankSyncSettingsEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<BankSyncSettingsEvent>(BUFFERED)
+  val events: Flow<BankSyncSettingsEvent> = eventChannel.receiveAsFlow()
 
   val state: StateFlow<BankSyncSettingsState> =
     viewModelScope.launchMolecule(Immediate) {
@@ -130,7 +127,7 @@ internal constructor(
     viewModelScope.launch {
       runSuspendCatching(::saveSettings).onFailure { e ->
         log.e(TAG, e) { "Failed saving bank sync settings for $account" }
-        mutableEvents.emit(BankSyncSettingsEvent.SaveFailed(e.requireMessage()))
+        eventChannel.send(BankSyncSettingsEvent.SaveFailed(e.requireMessage()))
       }
     }
   }
@@ -139,18 +136,18 @@ internal constructor(
     val settings = mutableSettings.value
     writer.save(account, settings)
     mutableLoaded.update { it?.copy(saved = settings) }
-    mutableEvents.emit(Saved)
+    eventChannel.send(Saved)
   }
 
   fun unlink() {
     viewModelScope.launch {
       runSuspendCatching {
         linker.unlink(account)
-        mutableEvents.emit(Unlinked)
+        eventChannel.send(Unlinked)
       }
         .onFailure { e ->
           log.e(TAG, e) { "Failed unlinking $account" }
-          mutableEvents.emit(BankSyncSettingsEvent.UnlinkFailed(e.requireMessage()))
+          eventChannel.send(BankSyncSettingsEvent.UnlinkFailed(e.requireMessage()))
         }
     }
   }

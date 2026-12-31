@@ -31,14 +31,15 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -66,9 +67,8 @@ internal constructor(
   private val saveError = MutableStateFlow<String?>(null)
   private val loadError = MutableStateFlow<String?>(null)
 
-  private val mutableEvents =
-    MutableSharedFlow<EditAccountEvent>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
-  val events: SharedFlow<EditAccountEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<EditAccountEvent>(BUFFERED)
+  val events: Flow<EditAccountEvent> = eventChannel.receiveAsFlow()
 
   private val source: StateFlow<Source?> =
     combine(accountDao.observeManageList(), groupDao.observeAllActive()) { rows, groups ->
@@ -130,7 +130,7 @@ internal constructor(
       )
     // Stays saving, so it can't be saved twice before the sheet closes
     val renamedFrom = original.name.takeIf { namePatch is To }
-    mutableEvents.tryEmit(EditAccountEvent.Saved(name, renamedFrom, undo))
+    eventChannel.trySend(EditAccountEvent.Saved(name, renamedFrom, undo))
   }
 
   // The undo snackbar outlives the sheet, so the undo can't be tied to viewModelScope

@@ -60,12 +60,12 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -93,12 +94,7 @@ internal constructor(
   private val schedulesLoader: SchedulesLoader,
   viewModelContext: ViewModelContext,
 ) : ViewModel(viewModelContext.newScope()) {
-  private val mutableEvents =
-    MutableSharedFlow<EditRuleEvent>(
-      replay = 0,
-      extraBufferCapacity = 1,
-      onBufferOverflow = DROP_OLDEST,
-    )
+  private val eventChannel = Channel<EditRuleEvent>(BUFFERED)
 
   private val mutableIsLoading = MutableStateFlow(true)
   private val mutableIsWorking = MutableStateFlow(false)
@@ -109,7 +105,7 @@ internal constructor(
   private val mutableSelected = MutableStateFlow(persistentSetOf<TransactionId>())
   private var nextKey = 0L
 
-  val events: SharedFlow<EditRuleEvent> = mutableEvents.asSharedFlow()
+  val events: Flow<EditRuleEvent> = eventChannel.receiveAsFlow()
 
   val conditionEntities: StateFlow<ConditionEntities?> =
     conditionEntitiesLoader
@@ -211,7 +207,7 @@ internal constructor(
     viewModelScope.launch {
       runSuspendCatching {
         rulesWriter.delete(id)
-        mutableEvents.tryEmit(DeletedRule)
+        eventChannel.trySend(DeletedRule)
       }
         .onFailure { e -> log.e(TAG, e) { "Failed tombstoning $id" } }
         .finally { mutableIsWorking.update { false } }
@@ -225,7 +221,7 @@ internal constructor(
       runSuspendCatching(::saveImpl)
         .onFailure { e ->
           log.e(TAG, e) { "Failed saving $ruleId" }
-          mutableEvents.tryEmit(SaveFailed(e.requireMessage()))
+          eventChannel.trySend(SaveFailed(e.requireMessage()))
         }
         .finally { mutableIsWorking.update { false } }
     }
@@ -240,7 +236,7 @@ internal constructor(
     } else {
       rulesWriter.save(model)
       mutableDraft.update { draft -> draft?.copy(saved = model) }
-      mutableEvents.tryEmit(if (ruleId == null) Created else Saved)
+      eventChannel.trySend(if (ruleId == null) Created else Saved)
     }
   }
 
@@ -267,11 +263,11 @@ internal constructor(
       runSuspendCatching {
         val count = ruleMatcher.apply(rule, selected)
         mutableSelected.update { persistentSetOf() }
-        mutableEvents.tryEmit(EditRuleEvent.AppliedActions(count))
+        eventChannel.trySend(EditRuleEvent.AppliedActions(count))
       }
         .onFailure { e ->
           log.e(TAG, e) { "Failed applying the actions of ${rule.id}" }
-          mutableEvents.tryEmit(ApplyFailed)
+          eventChannel.trySend(ApplyFailed)
         }
         .finally {
           mutableIsApplying.update { false }

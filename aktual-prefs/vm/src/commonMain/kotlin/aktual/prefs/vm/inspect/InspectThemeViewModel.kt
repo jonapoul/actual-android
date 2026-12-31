@@ -29,12 +29,14 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,14 +59,9 @@ internal constructor(
   private val saveMutex = Mutex()
   private var colors: Colors? = null
 
-  private val mutableEvents =
-    MutableSharedFlow<InspectThemeEvent>(
-      replay = 0,
-      extraBufferCapacity = 1,
-      onBufferOverflow = DROP_OLDEST,
-    )
+  private val eventChannel = Channel<InspectThemeEvent>(BUFFERED)
 
-  val events: SharedFlow<InspectThemeEvent> = mutableEvents
+  val events: Flow<InspectThemeEvent> = eventChannel.receiveAsFlow()
 
   val sorting: StateFlow<PropertySorting> = mutableSorting.asStateFlow()
 
@@ -99,7 +96,7 @@ internal constructor(
     viewModelScope.launch {
       val copy = source.toCustomColors(name, CustomThemeRepo.local(uuidGenerator()))
       cache.save(copy)
-      mutableEvents.tryEmit(Duplicated(copy.id))
+      eventChannel.trySend(Duplicated(copy.id))
     }
   }
 
@@ -117,7 +114,7 @@ internal constructor(
         preferences.constantTheme.set(null)
       }
       saveMutex.withLock { cache.delete(local.repo) }
-      mutableEvents.tryEmit(Deleted)
+      eventChannel.trySend(Deleted)
     }
   }
 

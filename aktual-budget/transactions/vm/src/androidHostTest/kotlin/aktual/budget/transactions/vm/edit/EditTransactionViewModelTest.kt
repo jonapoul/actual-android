@@ -269,6 +269,23 @@ class EditTransactionViewModelTest {
   }
 
   @Test
+  fun `Saving while the screen is stopped still closes it afterwards`() = runDatabaseTest { scope ->
+    insertEntities()
+    val viewModel = createViewModel(scope, target = NEW_TARGET)
+    viewModel.state.test {
+      awaitCreate()
+      cancelAndIgnoreRemainingEvents()
+    }
+    viewModel.setPayee(PayeeId("a"))
+    viewModel.setAmount(Amount(-5.0))
+
+    viewModel.save()
+    scope.advanceUntilIdle()
+
+    viewModel.events.test { assertThatNextEmissionIsEqualTo(Saved) }
+  }
+
+  @Test
   fun `No location is saved without permission`() = runDatabaseTest { scope ->
     insertEntities()
     val sync = FakeBudgetSync()

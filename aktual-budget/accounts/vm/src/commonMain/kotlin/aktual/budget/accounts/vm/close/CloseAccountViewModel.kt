@@ -28,15 +28,16 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -64,9 +65,8 @@ internal constructor(
   private val isWorking = MutableStateFlow(false)
   private val workError = MutableStateFlow<String?>(null)
 
-  private val mutableEvents =
-    MutableSharedFlow<CloseAccountEvent>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
-  val events: SharedFlow<CloseAccountEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<CloseAccountEvent>(BUFFERED)
+  val events: Flow<CloseAccountEvent> = eventChannel.receiveAsFlow()
 
   // Loaded once: a transfer or category added while the sheet's open isn't worth a reload
   private val extras = flow {
@@ -126,7 +126,7 @@ internal constructor(
           unlinkFailed = !unlinked,
           undo = outcome.undo,
         )
-      mutableEvents.tryEmit(event)
+      eventChannel.trySend(event)
     }
   }
 
@@ -135,7 +135,7 @@ internal constructor(
     if (ready.isWorking) return
     launchWork("deleting") {
       val unlinked = deleter.delete(accountId)
-      mutableEvents.tryEmit(CloseAccountEvent.Deleted(ready.name, unlinkFailed = !unlinked))
+      eventChannel.trySend(CloseAccountEvent.Deleted(ready.name, unlinkFailed = !unlinked))
     }
   }
 

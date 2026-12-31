@@ -17,12 +17,13 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -39,8 +40,8 @@ internal constructor(
   private val mutableState = MutableStateFlow<ReorderCategoriesState>(Loading)
   val state: StateFlow<ReorderCategoriesState> = mutableState.asStateFlow()
 
-  private val mutableEvents = MutableSharedFlow<ReorderCategoriesEvent>(extraBufferCapacity = 1)
-  val events: SharedFlow<ReorderCategoriesEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<ReorderCategoriesEvent>(BUFFERED)
+  val events: Flow<ReorderCategoriesEvent> = eventChannel.receiveAsFlow()
 
   private var saved: ImmutableList<ReorderGroup>? = null
 
@@ -104,7 +105,7 @@ internal constructor(
           mutableState.update { state ->
             if (state is Loaded) state.copy(isSaving = false) else state
           }
-          mutableEvents.emit(SaveFailed)
+          eventChannel.send(SaveFailed)
         }
     }
   }
@@ -115,7 +116,7 @@ internal constructor(
     mutableState.update { state ->
       if (state is Loaded) state.copy(hasChanges = false, isSaving = false) else state
     }
-    mutableEvents.emit(Saved)
+    eventChannel.send(Saved)
   }
 
   private fun edit(block: (List<ReorderGroup>) -> List<ReorderGroup>) {

@@ -33,15 +33,16 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -79,9 +80,8 @@ internal constructor(
   val isLearningEnabled: StateFlow<Boolean> =
     learning.observe().stateIn(viewModelScope, Eagerly, initialValue = false)
 
-  private val mutableEvents =
-    MutableSharedFlow<EditPayeeEvent>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
-  val events: SharedFlow<EditPayeeEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<EditPayeeEvent>(BUFFERED)
+  val events: Flow<EditPayeeEvent> = eventChannel.receiveAsFlow()
 
   val state: StateFlow<EditPayeeState> =
     loader
@@ -167,11 +167,11 @@ internal constructor(
     viewModelScope.launch {
       runSuspendCatching {
         payeeLocations.delete(id)
-        mutableEvents.tryEmit(EditPayeeEvent.LocationDeleted(id))
+        eventChannel.trySend(EditPayeeEvent.LocationDeleted(id))
       }
         .onFailure { e ->
           log.e(TAG, e) { "Failed deleting location $id" }
-          mutableEvents.tryEmit(LocationDeleteFailed)
+          eventChannel.trySend(LocationDeleteFailed)
         }
     }
   }
@@ -184,7 +184,7 @@ internal constructor(
       runSuspendCatching { payeeLocations.restore(id) }
         .onFailure { e ->
           log.e(TAG, e) { "Failed restoring location $id" }
-          mutableEvents.tryEmit(LocationRestoreFailed)
+          eventChannel.trySend(LocationRestoreFailed)
         }
     }
   }
@@ -210,7 +210,7 @@ internal constructor(
       localChange(PAYEES, row, "favorite", favorite),
       localChange(PAYEES, row, "learn_categories", learn),
     )
-    mutableEvents.tryEmit(FinishedSaving)
+    eventChannel.trySend(FinishedSaving)
   }
 
   private data class Loaded(

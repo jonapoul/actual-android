@@ -35,12 +35,13 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -68,13 +69,8 @@ internal constructor(
   private val mutableSaveError = MutableStateFlow<String?>(null)
   val saveError: StateFlow<String?> = mutableSaveError.asStateFlow()
 
-  private val mutableEvents =
-    MutableSharedFlow<EditTagEvent>(
-      replay = 0,
-      extraBufferCapacity = 1,
-      onBufferOverflow = DROP_OLDEST,
-    )
-  val events: SharedFlow<EditTagEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<EditTagEvent>(BUFFERED)
+  val events: Flow<EditTagEvent> = eventChannel.receiveAsFlow()
 
   val state: StateFlow<EditTagState> =
     viewModelScope.launchMolecule(Immediate) {
@@ -251,7 +247,7 @@ internal constructor(
     }
     // remember the colour so the next new tag can default to it
     color?.let { preferences.lastUsedTagColor.set(it) }
-    mutableEvents.tryEmit(FinishedSaving)
+    eventChannel.trySend(FinishedSaving)
   }
 
   private fun insertChanges(

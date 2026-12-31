@@ -58,11 +58,11 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -185,13 +186,8 @@ internal constructor(
   private var emptied = emptySet<TransactionField>()
   private var hasUncommittedAmount = false
 
-  private val mutableEvents =
-    MutableSharedFlow<EditTransactionEvent>(
-      replay = 0,
-      extraBufferCapacity = 1,
-      onBufferOverflow = DROP_OLDEST,
-    )
-  val events: SharedFlow<EditTransactionEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<EditTransactionEvent>(BUFFERED)
+  val events: Flow<EditTransactionEvent> = eventChannel.receiveAsFlow()
 
   private val mutableLocation = MutableStateFlow(LocationSearch())
 
@@ -566,7 +562,7 @@ internal constructor(
   fun discard() {
     if (mutableIsWorking.value) return
     if (target is Existing) closeDraft()
-    mutableEvents.tryEmit(Discarded)
+    eventChannel.trySend(Discarded)
   }
 
   // Puts a saved transaction back to what's saved, staying on it
@@ -599,7 +595,7 @@ internal constructor(
     val nearby = locations.nearby(coordinates)
     mutableLocation.update { it.copy(nearby = nearby) }
     val found = nearby.toOptions(entities).isNotEmpty()
-    mutableEvents.tryEmit(if (found) NearbyPayeesFound else NoNearbyPayees)
+    eventChannel.trySend(if (found) NearbyPayeesFound else NoNearbyPayees)
   }
 
   fun saveLocation() {
@@ -614,11 +610,11 @@ internal constructor(
           } else {
             EditTransactionEvent.LocationAlreadySaved(name)
           }
-        mutableEvents.tryEmit(event)
+        eventChannel.trySend(event)
       }
         .onFailure { e ->
           log.w(e) { "Failed saving location of $payee" }
-          mutableEvents.tryEmit(LocationSaveFailed)
+          eventChannel.trySend(LocationSaveFailed)
         }
     }
   }
@@ -629,11 +625,11 @@ internal constructor(
     viewModelScope.launch {
       runSuspendCatching {
         val coordinates = locations.currentLocation()
-        if (coordinates == null) mutableEvents.tryEmit(LocationUnavailable) else action(coordinates)
+        if (coordinates == null) eventChannel.trySend(LocationUnavailable) else action(coordinates)
       }
         .onFailure { e ->
           log.w(TAG, e) { "Failed using location" }
-          mutableEvents.tryEmit(LocationUnavailable)
+          eventChannel.trySend(LocationUnavailable)
         }
         .finally { mutableLocation.update { it.copy(isWorking = false) } }
     }
@@ -804,7 +800,7 @@ internal constructor(
     val id = saved.details.transaction.id
     if (transactionDiff(id, saved.draft, draft) == null) {
       closeDraft()
-      mutableEvents.tryEmit(EditTransactionEvent.Saved)
+      eventChannel.trySend(EditTransactionEvent.Saved)
       return
     }
 
@@ -817,7 +813,7 @@ internal constructor(
       val transfers = mutableEntities.value?.transferAccounts.orEmpty()
       val unused = unusedPayeesFinder.find(before = saved.draft, after = written, transfers)
       if (unused == null) {
-        mutableEvents.tryEmit(EditTransactionEvent.Saved)
+        eventChannel.trySend(EditTransactionEvent.Saved)
       } else {
         mutableUnusedPayees.update { unused }
       }
@@ -832,12 +828,12 @@ internal constructor(
       runSuspendCatching {
         val event = unusedPayeesFinder.merge(unused, addRenameRule)
         mutableUnusedPayees.update { null }
-        mutableEvents.tryEmit(event)
+        eventChannel.trySend(event)
       }
         .onFailure { e ->
           log.e(TAG, e) { "Failed merging unused payees into ${unused.target.id}" }
           mutableUnusedPayees.update { null }
-          mutableEvents.tryEmit(MergePayeesFailed)
+          eventChannel.trySend(MergePayeesFailed)
         }
         .finally { mutableIsWorking.update { false } }
     }
@@ -849,7 +845,7 @@ internal constructor(
   fun keepUnusedPayees() {
     if (mutableUnusedPayees.value == null) return
     mutableUnusedPayees.update { null }
-    mutableEvents.tryEmit(EditTransactionEvent.Saved)
+    eventChannel.trySend(EditTransactionEvent.Saved)
   }
 
   private fun saveNew(draft: TransactionDraft) {
@@ -857,7 +853,7 @@ internal constructor(
     launchSave {
       val payee = saver.saveNew(account, draft, mutableNewPayees.value)
       autoSaveLocation(payee)
-      mutableEvents.tryEmit(EditTransactionEvent.Saved)
+      eventChannel.trySend(EditTransactionEvent.Saved)
     }
   }
 
@@ -894,7 +890,7 @@ internal constructor(
       runSuspendCatching {
         isDeleted = true
         saver.delete(saved.details.transaction.id)
-        mutableEvents.tryEmit(Deleted)
+        eventChannel.trySend(Deleted)
       }
         .onFailure { e ->
           isDeleted = false

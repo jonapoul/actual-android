@@ -16,12 +16,13 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -41,9 +42,9 @@ internal constructor(
   private val opener: BudgetOpener,
   viewModelContext: ViewModelContext,
 ) : ViewModel(viewModelContext.newScope()) {
-  private val mutableCreated = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+  private val createdChannel = Channel<Unit>(BUFFERED)
   /** Emits once the new budget is open. */
-  val created: Flow<Unit> = mutableCreated.asSharedFlow()
+  val created: Flow<Unit> = createdChannel.receiveAsFlow()
 
   private val mutableForm =
     MutableStateFlow(NewBudgetForm(detectBudgetFormats(defaultLanguageTag())))
@@ -91,7 +92,7 @@ internal constructor(
 
   private suspend fun onOpened(id: BudgetId) {
     preferences.lastOpenedBudgetId.set(id)
-    mutableCreated.emit(Unit)
+    createdChannel.send(Unit)
   }
 
   private fun setExistingNames(budgets: List<Budget>) = mutableExistingNames.update {

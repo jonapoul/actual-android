@@ -20,12 +20,13 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -62,12 +63,8 @@ internal constructor(
     )
   val state: StateFlow<BankSyncProviderSetupState> = mutableState.asStateFlow()
 
-  private val mutableEvents =
-    MutableSharedFlow<BankSyncProviderSetupEvent>(
-      extraBufferCapacity = 1,
-      onBufferOverflow = DROP_OLDEST,
-    )
-  val events: SharedFlow<BankSyncProviderSetupEvent> = mutableEvents.asSharedFlow()
+  private val eventChannel = Channel<BankSyncProviderSetupEvent>(BUFFERED)
+  val events: Flow<BankSyncProviderSetupEvent> = eventChannel.receiveAsFlow()
 
   fun setValue(credential: ProviderCredential, value: String) {
     mutableState.update { state ->
@@ -90,7 +87,7 @@ internal constructor(
           SetupError.Other(e.requireMessage())
         }
       mutableState.update { it.copy(isSaving = false, error = error) }
-      if (error == null) mutableEvents.emit(Saved)
+      if (error == null) eventChannel.send(Saved)
     }
   }
 
