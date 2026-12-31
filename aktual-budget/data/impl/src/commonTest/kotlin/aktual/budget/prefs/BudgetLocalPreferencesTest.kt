@@ -20,10 +20,13 @@ import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -157,6 +160,36 @@ class BudgetLocalPreferencesTest {
     // then
     advanceUntilIdle()
     assertThat(preferences.value[BudgetName]).isEqualTo("Hello World")
+  }
+
+  @Test
+  fun `The latest update is kept when writes run out of order`() = runTest {
+    // given
+    files.writeMetadata(BUDGET_ID, server = null, TEST_METADATA)
+    val dispatcher = HoldingDispatcher()
+    contexts = TestCoroutineContexts(dispatcher)
+    buildPreferences(TEST_METADATA)
+
+    // when
+    preferences.update { existing -> existing + (BudgetName to "Older") }
+    preferences.update { existing -> existing + (BudgetName to "Newer") }
+    dispatcher.runNewestFirst()
+
+    // then
+    assertThat(files.readMetadata(BUDGET_ID, server = null)?.get(BudgetName)).isEqualTo("Newer")
+  }
+
+  // Holds on to everything launched on it, as a busy thread pool can
+  private class HoldingDispatcher : CoroutineDispatcher() {
+    private val held = mutableListOf<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+      held += block
+    }
+
+    fun runNewestFirst() {
+      while (held.isNotEmpty()) held.removeAt(held.lastIndex).run()
+    }
   }
 
   private class FailingSinkFileSystem(delegate: FileSystem) : ForwardingFileSystem(delegate) {
