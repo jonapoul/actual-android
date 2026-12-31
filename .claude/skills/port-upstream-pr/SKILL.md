@@ -100,6 +100,6 @@ Also run `./scripts/unusedStrings.sh` if strings were added or removed, and the 
 
 ## 7. Open a PR
 
-Push the branch and open a PR against `main` on `jonapoul/aktual`. Use `gh pr create --body-file <file>` if `gh` works, otherwise the GitHub MCP `create_pull_request`.
+Push the branch and open a PR against `main` on `jonapoul/aktual`. Use `gh pr create --body-file <file>`. In a cloud session where `gh` isn't available, use the GitHub MCP `create_pull_request` instead.
 
 Report the PR URL when done.
