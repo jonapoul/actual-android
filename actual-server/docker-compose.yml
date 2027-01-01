@@ -1,7 +1,7 @@
 # Use ./run.sh rather than calling docker compose directly. Profiles: password, openid
 
 x-actual-server: &actual-server
-  image: docker.io/actualbudget/actual-server:latest@sha256:8d54b6672b0f006b24280899baa16feb84f68b4e79b14040aaaed4227ebe3316
+  image: docker.io/actualbudget/actual-server:latest@sha256:aba87f6e8ab3461654e1b634806fc46ff45358d39b27e00af8ba9a06c086ae89
   healthcheck:
     test: ['CMD-SHELL', 'NODE_EXTRA_CA_CERTS=/certs/selfhost.crt node scripts/health-check.js']
     interval: 60s
