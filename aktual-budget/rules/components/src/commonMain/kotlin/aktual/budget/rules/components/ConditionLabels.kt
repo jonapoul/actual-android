@@ -7,10 +7,10 @@ import aktual.budget.model.Operator
 import aktual.budget.rules.domain.AmountFlow
 import aktual.budget.rules.domain.ConditionSchema
 import aktual.budget.rules.domain.ConditionValueKind
-import aktual.budget.rules.domain.DAY_RANGE_END
-import aktual.budget.rules.domain.DAY_RANGE_START
 import aktual.budget.rules.domain.EntityName
 import aktual.budget.rules.domain.EntityNames
+import aktual.budget.rules.domain.RANGE_END
+import aktual.budget.rules.domain.RANGE_START
 import aktual.budget.rules.domain.amountFlow
 import aktual.budget.rules.domain.editableKind
 import aktual.budget.rules.domain.entityNames
@@ -146,13 +146,20 @@ private fun Condition.plainValueLabel(kind: ConditionValueKind?): String? =
     Day -> value.jsonPrimitive.content
     DayRange ->
       value.jsonObject.let { range ->
-        Strings.reportsFormulaQueryDayRange(
-          range[DAY_RANGE_START]?.jsonPrimitive?.content.orEmpty(),
-          range[DAY_RANGE_END]?.jsonPrimitive?.content.orEmpty(),
+        Strings.reportsFormulaQueryRange(
+          range[RANGE_START]?.jsonPrimitive?.content.orEmpty(),
+          range[RANGE_END]?.jsonPrimitive?.content.orEmpty(),
         )
       }
     Recurrence -> value.toRecurConfigOrNull()?.description(LocalDateFormatter.current)
     Money -> Amount(value.jsonPrimitive.long).formattedString()
+    MoneyRange ->
+      value.jsonObject.let { range ->
+        Strings.reportsFormulaQueryRange(
+          Amount(range.getValue(RANGE_START).jsonPrimitive.long).formattedString(),
+          Amount(range.getValue(RANGE_END).jsonPrimitive.long).formattedString(),
+        )
+      }
     Flag ->
       if (value.jsonPrimitive.boolean) {
         Strings.reportsFormulaQueryTrue

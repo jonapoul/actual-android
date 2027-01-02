@@ -7,10 +7,10 @@ import aktual.budget.model.evaluateKeypadInput
 import aktual.budget.model.toSignedInputText
 import aktual.budget.rules.domain.ConditionEntity
 import aktual.budget.rules.domain.ConditionValueKind
-import aktual.budget.rules.domain.DAY_RANGE_END
-import aktual.budget.rules.domain.DAY_RANGE_START
 import aktual.budget.rules.domain.EntityNames
-import aktual.budget.rules.domain.dayRange
+import aktual.budget.rules.domain.RANGE_END
+import aktual.budget.rules.domain.RANGE_START
+import aktual.budget.rules.domain.rangeValue
 import aktual.budget.rules.domain.toDayOrNull
 import aktual.budget.rules.domain.toJsonElement
 import aktual.budget.rules.domain.toRecurConfigOrNull
@@ -41,6 +41,7 @@ import aktual.core.ui.toggleSign
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -72,6 +74,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -122,6 +125,14 @@ fun ConditionValue(
     Money ->
       MoneyField(value = value, onChange = onChange, isSigned = isSigned, modifier = modifier)
 
+    MoneyRange ->
+      MoneyRangeField(
+        value = value.jsonObject,
+        onChange = onChange,
+        isSigned = isSigned,
+        modifier = modifier,
+      )
+
     Day -> DayField(value = value, onChange = onChange, modifier = modifier)
 
     DayRange -> {
@@ -132,12 +143,12 @@ fun ConditionValue(
         verticalArrangement = Arrangement.spacedBy(Dimens.Large),
       ) {
         DayField(
-          value = bound(DAY_RANGE_START),
-          onChange = { onChange(dayRange(it, bound(DAY_RANGE_END))) },
+          value = bound(RANGE_START),
+          onChange = { onChange(rangeValue(it, bound(RANGE_END))) },
         )
         DayField(
-          value = bound(DAY_RANGE_END),
-          onChange = { onChange(dayRange(bound(DAY_RANGE_START), it)) },
+          value = bound(RANGE_END),
+          onChange = { onChange(rangeValue(bound(RANGE_START), it)) },
         )
       }
     }
@@ -176,9 +187,81 @@ private fun MoneyField(
   isSigned: Boolean,
   modifier: Modifier = Modifier,
 ) {
+  val state = rememberMoneyState(value, onChange, isSigned)
+  var isTyping by rememberSaveable { mutableStateOf(false) }
+  Column(
+    modifier = modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(Dimens.Large),
+  ) {
+    KeypadAmount(state = state, isActive = isTyping, onClick = { isTyping = true })
+    MoneyKeypad(
+      state = state,
+      isVisible = isTyping,
+      isSigned = isSigned,
+      onDone = { isTyping = false },
+    )
+  }
+}
+
+// Two amounts sharing a keypad, which types into whichever was tapped last
+@Composable
+private fun MoneyRangeField(
+  value: JsonObject,
+  onChange: (JsonElement) -> Unit,
+  isSigned: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  val from = value.getValue(RANGE_START)
+  val to = value.getValue(RANGE_END)
+  val fromState = rememberMoneyState(from, { onChange(rangeValue(it, to)) }, isSigned)
+  val toState = rememberMoneyState(to, { onChange(rangeValue(from, it)) }, isSigned)
+  var isTyping by rememberSaveable { mutableStateOf(false) }
+  var isTypingTo by rememberSaveable { mutableStateOf(false) }
+
+  Column(
+    modifier = modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(Dimens.Large),
+  ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.VeryLarge)) {
+      KeypadAmount(
+        modifier = Modifier.weight(1f),
+        state = fromState,
+        label = Strings.commonFrom,
+        isActive = isTyping && !isTypingTo,
+        onClick = {
+          isTyping = true
+          isTypingTo = false
+        },
+      )
+      KeypadAmount(
+        modifier = Modifier.weight(1f),
+        state = toState,
+        label = Strings.commonTo,
+        isActive = isTyping && isTypingTo,
+        onClick = {
+          isTyping = true
+          isTypingTo = true
+        },
+      )
+    }
+    MoneyKeypad(
+      state = if (isTypingTo) toState else fromState,
+      isVisible = isTyping,
+      isSigned = isSigned,
+      onDone = { isTyping = false },
+    )
+  }
+}
+
+// The typed text of an amount, kept in step with [value]
+@Composable
+private fun rememberMoneyState(
+  value: JsonElement,
+  onChange: (JsonElement) -> Unit,
+  isSigned: Boolean,
+): TextFieldState {
   val amount = Amount(value.jsonPrimitive.long)
   val state = rememberTextFieldState(initialText = amount.toSignedInputText())
-  var isTyping by rememberSaveable { mutableStateOf(false) }
   val latestAmount by rememberUpdatedState(amount)
   val latestOnChange by rememberUpdatedState(onChange)
 
@@ -199,21 +282,24 @@ private fun MoneyField(
     }
   }
 
-  Column(
-    modifier = modifier.fillMaxWidth(),
-    verticalArrangement = Arrangement.spacedBy(Dimens.Large),
-  ) {
-    KeypadAmount(state = state, isActive = isTyping, onClick = { isTyping = true })
-    AnimatedVisibility(visible = isTyping) {
-      AmountKeypad(
-        state = state,
-        canFinish = evaluateKeypadInput(state.text.toString()) != null,
-        onDone = { isTyping = false },
-        onToggleSign = if (isSigned) state::toggleSign else null,
-      )
-    }
-  }
+  return state
 }
+
+@Composable
+private fun ColumnScope.MoneyKeypad(
+  state: TextFieldState,
+  isVisible: Boolean,
+  isSigned: Boolean,
+  onDone: () -> Unit,
+) =
+  AnimatedVisibility(visible = isVisible) {
+    AmountKeypad(
+      state = state,
+      canFinish = evaluateKeypadInput(state.text.toString()) != null,
+      onDone = onDone,
+      onToggleSign = if (isSigned) state::toggleSign else null,
+    )
+  }
 
 // A date picker, which also holds dates outside its default year range
 @Composable

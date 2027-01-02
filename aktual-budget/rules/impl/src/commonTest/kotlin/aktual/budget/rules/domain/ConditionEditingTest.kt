@@ -43,11 +43,11 @@ class ConditionEditingTest {
 
   @Test
   fun `Date ranges are editable`() {
-    val range = dayRange(JsonPrimitive("2020-01-01"), JsonPrimitive("2020-01-31"))
+    val range = rangeValue(JsonPrimitive("2020-01-01"), JsonPrimitive("2020-01-31"))
     assertThat(Condition(Date, IsBetween, range).editableKind()).isEqualTo(DayRange)
     assertThat(Condition(Date, IsBetween, range).editableKind(RuleConditions)).isEqualTo(DayRange)
 
-    val month = dayRange(JsonPrimitive("2020-01"), JsonPrimitive("2020-03"))
+    val month = rangeValue(JsonPrimitive("2020-01"), JsonPrimitive("2020-03"))
     assertThat(Condition(Date, IsBetween, month).editableKind()).isNull()
     assertThat(Condition(Date, IsBetween, JsonPrimitive("2020-01-01")).editableKind()).isNull()
   }
@@ -55,9 +55,47 @@ class ConditionEditingTest {
   @Test
   fun `Changing a day to a range uses it for both ends`() {
     val day = JsonPrimitive("2020-01-01")
-    assertThat(Condition(Date, Is, day).withOperator(IsBetween).value).isEqualTo(dayRange(day, day))
+    assertThat(Condition(Date, Is, day).withOperator(IsBetween).value)
+      .isEqualTo(rangeValue(day, day))
     assertThat(Condition(Date, Is, JsonPrimitive("")).withOperator(IsBetween).value)
-      .isEqualTo(dayRange(JsonPrimitive(""), JsonPrimitive("")))
+      .isEqualTo(rangeValue(JsonPrimitive(""), JsonPrimitive("")))
+  }
+
+  @Test
+  fun `Amount ranges are editable`() {
+    val condition = Condition(Amount, IsBetween, moneyRange(0, 3_000_000))
+    assertThat(condition.editableKind()).isEqualTo(MoneyRange)
+    assertThat(condition.editableKind(RuleConditions)).isEqualTo(MoneyRange)
+    val inflow = condition.copy(options = ConditionOptions(inflow = true))
+    assertThat(inflow.editableKind()).isEqualTo(MoneyRange)
+  }
+
+  @Test
+  fun `Filters offer every operator upstream allows`() {
+    for (field in FILTER_FIELDS) {
+      val ruleField = requireNotNull(field.toRuleField())
+      val valid = ruleField.type.ops - ruleField.disallowedOps
+      assertThat(filterOperators(field).toSet(), name = field.toString()).isEqualTo(valid)
+    }
+  }
+
+  @Test
+  fun `Changing operator converts between an amount and a range`() {
+    val single = Condition(Amount, Is, JsonPrimitive(500))
+    assertThat(single.withOperator(IsBetween).value).isEqualTo(moneyRange(500, 500))
+    assertThat(single.withOperator(IsBetween, RuleConditions).value).isEqualTo(moneyRange(500, 500))
+    val range = Condition(Amount, IsBetween, moneyRange(100, 200))
+    assertThat(range.withOperator(GreaterThan).value).isEqualTo(JsonPrimitive(100))
+  }
+
+  @Test
+  fun `Inflows and outflows aren't offered ranges`() {
+    val range = Condition(Amount, IsBetween, moneyRange(-100, 200))
+    val outflow = range.withAmountFlow(Outflow)
+    assertThat(outflow)
+      .isEqualTo(Condition(Amount, Is, JsonPrimitive(100), ConditionOptions(outflow = true)))
+    assertThat(IsBetween in range.operators()).isTrue()
+    assertThat(IsBetween in outflow.operators()).isFalse()
   }
 
   @Test
@@ -112,12 +150,12 @@ class ConditionEditingTest {
 
   @Test
   fun `Conditions the editor can't show aren't editable`() {
-    val between = JsonObject(mapOf("num1" to JsonPrimitive(1), "num2" to JsonPrimitive(2)))
-    assertThat(Condition(Amount, IsBetween, between).editableKind()).isNull()
+    val halfRange = JsonObject(mapOf("num1" to JsonPrimitive(1)))
+    assertThat(Condition(Amount, IsBetween, halfRange).editableKind()).isNull()
+    assertThat(Condition(Amount, IsBetween, JsonPrimitive(1)).editableKind()).isNull()
     assertThat(Condition(Amount, Is, JsonPrimitive("12")).editableKind()).isNull()
     assertThat(Condition(Date, Is, JsonPrimitive("2024-01")).editableKind()).isNull()
     assertThat(Condition(Acct, Is, JsonNull).editableKind()).isNull()
-    assertThat(Condition(Notes, HasTags, JsonPrimitive("#a")).editableKind()).isNull()
     val unknown = Condition(Notes, Operator.Unknown("hasFoo"), JsonPrimitive("#a"))
     assertThat(unknown.editableKind(RuleConditions)).isNull()
   }
@@ -203,5 +241,7 @@ class ConditionEditingTest {
           "endDate" to JsonPrimitive("2025-03-06"),
         ),
       )
+
+    fun moneyRange(from: Long, to: Long) = rangeValue(JsonPrimitive(from), JsonPrimitive(to))
   }
 }

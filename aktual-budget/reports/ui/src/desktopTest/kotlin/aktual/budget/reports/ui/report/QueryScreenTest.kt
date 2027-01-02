@@ -6,10 +6,12 @@ import aktual.budget.reports.vm.FormulaQuery
 import aktual.budget.reports.vm.QueryEditorData
 import aktual.budget.reports.vm.TimeFrame
 import aktual.budget.rules.components.ConditionTags
+import aktual.budget.rules.domain.rangeValue
 import aktual.test.setPreviewContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import assertk.all
@@ -99,6 +102,27 @@ class QueryScreenTest {
     // then
     onNodeWithText("can't be edited", substring = true).assertExists()
     onNodeWithText("Field").assertDoesNotExist()
+  }
+
+  @Test
+  fun `Amount ranges edit both ends`() = runComposeUiTest {
+    // given
+    val range = rangeValue(JsonPrimitive(0), JsonPrimitive(3_000_000))
+    query = QUERY.copy(conditions = listOf(Condition(Amount, IsBetween, range)))
+    setScreen()
+    onNodeWithTag(ConditionTags.ConditionRow).performClick()
+
+    // when
+    onNodeWithText("From").assertExists()
+    onNodeWithText("30000.00").performSemanticsAction(SemanticsActions.OnClick)
+    onNodeWithText("5").performClick()
+    onNodeWithText("0.00").performSemanticsAction(SemanticsActions.OnClick)
+    onNodeWithText("2").performClick()
+
+    // then
+    waitForIdle()
+    assertThat(query.conditions.single().value)
+      .isEqualTo(rangeValue(JsonPrimitive(200), JsonPrimitive(500)))
   }
 
   @Test

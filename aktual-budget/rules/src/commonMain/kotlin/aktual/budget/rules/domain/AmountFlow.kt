@@ -28,8 +28,11 @@ val Condition.amountFlow: AmountFlow
       else -> Either
     }
 
-// Flowing amounts are positive, so a negative value loses its sign
+// Flowing amounts are positive, so a negative value loses its sign. Upstream doesn't offer
+// isbetween for them, so a range becomes its first amount
 fun Condition.withAmountFlow(flow: AmountFlow): Condition {
+  if (flow == amountFlow) return this
+  if (flow != Either && operator == IsBetween) return withOperator(Is).withAmountFlow(flow)
   val options =
     (options ?: ConditionOptions())
       .copy(inflow = true.takeIf { flow == Inflow }, outflow = true.takeIf { flow == Outflow })
