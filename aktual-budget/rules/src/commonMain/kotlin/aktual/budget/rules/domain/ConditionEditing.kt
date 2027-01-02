@@ -30,6 +30,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 
 // The fields a filter's conditions can use, in the order the editor offers them
@@ -74,25 +75,24 @@ enum class ConditionSchema {
     }
 }
 
-private val ID_OPERATORS =
+private val NAME_OPERATORS =
   persistentListOf<Operator>(Is, IsNot, OneOf, NotOneOf, Contains, DoesNotContain, Matches)
 
-private val ACCOUNT_OPERATORS = ID_OPERATORS.adding(OnBudget).adding(OffBudget)
+private val ACCOUNT_OPERATORS = NAME_OPERATORS.adding(OnBudget).adding(OffBudget)
 
-private val TEXT_OPERATORS =
-  persistentListOf<Operator>(Is, IsNot, Contains, DoesNotContain, Matches)
-
-private val COMPARE_OPERATORS =
+private val NOTES_OPERATORS =
   persistentListOf<Operator>(
     Is,
-    IsApprox,
-    GreaterThan,
-    GreaterThanOrEquals,
-    LessThan,
-    LessThanOrEquals,
+    IsNot,
+    Contains,
+    DoesNotContain,
+    Matches,
+    HasTags,
+    HasAnyTag,
+    HasNoneOfTags,
   )
 
-private val DATE_OPERATORS =
+private val COMPARE_OPERATORS =
   persistentListOf<Operator>(
     Is,
     IsApprox,
@@ -113,10 +113,10 @@ fun filterOperators(field: Field): ImmutableList<Operator> =
     AccountGroup,
     Category,
     CategoryGroup,
-    Payee -> ID_OPERATORS
-    Notes,
-    ImportedPayee -> TEXT_OPERATORS
-    Date -> DATE_OPERATORS
+    Payee,
+    ImportedPayee -> NAME_OPERATORS
+    Notes -> NOTES_OPERATORS
+    Date,
     Amount -> COMPARE_OPERATORS
     Cleared,
     Reconciled,
@@ -188,7 +188,7 @@ fun conditionValueKind(field: Field, op: Operator): ConditionValueKind =
     Acct,
     Description -> idValueKind(op)
     Date -> if (op == IsBetween) DayRange else Day
-    Amount -> Money
+    Amount -> if (op == IsBetween) MoneyRange else Money
     Cleared,
     Reconciled,
     Transfer,
@@ -227,8 +227,8 @@ private fun idValueKind(op: Operator): ConditionValueKind =
     LessThanOrEquals -> Entity
   }
 
-// Null when the editor can't show the condition, like an amount range or a custom name. Those
-// are kept as they are, and can only be deleted
+// Null when the editor can't show the condition, like a custom name or a malformed
+// value. Those are kept as they are, and can only be deleted
 fun Condition.editableKind(schema: ConditionSchema = FilterConditions): ConditionValueKind? {
   val operators = operators(schema)
   val kind = valueKind()
@@ -245,13 +245,15 @@ fun Condition.editableKind(schema: ConditionSchema = FilterConditions): Conditio
 
 private const val TAG = "ConditionEditing"
 
-// Upstream only offers is and isapprox on a recurring date, which a schedule's rule has
+// Upstream only offers is and isapprox on a recurring date, which a schedule's rule has, and
+// doesn't offer isbetween on inflows and outflows. One that's already there is still shown
 fun Condition.operators(schema: ConditionSchema = FilterConditions): ImmutableList<Operator> {
   val operators = schema.operators(field)
-  return if (valueKind() == Recurrence) {
-    operators.filter { it in RECUR_OPERATORS }.toImmutableList()
-  } else {
-    operators
+  return when {
+    valueKind() == Recurrence -> operators.filter { it in RECUR_OPERATORS }.toImmutableList()
+    amountFlow != Either && operator != IsBetween ->
+      operators.filter { it != IsBetween }.toImmutableList()
+    else -> operators
   }
 }
 
@@ -268,9 +270,10 @@ private fun JsonElement.fits(kind: ConditionValueKind): Boolean =
     EntityList,
     TextList -> this is JsonArray && all { it.isString() }
     Text -> isString()
-    Money -> this is JsonPrimitive && !isString && longOrNull != null
+    Money -> isMoney()
+    MoneyRange -> this is JsonObject && RANGE_KEYS.all { get(it)?.isMoney() == true }
     Day -> isDayOrEmpty()
-    DayRange -> this is JsonObject && DAY_RANGE_KEYS.all { get(it)?.isDayOrEmpty() == true }
+    DayRange -> this is JsonObject && RANGE_KEYS.all { get(it)?.isDayOrEmpty() == true }
     Recurrence -> toRecurConfigOrNull() != null
     Flag -> this is JsonPrimitive && !isString && booleanOrNull != null
     NoValue -> true
@@ -306,8 +309,7 @@ private fun JsonElement.convert(
   nameOf: (id: String) -> String?,
 ): JsonElement? {
   if (from == to) return this
-  if (from == Day && to == DayRange) return dayRange(this, this)
-  if (from !in STRING_KINDS || to !in STRING_KINDS) return null
+  if (from !in STRING_KINDS || to !in STRING_KINDS) return convertRange(from, to)
   // Text can't become an id without picking one
   if (from !in ID_KINDS && to in ID_KINDS) return null
 
@@ -326,6 +328,7 @@ private fun JsonElement.convert(
     Entity -> strings.firstOrNull()?.let(::JsonPrimitive) ?: JsonNull
     Text -> JsonPrimitive(strings.firstOrNull().orEmpty())
     Money,
+    MoneyRange,
     Day,
     DayRange,
     Recurrence,
@@ -333,6 +336,18 @@ private fun JsonElement.convert(
     NoValue -> null
   }
 }
+
+// A single value becomes both ends of a range, and a range becomes its first amount
+private fun JsonElement.convertRange(
+  from: ConditionValueKind,
+  to: ConditionValueKind,
+): JsonElement? =
+  when (from to to) {
+    ConditionValueKind.Day to ConditionValueKind.DayRange,
+    ConditionValueKind.Money to ConditionValueKind.MoneyRange -> rangeValue(this, this)
+    ConditionValueKind.MoneyRange to ConditionValueKind.Money -> jsonObject[RANGE_START]
+    else -> null
+  }
 
 private val ID_KINDS = setOf<ConditionValueKind>(Entity, EntityList)
 
@@ -347,8 +362,9 @@ private fun defaultValue(kind: ConditionValueKind): JsonElement =
     Text,
     Day,
     Recurrence -> JsonPrimitive("")
-    DayRange -> dayRange(JsonPrimitive(""), JsonPrimitive(""))
+    DayRange -> rangeValue(JsonPrimitive(""), JsonPrimitive(""))
     Money -> JsonPrimitive(0)
+    MoneyRange -> rangeValue(JsonPrimitive(0), JsonPrimitive(0))
     Flag -> JsonPrimitive(true)
   }
 
@@ -359,7 +375,8 @@ private fun Field.conditionType(): ConditionType =
     NoValue -> Id
     Text,
     TextList -> ConditionType.String
-    Money -> ConditionType.Number
+    Money,
+    MoneyRange -> ConditionType.Number
     Day,
     DayRange,
     Recurrence -> Date
@@ -368,15 +385,18 @@ private fun Field.conditionType(): ConditionType =
 
 private fun JsonElement.isString(): Boolean = this is JsonPrimitive && isString
 
+private fun JsonElement.isMoney(): Boolean =
+  this is JsonPrimitive && !isString && longOrNull != null
+
 private fun JsonElement.isDayOrEmpty(): Boolean =
   isString() && (content().isEmpty() || content().toDayOrNull() != null)
 
-// The value of a date isbetween condition, as upstream stores it
-fun dayRange(start: JsonElement, end: JsonElement): JsonObject =
-  JsonObject(mapOf(DAY_RANGE_START to start, DAY_RANGE_END to end))
+// The value of a date or amount isbetween condition, as upstream stores it
+fun rangeValue(start: JsonElement, end: JsonElement): JsonObject =
+  JsonObject(mapOf(RANGE_START to start, RANGE_END to end))
 
-const val DAY_RANGE_START = "num1"
-const val DAY_RANGE_END = "num2"
-private val DAY_RANGE_KEYS = listOf(DAY_RANGE_START, DAY_RANGE_END)
+const val RANGE_START = "num1"
+const val RANGE_END = "num2"
+private val RANGE_KEYS = listOf(RANGE_START, RANGE_END)
 
 private fun JsonElement.content(): String = (this as JsonPrimitive).content

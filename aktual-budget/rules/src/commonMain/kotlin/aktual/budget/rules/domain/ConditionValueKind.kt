@@ -7,6 +7,7 @@ enum class ConditionValueKind {
   Text,
   TextList,
   Money,
+  MoneyRange,
   Day,
   DayRange,
   Recurrence,

@@ -95,6 +95,7 @@ private fun JsonPrimitive?.fits(kind: ConditionValueKind): Boolean =
     NoValue -> true
     EntityList,
     TextList,
+    MoneyRange,
     DayRange,
     Recurrence -> false
   }
@@ -152,6 +153,7 @@ private fun defaultActionValue(kind: ConditionValueKind): JsonPrimitive? =
     Entity,
     EntityList,
     TextList,
+    MoneyRange,
     DayRange,
     Recurrence,
     NoValue -> null

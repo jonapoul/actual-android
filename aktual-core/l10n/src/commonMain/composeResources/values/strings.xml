@@ -1,5 +1,7 @@
 <resources>
   <!-- common -->
+  <string name="common_from">From</string>
+  <string name="common_to">To</string>
   <string name="common_cancel">Cancel</string>
   <string name="common_delete">Delete</string>
   <string name="common_save">Save</string>
@@ -1987,7 +1989,7 @@
   <string name="reports_formula_query_nothing">Nothing</string>
   <string name="reports_formula_query_text">Text</string>
   <string name="reports_formula_query_date">Choose date</string>
-  <string name="reports_formula_query_day_range">%1$s and %2$s</string>
+  <string name="reports_formula_query_range">%1$s and %2$s</string>
   <string name="reports_formula_query_choose">Choose</string>
   <string name="reports_formula_query_add_text">Add text</string>
   <string name="reports_formula_query_true">True</string>
@@ -2262,8 +2264,6 @@
   <string name="edit_schedule_amount_hint_exactly">Matches a transaction of exactly this amount.</string>
   <string name="edit_schedule_amount_hint_approx">Matches a transaction within 7.5 percent of this amount, either way.</string>
   <string name="edit_schedule_amount_hint_between">Matches a transaction anywhere between these amounts.</string>
-  <string name="edit_schedule_amount_from">From</string>
-  <string name="edit_schedule_amount_to">To</string>
   <string name="edit_schedule_when_repeats">Repeats</string>
   <string name="edit_schedule_when_starts">Starts</string>
   <string name="edit_schedule_interval_decrease">Repeat more often</string>
